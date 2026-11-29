@@ -1,171 +1,68 @@
-# Founder Access Documentation
+# Founder Access
 
-## Overview
+This document describes the founder access flow as it is implemented in this repository.
 
-TEOS BankChain includes a secure, separate authentication system for founder/executive access to the Founder Dashboard. This system is completely isolated from regular user authentication to prevent unauthorized access.
+## How access works
 
-## Security Architecture
+1. `/founder-login` submits a username and password to `POST /api/auth/founder-login`.
+2. The API compares the submitted credentials with `FOUNDER_USERNAME` and `FOUNDER_PASSWORD` from the server environment using a constant-time comparison.
+3. On success the API signs a session and sets it in the `founder_session` cookie. The response body contains only `success` and `redirectUrl` (`/founder-dashboard`).
+4. The browser redirects to `redirectUrl`. No token or founder user object is written to `localStorage`.
+5. `middleware.ts` verifies the cookie before allowing `/founder-dashboard` or any founder-only API route.
 
-### Separate Login Portal
+## Session cookie
 
-- **User Login**: `/login` - For customers, business accounts, and bank staff
-- **Founder Login**: `/founder-login` - Hidden endpoint for founder access only
-- **No Cross-Visibility**: Regular users never see the Founder Login option
+- Name: `founder_session`
+- Value: `base64url(payload).base64url(HMAC-SHA256(payload, SESSION_SECRET))`
+- Payload: `{ "role": "founder", "exp": <absolute expiry in milliseconds> }`
+- Attributes: `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/`, `Max-Age=28800` (8 hours)
 
-### Authentication Method
+Verification uses the Web Crypto API (so it also runs in Edge middleware), compares all signature bytes in constant time, requires `role === "founder"`, and rejects sessions whose `exp` has passed. A missing, malformed, wrongly signed, expired, or non-founder cookie is rejected.
 
-**Username-based Authentication**
-- Username: `aasm1969` (configured via `FOUNDER_USERNAME` env variable)
-- Password: Bcrypt-hashed password stored in `FOUNDER_PASSWORD_HASH` env variable
-- Session: 24-hour JWT token with full permissions
+## Middleware behaviour
 
-### Access URL
+| Request | No / invalid cookie |
+| --- | --- |
+| `/founder-dashboard` and subpaths | Redirect to `/founder-login` |
+| Founder-only API routes | `401 Unauthorized` JSON response |
 
-Direct URL: `https://bankchain.teosegypt.com/founder-login`
+Founder-only API path prefixes guarded by the middleware:
 
-**Security Note**: This URL is NOT linked anywhere in the user interface to prevent discovery.
+- `/api/founder/*`
+- `/api/admin/founder/*`
+- `/api/v1/founder/*`
+- `/api/v1/analytics/*`
+- `/api/v1/treasury/*`
+- `/api/v1/sanctions/*`
+- `/api/v1/system/*`
 
-## Setup Instructions
+`POST /api/auth/founder-login` is deliberately public; it is the endpoint that issues the cookie. Regular user endpoints (for example `/api/health`, `/api/pi/verify`, and `/api/v1/ledger/*`) are not guarded by this middleware.
 
-### 1. Generate Secure Password Hash
+## Rate limiting
 
-\`\`\`bash
-# Using Node.js
-npm install bcrypt
-node -e "console.log(require('bcrypt').hashSync('YOUR_SECURE_PASSWORD', 10))"
-\`\`\`
+`/api/auth/founder-login` allows 5 attempts per IP per 15-minute window. Further attempts receive `429` with `Retry-After: 900`. The counter is an in-memory `Map` scoped to the server instance: it resets on restart and is not shared between instances. The client IP is taken from `x-forwarded-for` (first entry) or `x-real-ip`.
 
-Example output:
-\`\`\`
-$2b$10$N9qo8uLOickgx2ZMRZoMye.IjdF.SfQXdpU9UYvIvT8vFQqN9vK6i
-\`\`\`
+## Regular user login
 
-### 2. Configure Environment Variables
+`/login` never grants founder access from a Pi username or wallet address. Pi wallet and demo logins create only regular user sessions and redirect to `/dashboard`. Founder access comes only from the server-verified cookie described above. The founder dashboard itself does not use `localStorage` role data for access control.
 
-Add to Vercel Dashboard → Settings → Environment Variables:
+## Configuration
 
-\`\`\`env
-FOUNDER_USERNAME=aasm1969
-FOUNDER_PASSWORD_HASH=$2b$10$YOUR_GENERATED_HASH_HERE
-\`\`\`
+Set these server-side environment variables (no values are included here):
 
-### 3. Access the Founder Dashboard
+- `FOUNDER_USERNAME`
+- `FOUNDER_PASSWORD`
+- `SESSION_SECRET`
 
-1. Navigate to: `https://bankchain.teosegypt.com/founder-login`
-2. Enter username: `aasm1969`
-3. Enter your secure password
-4. Access granted to Founder Dashboard with full permissions
+If any of them is missing, the login endpoint returns `500` and the middleware treats every founder session as invalid.
 
-## Security Best Practices
+## Current limitations
 
-### Password Requirements
-
-- Minimum 16 characters
-- Mix of uppercase, lowercase, numbers, and symbols
-- NOT based on dictionary words or personal information
-- Rotated every 90 days
-- Never shared via email or unencrypted channels
-
-### Access Control
-
-- Only accessible to authorized founders/executives
-- All login attempts are logged in audit system
-- Failed login attempts trigger security alerts
-- IP-based rate limiting (5 attempts per hour)
-- Session timeout: 24 hours of inactivity
-
-### Audit Trail
-
-Every founder login creates an audit log entry with:
-- Timestamp
-- IP address
-- User agent
-- Authentication method
-- Session duration
-- Actions performed
-
-## Founder Dashboard Capabilities
-
-### Full Access Permissions
-
-\`\`\`typescript
-permissions: ["*"] // Complete system access
-\`\`\`
-
-### Available Features
-
-1. **Analytics & KPIs**
-   - Real-time MENA-wide metrics
-   - Daily Active Pioneers & KYC completion
-   - SLA compliance monitoring (99.9% uptime)
-   - Revenue tracking (Pump launchpad + transfers)
-
-2. **Support & Operations**
-   - Ticket queue management
-   - Resolution time tracking
-   - CSAT score monitoring
-
-3. **Financial Oversight**
-   - $TEOS treasury balance
-   - Staking pool APY
-   - Transaction volume & fees
-
-4. **Compliance & Risk**
-   - Sanctions/AML screening hits
-   - Manual review queue
-   - Audit log exports (CSV + JSON)
-   - ISO-20022 compliance reports
-
-5. **Alerts & Notifications**
-   - Custom threshold alerts
-   - Push/Email/Telegram notifications
-   - System health monitoring
-
-## Emergency Access
-
-### Password Reset
-
-If founder password is lost:
-
-1. Access server with database credentials
-2. Generate new bcrypt hash
-3. Update `FOUNDER_PASSWORD_HASH` in Vercel environment variables
-4. Redeploy application or wait for automatic environment sync
-
-### Account Lockout
-
-If account is locked after failed attempts:
-
-1. Access Redis cache or database
-2. Clear lockout counter: `DEL founder_lockout:aasm1969`
-3. Account automatically unlocks after 1 hour
-
-## Compliance Notes
-
-### Regulatory Requirements
-
-- All founder access logged for SOC2/ISO27001 compliance
-- Audit trail retained for 7 years
-- Multi-factor authentication recommended for production
-- Session activity monitored in real-time
-
-### Recommended Enhancements
-
-1. **Hardware Security Key**: YubiKey or similar for 2FA
-2. **IP Whitelisting**: Restrict access to known IP ranges
-3. **Geofencing**: Alert on access from unexpected locations
-4. **Biometric**: Add fingerprint/Face ID on mobile devices
-
-## Support
-
-For founder access issues:
-
-- Email: ayman@teosegypt.com
-- WhatsApp: +201006167293
-- Emergency: Contact DevOps team directly
+- There is no bcrypt/JWT layer, audit trail, Redis lockout, inactivity timeout, or MFA in this flow.
+- The 8-hour session lifetime is absolute from login, not sliding.
+- Because the cookie is `Secure`, it is only sent over HTTPS.
+- The in-memory rate limit is per server instance.
 
 ---
 
-**Last Updated**: December 2025  
-**Version**: 1.0  
-**Classification**: CONFIDENTIAL - Founder Access Only
+**Last Updated**: 2026-11-29

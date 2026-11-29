@@ -26,3 +26,6 @@ next-env.d.ts
 # backups
 *.bak
 .vercel
+
+.env*
+!.env.example

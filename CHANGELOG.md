@@ -5,6 +5,17 @@ All notable changes to TEOS BankChain will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - 2026-11-29
+
+- `app/founder-login/page.tsx`: removed all reads of `data.token` / `data.user` and all `localStorage` writes; the page now only redirects to `data.redirectUrl`, and the username placeholder no longer reveals a founder username.
+- Added `lib/founder-session.ts`: shared HMAC-SHA256 signing/verification of the `founder_session` cookie using Web Crypto, with constant-time signature comparison, role check, and expiry check.
+- Added `middleware.ts`: verifies the signed cookie server-side and guards `/founder-dashboard` (redirect to `/founder-login`) and all founder-only API route prefixes (401). The public founder-login endpoint is not guarded.
+- `app/api/auth/founder-login/route.ts`: added an in-memory limit of 5 attempts per IP per 15 minutes (429 with `Retry-After`) and switched cookie signing to the shared helper.
+- `app/login/page.tsx`: removed the founder shortcut based on Pi username or wallet address and its `localStorage` writes; normal Pi/demo logins always go to `/dashboard`.
+- `app/founder-dashboard/page.tsx`: removed client-side `localStorage`/RBAC access gating so access depends only on the server-verified cookie.
+- Rewrote `docs/FOUNDER_ACCESS.md` to describe the implemented flow and removed the founder username from it.
+- Added `tests/founder-access.test.mjs` and an `npm test` script covering missing, malformed, tampered, expired, and valid cookies on `/founder-dashboard` plus 401 for a guarded API route.
+
 ## [1.0.0] - 2025-12-02
 
 ### Added

@@ -32,23 +32,9 @@ export default function FounderLoginPage() {
         throw new Error("Invalid credentials")
       }
 
+      // The signed httpOnly cookie set by the API is the only founder session.
       const data = await response.json()
-
-      // Store founder session in the same shape AuthService expects so the
-      // Founder Dashboard sees an authenticated founder after the redirect.
-      localStorage.setItem("teos_founder_token", data.token)
-      localStorage.setItem("teos_user", JSON.stringify(data.user))
-      localStorage.setItem(
-        "teos_auth_token",
-        JSON.stringify({
-          accessToken: data.token,
-          refreshToken: data.token,
-          expiresAt: Date.now() + 24 * 60 * 60 * 1000,
-        }),
-      )
-
-      // Full navigation reloads AuthProvider with the founder session.
-      window.location.href = data.redirectUrl || "/founder-dashboard"
+      window.location.href = data.redirectUrl
     } catch (err) {
       setError("Invalid founder credentials. Access denied.")
     } finally {
@@ -86,7 +72,7 @@ export default function FounderLoginPage() {
                 <Input
                   id="username"
                   type="text"
-                  placeholder="aasm1969"
+                  placeholder="Founder username"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   className="pl-10"

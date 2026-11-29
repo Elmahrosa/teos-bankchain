@@ -47,49 +47,21 @@ export default function LoginPage() {
         uid: auth.user.uid,
         username: auth.user.username,
         accessToken: auth.accessToken,
-        walletAddress: (auth.user as any).walletAddress,
       }
 
       localStorage.setItem("pi_user", JSON.stringify(piUser))
       setPiUsername(piUser.username)
 
-      const founderWalletAddress = "GDIW2DXDR3DU4CYTRHDS3WYDGHMUQZG7E5FJWWW6XSADOC5VHMYRYD6F"
-      const isFounder =
-        piUser.username.toLowerCase() === "aasm1969" || piUser.walletAddress === founderWalletAddress
-
-      if (isFounder) {
-        localStorage.setItem("teos_founder_token", piUser.accessToken)
-        localStorage.setItem(
-          "teos_user",
-          JSON.stringify({
-            id: piUser.uid,
-            email: `${piUser.username}@pi.network`,
-            name: piUser.username,
-            role: "founder",
-            permissions: ["*"],
-            walletIds: [piUser.uid],
-            primaryWalletId: piUser.uid,
-          }),
-        )
-        localStorage.setItem(
-          "teos_auth_token",
-          JSON.stringify({
-            accessToken: piUser.accessToken,
-            refreshToken: piUser.accessToken,
-            expiresAt: Date.now() + 24 * 60 * 60 * 1000,
-          }),
-        )
-        window.location.href = "/founder-dashboard"
-        return
-      }
-
+      // Founder access is never derived from a Pi username or wallet address.
+      // It requires the server-verified founder_session cookie issued by
+      // /api/auth/founder-login and checked in middleware.
       await login(piUser.username, "", {
         usePiBrowser: true,
         piAccessToken: piUser.accessToken,
         piUid: piUser.uid,
       })
 
-      router.push(isFounder ? "/founder-dashboard" : "/dashboard")
+      router.push("/dashboard")
     } catch (err: any) {
       setError(err.message || "Pi Wallet authentication failed")
     } finally {
