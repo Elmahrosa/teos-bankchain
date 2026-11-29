@@ -22,9 +22,17 @@ class Settings(BaseSettings):
     # API Keys
     PI_API_KEY: str = ""
     FX_API_KEY: str = ""
+    # Server-to-server key used by the Next.js backend proxy. Empty disables
+    # this authentication path; user JWTs remain accepted independently.
+    BACKEND_API_KEY: str = ""
 
     # CORS: no permissive local default; deployments must list explicit origins.
     ALLOWED_ORIGINS: List[str] = Field(default_factory=list)
+
+    # Compliance / observability integrations (empty means disabled or default URL)
+    OFAC_API_URL: str = ""
+    EU_SANCTIONS_URL: str = ""
+    SENTRY_DSN: str = ""
 
     # Firebase
     FIREBASE_PROJECT_ID: str = ""

@@ -5,7 +5,7 @@ const nextConfig = {
   // legacy webpack fallback config below.
   turbopack: {},
   typescript: {
-    ignoreBuildErrors: true,
+    ignoreBuildErrors: false,
   },
   images: {
     unoptimized: true,

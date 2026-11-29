@@ -3,7 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from typing import List, Optional
 from datetime import datetime
 from backend.core.database import get_db
-from backend.core.security import verify_token
+from backend.core.security import verify_request
 from backend.compliance.service import ComplianceService
 from backend.compliance.sanctions import sanctions_service
 from backend.compliance.audit_log import audit_log_service
@@ -28,7 +28,7 @@ async def create_audit_log(
     details: Optional[dict] = None,
     request: Request = None,
     db: AsyncSession = Depends(get_db),
-    current_user: dict = Depends(verify_token)
+    current_user: dict = Depends(verify_request)
 ):
     """Create audit log entry - supports AI assistant interactions"""
     user_id = current_user.get("sub")
@@ -54,7 +54,7 @@ async def get_audit_logs(
     limit: int = 100,
     offset: int = 0,
     db: AsyncSession = Depends(get_db),
-    current_user: dict = Depends(verify_token)
+    current_user: dict = Depends(verify_request)
 ):
     """Get audit logs"""
     # Check if user has admin role
@@ -68,7 +68,7 @@ async def get_audit_logs(
 async def export_audit_logs(
     export_request: AuditLogExportRequest,
     db: AsyncSession = Depends(get_db),
-    current_user: dict = Depends(verify_token)
+    current_user: dict = Depends(verify_request)
 ):
     """Export audit logs in CSV or JSON format for regulatory reporting"""
     if current_user.get("role") not in ["bank_admin", "compliance_officer"]:
@@ -98,7 +98,7 @@ async def export_audit_logs(
 @router.get("/audit-logs/verify-chain")
 async def verify_audit_chain(
     db: AsyncSession = Depends(get_db),
-    current_user: dict = Depends(verify_token)
+    current_user: dict = Depends(verify_request)
 ):
     """Verify integrity of audit log chain"""
     if current_user.get("role") not in ["bank_admin", "compliance_officer"]:
@@ -114,7 +114,7 @@ async def verify_audit_chain(
 @router.get("/alerts", response_model=List[ComplianceAlertResponse])
 async def get_compliance_alerts(
     db: AsyncSession = Depends(get_db),
-    current_user: dict = Depends(verify_token)
+    current_user: dict = Depends(verify_request)
 ):
     """Get open compliance alerts"""
     if current_user.get("role") not in ["bank_admin", "compliance_officer"]:
@@ -127,7 +127,7 @@ async def get_compliance_alerts(
 async def resolve_alert(
     alert_id: str,
     db: AsyncSession = Depends(get_db),
-    current_user: dict = Depends(verify_token)
+    current_user: dict = Depends(verify_request)
 ):
     """Resolve compliance alert"""
     if current_user.get("role") not in ["bank_admin", "compliance_officer"]:
@@ -145,7 +145,7 @@ async def resolve_alert(
 async def screen_sanctions(
     screening_request: SanctionScreeningRequest,
     db: AsyncSession = Depends(get_db),
-    current_user: dict = Depends(verify_token)
+    current_user: dict = Depends(verify_request)
 ):
     """Screen entity against OFAC, EU, and UN sanctions lists"""
     if current_user.get("role") not in ["bank_admin", "compliance_officer", "operations"]:

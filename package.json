@@ -16,6 +16,7 @@
     "lint": "next lint",
     "start": "next start",
     "test": "node --test tests/*.mjs",
+    "test:backend": "python -m pytest backend/tests -q",
     "type-check": "tsc --noEmit"
   },
   "dependencies": {

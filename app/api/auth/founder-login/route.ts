@@ -105,8 +105,6 @@ export async function POST(request: NextRequest) {
         event_type: "unauthorized_founder_access",
         resource_id: "/founder-dashboard",
         action_summary: `Blocked unauthorized Founder access attempt by @${piSession.username}`,
-        prev_hash: "0".repeat(64),
-        entry_hash: `${Date.now().toString(16)}_unauth_${piSession.uid}`.padEnd(64, "0").slice(0, 64),
       })
       return NextResponse.json(
         {
@@ -158,8 +156,6 @@ export async function POST(request: NextRequest) {
       event_type: "founder_2fa_unlocked",
       resource_id: "/founder-dashboard",
       action_summary: `Founder @${piSession.username} unlocked dashboard via ${method === "pi_tx" ? "0.001 Pi Tx" : "Founder 6-digit PIN"}`,
-      prev_hash: "0".repeat(64),
-      entry_hash: `${Date.now().toString(16)}_founder_${piSession.uid}`.padEnd(64, "0").slice(0, 64),
     })
 
     const res = NextResponse.json({

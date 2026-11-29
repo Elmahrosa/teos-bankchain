@@ -39,8 +39,6 @@ export async function POST(request: NextRequest) {
       event_type: "agent_role_assigned",
       resource_id: assigned.pi_uid,
       action_summary: `Founder assigned Agent role to @${assigned.pi_username}`,
-      prev_hash: "0".repeat(64),
-      entry_hash: `${Date.now().toString(16)}_agent_${assigned.pi_uid}`.padEnd(64, "0").slice(0, 64),
     })
 
     return NextResponse.json({ success: true, agent: assigned })

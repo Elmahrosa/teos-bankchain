@@ -30,7 +30,7 @@ class AuditLog(Base):
     ip_address = Column(String)
     user_agent = Column(String)
     hash = Column(String, nullable=False)  # SHA-256 hash of entry
-    signature = Column(String, nullable=False)  # Cryptographic signature
+    signature = Column(String, nullable=True)  # Retired column; the hash chain is the control
     previous_hash = Column(String)  # Hash of previous entry for chain
     timestamp = Column(DateTime, default=datetime.utcnow, nullable=False)
 

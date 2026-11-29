@@ -49,7 +49,7 @@ class LedgerService:
             from_address=transaction_data.from_address,
             to_address=transaction_data.to_address,
             reference=transaction_data.reference,
-            metadata=transaction_data.metadata
+            metadata_json=transaction_data.metadata
         )
         db.add(transaction)
         await db.flush()

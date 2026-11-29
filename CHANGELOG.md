@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased] - 2026-11-29
 
+### hardening-3 follow-up
+
+- `app/api/backend/[...path]/route.ts`: the proxy now authenticates to the backend in a way the backend actually accepts. It sends the server-only `BACKEND_API_KEY` plus `X-Authenticated-User-Id` / `X-Authenticated-Role` derived from a verified Pi session (or a founder session with `FOUNDER_PI_UID`); client-supplied key/identity headers are discarded. Added a strict path/method allowlist, a 64 KB body limit, an upstream timeout (`BACKEND_TIMEOUT_MS`, default 8 s) and a 502/504 split for upstream failures. `tests/backend-proxy.test.mjs` proves a real proxied HTTP call and exercises the allowlist, header stripping, size limit and timeout.
+- `backend/core/security.py`: added `verify_request`, which accepts either a user's JWT (`Authorization: Bearer`) or the proxy key plus trusted identity headers (constant-time key comparison, role validation). Ledger, compliance and payment routers now use it; `verify_token` remains JWT-only for other callers.
+- Backend ownership: account creation cannot target another `user_id`, account and transaction reads/writes are scoped to the authenticated subject (other users' resources return 404), Pi payments are stamped with a server-controlled owner in metadata and reads reject mismatched owners. FX reference routes remain authenticated but have no per-user resource. Added `backend/tests/test_ownership.py`, `backend/tests/test_request_auth.py` and `npm run test:backend`.
+- Backend audit chain: `backend/compliance/audit_log.py` now hashes each entry as SHA-256(previous hash + canonical entry content) from a genesis hash, recomputes every link in `verify-chain`, and no longer calls the nonexistent `sign_message`. The retired `signature` column is nullable and no longer exported. Added `backend/tests/test_audit_chain.py`.
+- Removed fabricated `prev_hash` / `entry_hash` values from all Next.js `audit_trail` writes, including `app/api/pi/auth/route.ts`; those rows are now plain audit records. `docs/SECURITY.md` no longer claims they form a chain.
+- `tsconfig.json`: root type-check is scoped to the Next app by excluding the separate `mobile/` and `frontend/web/` sources; fixed a `HeadersInit` typing issue in `frontend/web/lib/api-client.ts`. `typescript.ignoreBuildErrors` is now `false` and `npx tsc --noEmit` passes. The mobile sources still have standalone type errors from missing Capacitor/crypto-js dependencies; they are not part of this build.
+- Fixed pre-existing backend import blockers found while adding tests: the SQLAlchemy `metadata` column was renamed to `metadata_json` (DB column unchanged), and missing `OFAC_API_URL`, `EU_SANCTIONS_URL` and `SENTRY_DSN` settings were added with disabled/default values. `import backend.main` now succeeds after installing the pinned requirements.
+- Fixed a flaky founder-cookie test that tampered with the last base64url character, where unused padding bits could leave the signature unchanged.
+- Updated `docs/API_AUTH_COVERAGE.md` and `docs/SECURITY.md` to match the code. Verified: `npm test` 25/25, `npm run test:backend` 11 passed, `npx tsc --noEmit` clean, `npm run build` passes, `npm audit` 0 vulnerabilities.
+
 ### hardening-3
 
 - `lib/quantum-crypto.ts`: removed the hard-coded fallback key and the optional explicit-secret parameters. `ENCRYPTION_MASTER_KEY` is now mandatory on the server; encryption and decryption throw with a clear error when it is absent. Added `tests/quantum-crypto.test.mjs`.

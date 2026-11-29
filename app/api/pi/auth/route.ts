@@ -105,8 +105,6 @@ export async function POST(request: NextRequest) {
       event_type: isNew ? "pi_profile_auto_created" : "pi_user_login",
       resource_id: profile.pi_uid,
       action_summary: `@${profile.pi_username} authenticated via Pi SDK`,
-      prev_hash: "0".repeat(64),
-      entry_hash: `${Date.now().toString(16)}_${profile.pi_uid}`.padEnd(64, "0").slice(0, 64),
     })
 
     const redirectUrl = profile.role === "founder" ? "/founder-login" : "/client-dashboard"
