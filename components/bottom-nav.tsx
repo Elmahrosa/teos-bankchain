@@ -1,19 +1,21 @@
 "use client"
 
-import { Home, Wallet, BarChart3, Settings, LayoutDashboard, ShieldAlert } from "lucide-react"
+import { Home, Wallet, BarChart3, Settings, LayoutDashboard, ShieldAlert, Sprout } from "lucide-react"
 import { usePathname, useRouter } from "next/navigation"
 import { useAuth } from "@/contexts/auth-context"
 
-export function BottomNav() {
+export function BottomNav({ founderMode = false }: { founderMode?: boolean }) {
   const pathname = usePathname()
   const router = useRouter()
   const { user } = useAuth()
 
+  const effectiveFounder = founderMode || pathname?.startsWith("/founder-dashboard") || user?.role === "founder"
+
   const getNavItems = () => {
-    if (user?.role === "founder" || user?.role === "bank_admin") {
+    if (effectiveFounder || user?.role === "bank_admin") {
       return [
-        { icon: LayoutDashboard, label: "Executive", path: "/founder-dashboard" },
-        { icon: ShieldAlert, label: "Compliance", path: "/dashboard" },
+        { icon: LayoutDashboard, label: "Founder", path: "/founder-dashboard" },
+        { icon: ShieldAlert, label: "Admin", path: "/admin" },
         { icon: Wallet, label: "Wallets", path: "/wallets" },
         { icon: Settings, label: "Settings", path: "/settings" },
       ]
@@ -31,7 +33,7 @@ export function BottomNav() {
     return [
       { icon: Home, label: "Home", path: "/client-dashboard" },
       { icon: Wallet, label: "Wallets", path: "/wallets" },
-      { icon: BarChart3, label: "Activity", path: "/transactions" },
+      { icon: Sprout, label: "RWA", path: "/rwa" },
       { icon: Settings, label: "Settings", path: "/settings" },
     ]
   }

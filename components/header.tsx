@@ -25,6 +25,10 @@ import {
   Activity,
   Settings,
   Scale,
+  GraduationCap,
+  Sprout,
+  HeartHandshake,
+  Code2,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
@@ -32,7 +36,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useAuth } from "@/contexts/auth-context"
 import { NotificationService, type Notification } from "@/lib/notifications"
 
-export function Header() {
+export function Header({ founderMode = false }: { founderMode?: boolean }) {
   const { user, logout, hasPermission } = useAuth()
   const router = useRouter()
   const pathname = usePathname()
@@ -50,102 +54,49 @@ export function Header() {
   }, [])
 
   const unreadCount = notifications.filter((n) => !n.read).length
+  const effectiveFounder = founderMode || pathname?.startsWith("/founder-dashboard") || user?.role === "founder"
   const isStaff =
-    user?.role === "founder" ||
+    effectiveFounder ||
     user?.role === "bank_admin" ||
     user?.role === "compliance_officer" ||
     user?.role === "operations"
 
   const navItems = [
     {
-      label: isStaff ? "Compliance Hub" : "Overview",
-      href: isStaff ? "/dashboard" : "/client-dashboard",
-      icon: Home,
+      label: effectiveFounder ? "Founder Command" : isStaff ? "Compliance Hub" : "Overview",
+      href: effectiveFounder ? "/founder-dashboard" : isStaff ? "/dashboard" : "/client-dashboard",
+      icon: effectiveFounder ? Crown : Home,
       show: true,
     },
-    {
-      label: "Executive",
-      href: "/founder-dashboard",
-      icon: Crown,
-      show: isStaff,
-    },
-    {
-      label: "Wallets & FX",
-      href: "/wallets",
-      icon: Wallet,
-      show: true,
-    },
-    {
-      label: "Transactions",
-      href: "/transactions",
-      icon: ArrowLeftRight,
-      show: true,
-    },
-    {
-      label: "Deposit",
-      href: "/deposit",
-      icon: ArrowDownLeft,
-      show: true,
-    },
-    {
-      label: "Withdraw",
-      href: "/withdraw",
-      icon: ArrowUpRight,
-      show: true,
-    },
-    {
-      label: "Approvals & Admin",
-      href: "/admin",
-      icon: ShieldAlert,
-      show: hasPermission("manage_users"),
-    },
-    {
-      label: "Settlement Rails",
-      href: "/settlement",
-      icon: Landmark,
-      show: hasPermission("configure_settlement"),
-    },
-    {
-      label: "Agent Network",
-      href: "/agents",
-      icon: Users,
-      show: user?.role !== "individual",
-    },
-    {
-      label: "Audit Logs",
-      href: "/audit",
-      icon: FileSearch,
-      show: hasPermission("view_audit_logs"),
-    },
-    {
-      label: "API Monitor",
-      href: "/monitoring",
-      icon: Activity,
-      show: isStaff,
-    },
-    {
-      label: "Legal & Terms",
-      href: "/terms-dashboard",
-      icon: Scale,
-      show: true,
-    },
-    {
-      label: "Settings",
-      href: "/settings",
-      icon: Settings,
-      show: true,
-    },
+    { label: "Wallets & FX", href: "/wallets", icon: Wallet, show: true },
+    { label: "Transactions", href: "/transactions", icon: ArrowLeftRight, show: true },
+    { label: "Deposit", href: "/deposit", icon: ArrowDownLeft, show: true },
+    { label: "Withdraw", href: "/withdraw", icon: ArrowUpRight, show: true },
+    { label: "Pi Academy", href: "/learn", icon: GraduationCap, show: true },
+    { label: "RWA Marketplace", href: "/rwa", icon: Sprout, show: true },
+    { label: "Social Impact", href: "/impact", icon: HeartHandshake, show: true },
+    { label: "Developer Portal", href: "/developers", icon: Code2, show: true },
+    { label: "Executive Suite", href: "/founder-dashboard", icon: Crown, show: isStaff },
+    { label: "Approvals & Admin", href: "/admin", icon: ShieldAlert, show: effectiveFounder || hasPermission("manage_users") },
+    { label: "Settlement Rails", href: "/settlement", icon: Landmark, show: effectiveFounder || hasPermission("configure_settlement") },
+    { label: "Agent Network", href: "/agents", icon: Users, show: isStaff || user?.role === "agent" },
+    { label: "Audit Logs", href: "/audit", icon: FileSearch, show: effectiveFounder || hasPermission("view_audit_logs") },
+    { label: "API Monitor", href: "/monitoring", icon: Activity, show: isStaff },
+    { label: "Legal & Terms", href: "/terms-dashboard", icon: Scale, show: true },
+    { label: "Settings", href: "/settings", icon: Settings, show: true },
   ].filter((item) => item.show)
 
   const handleLogout = async () => {
     setDrawerOpen(false)
+    if (effectiveFounder) {
+      await fetch("/api/auth/founder-logout", { method: "POST" }).catch(() => {})
+    }
     await logout()
     router.push("/login")
   }
 
   return (
     <header className="sticky top-0 z-30 h-14 bg-card/95 backdrop-blur border-b border-border px-4 lg:px-6 flex items-center justify-between gap-6">
-      {/* Zone 1: Brand / Mobile Nav Trigger */}
       <div className="flex items-center gap-3 shrink-0">
         <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
           <SheetTrigger asChild>
@@ -182,11 +133,15 @@ export function Header() {
                 )
               })}
             </nav>
-            {user && (
+            {(user || effectiveFounder) && (
               <div className="p-4 border-t border-border space-y-3">
                 <div className="text-xs">
-                  <p className="font-semibold text-foreground truncate">{user.name}</p>
-                  <p className="text-muted-foreground capitalize">{user.role.replace("_", " ")}</p>
+                  <p className="font-semibold text-foreground truncate">
+                    {effectiveFounder ? "Executive Founder" : user?.name}
+                  </p>
+                  <p className="text-muted-foreground capitalize">
+                    {effectiveFounder ? "Founder (Cookie Verified)" : user?.role.replace("_", " ")}
+                  </p>
                 </div>
                 <Button variant="outline" size="sm" className="w-full justify-start" onClick={handleLogout}>
                   <LogOut className="h-4 w-4 mr-2" />
@@ -198,7 +153,7 @@ export function Header() {
         </Sheet>
 
         <Link
-          href={isStaff ? "/dashboard" : "/client-dashboard"}
+          href={effectiveFounder ? "/founder-dashboard" : isStaff ? "/dashboard" : "/client-dashboard"}
           className="flex items-center gap-2.5 whitespace-nowrap shrink-0 lg:hidden"
         >
           <span className="w-7 h-7 rounded-lg bg-primary flex items-center justify-center">
@@ -207,24 +162,25 @@ export function Header() {
           <span className="text-base font-bold tracking-tight text-foreground">TEOS BankChain</span>
         </Link>
 
-        {/* Desktop breadcrumb / quick links */}
-        <nav className="hidden lg:flex items-center gap-6 text-sm font-medium text-muted-foreground">
+        <nav className="hidden lg:flex items-center gap-5 text-sm font-medium text-muted-foreground">
           <Link href="/wallets" className="hover:text-foreground transition-colors whitespace-nowrap shrink-0">
             Wallets
           </Link>
-          <Link href="/transactions" className="hover:text-foreground transition-colors whitespace-nowrap shrink-0">
-            Ledger
+          <Link href="/rwa" className="hover:text-foreground transition-colors whitespace-nowrap shrink-0">
+            RWA
           </Link>
-          <Link href="/features" className="hover:text-foreground transition-colors whitespace-nowrap shrink-0">
-            Capabilities
+          <Link href="/learn" className="hover:text-foreground transition-colors whitespace-nowrap shrink-0">
+            Academy
           </Link>
-          <Link href="/about" className="hover:text-foreground transition-colors whitespace-nowrap shrink-0">
-            About
+          <Link href="/developers" className="hover:text-foreground transition-colors whitespace-nowrap shrink-0">
+            Developers
+          </Link>
+          <Link href="/impact" className="hover:text-foreground transition-colors whitespace-nowrap shrink-0">
+            Impact
           </Link>
         </nav>
       </div>
 
-      {/* Zone 3: Actions */}
       <div className="flex items-center gap-2 shrink-0">
         {mounted && (
           <Button

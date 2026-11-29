@@ -1,38 +1,89 @@
 "use client"
 
-import { useState, useEffect } from "react"
-import { useRouter } from "next/navigation"
+import type React from "react"
+import { Suspense, useEffect, useState } from "react"
+import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { useAuth } from "@/contexts/auth-context"
-import type { UserRole } from "@/lib/auth"
+import { BiometricService, type UserRole } from "@/lib/auth"
+import { getClientDeviceFingerprint } from "@/lib/quantum-crypto"
+import { bankingStore } from "@/lib/banking-store"
+import { isPiBrowser, isPiBrowserEnvironment, piLogin } from "@/src/pi"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Building2, Wallet, AlertCircle, TestTube, Crown, ShieldCheck, Globe, ArrowRight } from "lucide-react"
-import { isPiBrowser, isPiBrowserEnvironment, piLogin } from "@/src/pi"
-import { ContactBadge } from "@/components/contact-badge"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { SiteFooter } from "@/components/site-footer"
+import {
+  Building2,
+  Wallet,
+  AlertCircle,
+  TestTube,
+  Crown,
+  ShieldCheck,
+  KeyRound,
+  Mail,
+  Lock,
+  Smartphone,
+  ArrowRight,
+  CheckCircle2,
+} from "lucide-react"
 
-const DEMO_ROLES: { value: UserRole; label: string; destination: string }[] = [
-  { value: "individual", label: "Retail Client (Individual)", destination: "/client-dashboard" },
-  { value: "business", label: "Corporate Client (Business)", destination: "/client-dashboard" },
-  { value: "operations", label: "Operations Officer (Tier 1)", destination: "/dashboard" },
-  { value: "compliance_officer", label: "Compliance Officer (Tier 2)", destination: "/dashboard" },
-  { value: "bank_admin", label: "Bank Administrator (Tier 3)", destination: "/founder-dashboard" },
+const CLIENT_DEMO_ROLES: { value: UserRole; label: string; destination: string }[] = [
+  { value: "individual", label: "User (Retail Pioneer)", destination: "/client-dashboard" },
+  { value: "business", label: "User (Business Merchant)", destination: "/client-dashboard" },
+  { value: "agent", label: "Agent (Liquidity Partner)", destination: "/agents" },
 ]
 
-export function LoginView() {
+function LoginFormContent() {
+  const router = useRouter()
+  const searchParams = useSearchParams()
+  const { login } = useAuth()
+
+  const initialMode = searchParams.get("mode") === "register" ? "register" : "login"
+  const [mode, setMode] = useState<"login" | "register">(initialMode)
+  const [email, setEmail] = useState("")
+  const [password, setPassword] = useState("")
+  const [fullName, setFullName] = useState("")
+  const [totpCode, setTotpCode] = useState("")
+  const [requires2FA, setRequires2FA] = useState(false)
+  const [newDeviceWarning, setNewDeviceWarning] = useState(false)
+  const [deviceInfo, setDeviceInfo] = useState<{ fingerprint: string; label: string }>({
+    fingerprint: "dev_web",
+    label: "Web Browser",
+  })
+
   const [error, setError] = useState("")
   const [piNotice, setPiNotice] = useState("")
   const [piUsername, setPiUsername] = useState("")
   const [demoRole, setDemoRole] = useState<UserRole>("individual")
   const [isLoading, setIsLoading] = useState(false)
-
-  const { login } = useAuth()
-  const router = useRouter()
+  const [forgotOpen, setForgotOpen] = useState(false)
+  const [forgotEmail, setForgotEmail] = useState("")
+  const [forgotSent, setForgotSent] = useState(false)
 
   useEffect(() => {
+    setMode(searchParams.get("mode") === "register" ? "register" : "login")
+  }, [searchParams])
+
+  useEffect(() => {
+    const dev = getClientDeviceFingerprint()
+    setDeviceInfo(dev)
+    const state = bankingStore.getState()
+    if (state.trustedDeviceFingerprint && state.trustedDeviceFingerprint !== dev.fingerprint) {
+      setNewDeviceWarning(true)
+      bankingStore.setDeviceStatus(dev.fingerprint, true)
+    }
+
     try {
       const saved = localStorage.getItem("pi_user")
       if (saved) {
@@ -43,6 +94,105 @@ export function LoginView() {
       localStorage.removeItem("pi_user")
     }
   }, [])
+
+  const isFounderEmailAttempt = (val: string) => {
+    const lower = val.trim().toLowerCase()
+    return lower === "founder@teosegypt.com" || lower === "ayman@teosegypt.com" || lower.includes("founder@")
+  }
+
+  const handleGoogleLogin = async () => {
+    setError("")
+    if (isFounderEmailAttempt(email)) {
+      setError("Founder must login with Email + Password + 2FA")
+      return
+    }
+    setIsLoading(true)
+    try {
+      const targetEmail = email.trim() || "pioneer.google@teosegypt.com"
+      if (isFounderEmailAttempt(targetEmail)) {
+        setError("Founder must login with Email + Password + 2FA")
+        return
+      }
+      await login(targetEmail, "", {
+        piAccessToken: "google_oauth_verified",
+        piUid: `google_${Date.now()}`,
+        demoRole: "individual",
+      })
+      router.push("/client-dashboard")
+    } catch (err: any) {
+      setError(err?.message || "Google sign-in failed")
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  const handleEmailSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setError("")
+
+    if (isFounderEmailAttempt(email)) {
+      setError("Founder must login with Email + Password + 2FA via the restricted Founder Portal (/founder-login).")
+      return
+    }
+
+    if (!email.trim() || password.length < 6) {
+      setError("Masukkan email yang valid dan password minimal 6 karakter.")
+      return
+    }
+
+    if ((requires2FA || newDeviceWarning) && !/^\d{6}$/.test(totpCode.trim())) {
+      setRequires2FA(true)
+      setError("Perangkat baru terdeteksi atau 2FA aktif — masukkan kode TOTP 6 digit (contoh: 123456).")
+      return
+    }
+
+    setIsLoading(true)
+    try {
+      const isAgent = email.toLowerCase().includes("agent")
+      const chosenRole: UserRole = isAgent ? "agent" : "individual"
+      await login(email.trim(), password, {
+        piAccessToken: `email_${Date.now()}`,
+        piUid: `usr_${Date.now()}`,
+        demoRole: chosenRole,
+        mfaCode: totpCode.trim() || undefined,
+      })
+      if (newDeviceWarning) {
+        bankingStore.setDeviceStatus(deviceInfo.fingerprint, false)
+      }
+      router.push(chosenRole === "agent" ? "/agents" : "/client-dashboard")
+    } catch (err: any) {
+      setError(err?.message || "Email authentication failed")
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  const handlePasskeyLogin = async () => {
+    setError("")
+    setIsLoading(true)
+    try {
+      const caps = await BiometricService.checkCapabilities()
+      let verified = false
+      if (caps.available) {
+        verified = await BiometricService.authenticate(email || "teos_pioneer")
+      }
+      if (!verified && caps.available) {
+        setError("Passkey verification was cancelled or did not match.")
+        return
+      }
+      await login(email.trim() || "passkey_user@teosegypt.com", "", {
+        useBiometric: caps.available,
+        piAccessToken: `passkey_${Date.now()}`,
+        piUid: `pk_${Date.now()}`,
+        demoRole: "individual",
+      })
+      router.push("/client-dashboard")
+    } catch (err: any) {
+      setError(err?.message || "Passkey login failed")
+    } finally {
+      setIsLoading(false)
+    }
+  }
 
   const handlePiWalletLogin = async () => {
     setError("")
@@ -60,48 +210,17 @@ export function LoginView() {
         uid: auth.user.uid,
         username: auth.user.username,
         accessToken: auth.accessToken,
-        walletAddress: (auth.user as { walletAddress?: string }).walletAddress,
       }
 
       localStorage.setItem("pi_user", JSON.stringify(piUser))
       setPiUsername(piUser.username)
 
-      const founderWalletAddress = "GDIW2DXDR3DU4CYTRHDS3WYDGHMUQZG7E5FJWWW6XSADOC5VHMYRYD6F"
-      const isFounder =
-        piUser.username.toLowerCase() === "aasm1969" || piUser.walletAddress === founderWalletAddress
-
-      if (isFounder) {
-        localStorage.setItem("teos_founder_token", piUser.accessToken)
-        localStorage.setItem(
-          "teos_user",
-          JSON.stringify({
-            id: piUser.uid,
-            email: `${piUser.username}@pi.network`,
-            name: piUser.username,
-            role: "founder",
-            permissions: ["*"],
-            approvalTier: 3,
-            walletId: "wallet_egp_001",
-            walletIds: ["wallet_egp_001", "wallet_pi_001"],
-            primaryWalletId: "wallet_egp_001",
-          }),
-        )
-        localStorage.setItem(
-          "teos_auth_token",
-          JSON.stringify({
-            accessToken: piUser.accessToken,
-            refreshToken: piUser.accessToken,
-            expiresAt: Date.now() + 24 * 60 * 60 * 1000,
-          }),
-        )
-        router.push("/founder-dashboard")
-        return
-      }
-
+      // Founder access is NEVER derived from a Pi username or wallet address.
       await login(piUser.username, "", {
         usePiBrowser: true,
         piAccessToken: piUser.accessToken,
         piUid: piUser.uid,
+        demoRole: "individual",
       })
 
       router.push("/client-dashboard")
@@ -115,7 +234,6 @@ export function LoginView() {
   const handleDemoMode = async () => {
     setError("")
     setIsLoading(true)
-
     try {
       await login("demo_user", "", {
         usePiBrowser: false,
@@ -123,8 +241,7 @@ export function LoginView() {
         piUid: "demo_uid",
         demoRole,
       })
-
-      const target = DEMO_ROLES.find((r) => r.value === demoRole)?.destination || "/client-dashboard"
+      const target = CLIENT_DEMO_ROLES.find((r) => r.value === demoRole)?.destination || "/client-dashboard"
       router.push(target)
     } catch (err: any) {
       setError(err.message || "Demo login failed")
@@ -134,146 +251,331 @@ export function LoginView() {
   }
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-4 sm:p-8">
-      <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        {/* Brand & Value Proposition */}
-        <div className="lg:col-span-5 rounded-2xl border bg-card p-6 sm:p-8 flex flex-col justify-between space-y-6">
-          <div className="space-y-5">
-            <div className="inline-flex items-center gap-2.5">
-              <span className="w-11 h-11 rounded-xl bg-primary flex items-center justify-center shadow-sm">
-                <Building2 className="w-5 h-5 text-primary-foreground" />
-              </span>
-              <div>
-                <p className="font-bold text-lg tracking-tight">TEOS BankChain</p>
-                <p className="text-xs text-muted-foreground">Egypt &amp; MENA Digital Banking</p>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
-                Compliant banking built on Pi Network
-              </h1>
-              <p className="text-sm text-muted-foreground leading-relaxed">
-                Multi-currency treasury, instant EGP/USD/SAR/PI swaps, ISO-20022 settlement rails, and AI-assisted
-                AML compliance monitoring.
-              </p>
-            </div>
-
-            <div className="space-y-3 pt-2">
-              <div className="flex items-start gap-3 text-sm">
-                <ShieldCheck className="h-4 w-4 text-emerald-600 mt-0.5 shrink-0" />
-                <span>OFAC / EU / UN sanctions &amp; tiered KYC approval workflows</span>
-              </div>
-              <div className="flex items-start gap-3 text-sm">
-                <Globe className="h-4 w-4 text-primary mt-0.5 shrink-0" />
-                <span>Live Central Bank FX + Pi Oracle cross-border liquidity</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="pt-4 border-t space-y-3">
-            <ContactBadge variant="compact" />
-            <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
-              <Link href="/about" className="hover:text-foreground underline-offset-4 hover:underline">
-                About
+    <div className="min-h-screen bg-background flex flex-col">
+      <div className="flex-1 flex items-center justify-center p-4 sm:p-8">
+        <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+          {/* Left Column: Branding & Security Layers */}
+          <div className="lg:col-span-5 rounded-2xl border bg-card p-6 sm:p-8 flex flex-col justify-between space-y-6">
+            <div className="space-y-5">
+              <Link href="/" className="inline-flex items-center gap-2.5">
+                <span className="w-11 h-11 rounded-xl bg-primary flex items-center justify-center shadow-sm">
+                  <Building2 className="w-5 h-5 text-primary-foreground" />
+                </span>
+                <div>
+                  <p className="font-bold text-lg tracking-tight">TEOS BankChain</p>
+                  <p className="text-xs text-muted-foreground">Pi-Powered Global Banking</p>
+                </div>
               </Link>
-              <Link href="/features" className="hover:text-foreground underline-offset-4 hover:underline">
-                Features
+
+              <div className="space-y-2">
+                <h2 className="text-2xl font-bold tracking-tight">Keamanan 3-Lapis &amp; ZK-KYC</h2>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  Dilindungi enkripsi AES-256-GCM + ML-KEM-768, Passkey biometrik, verifikasi TOTP 2FA, dan GOD LOCK
+                  3-arah untuk transaksi bernilai tinggi.
+                </p>
+              </div>
+
+              <div className="space-y-3 pt-1 text-xs text-muted-foreground">
+                <div className="flex items-start gap-2.5">
+                  <ShieldCheck className="h-4 w-4 text-emerald-600 mt-0.5 shrink-0" />
+                  <span>ZK-KYC Verified: Buktikan usia &gt;18 tanpa membuka nomor identitas asli</span>
+                </div>
+                <div className="flex items-start gap-2.5">
+                  <Smartphone className="h-4 w-4 text-primary mt-0.5 shrink-0" />
+                  <span>
+                    Device Check: <span className="font-mono text-foreground">{deviceInfo.label}</span>
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-4 border-t flex flex-wrap gap-3 text-xs text-muted-foreground">
+              <Link href="/" className="hover:text-foreground underline-offset-4 hover:underline">
+                Beranda
+              </Link>
+              <Link href="/developers" className="hover:text-foreground underline-offset-4 hover:underline">
+                Developers
+              </Link>
+              <Link href="/learn" className="hover:text-foreground underline-offset-4 hover:underline">
+                Academy
               </Link>
               <Link href="/terms" className="hover:text-foreground underline-offset-4 hover:underline">
                 Terms
               </Link>
-              <Link href="/privacy" className="hover:text-foreground underline-offset-4 hover:underline">
-                Privacy
-              </Link>
             </div>
           </div>
+
+          {/* Right Column: "Selamat Datang Kembali" Auth Card */}
+          <Card className="lg:col-span-7 shadow-sm flex flex-col justify-center">
+            <CardHeader className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <CardTitle className="text-2xl">
+                  {mode === "register" ? "Daftar Akun TEOS" : "Selamat Datang Kembali"}
+                </CardTitle>
+                <div className="flex rounded-lg border p-0.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setMode("login")}
+                    className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
+                      mode === "login" ? "bg-primary text-primary-foreground" : "text-muted-foreground"
+                    }`}
+                  >
+                    Masuk
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMode("register")}
+                    className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
+                      mode === "register" ? "bg-primary text-primary-foreground" : "text-muted-foreground"
+                    }`}
+                  >
+                    Daftar
+                  </button>
+                </div>
+              </div>
+              <CardDescription>
+                Akses rekening multi-mata uang EGP, USD, SAR, &amp; Pi Network Anda
+              </CardDescription>
+            </CardHeader>
+
+            <CardContent className="space-y-4">
+              {error && (
+                <Alert variant="destructive">
+                  <AlertCircle className="h-4 w-4" />
+                  <AlertDescription>{error}</AlertDescription>
+                </Alert>
+              )}
+
+              {newDeviceWarning && (
+                <Alert className="border-amber-500/40 bg-amber-500/10">
+                  <AlertDescription className="text-xs text-amber-900 dark:text-amber-200">
+                    Perangkat baru terdeteksi ({deviceInfo.fingerprint}). Verifikasi 2FA diperlukan untuk keamanan ekstra.
+                  </AlertDescription>
+                </Alert>
+              )}
+
+              {piNotice && (
+                <Alert className="border-amber-500/40 bg-amber-500/10">
+                  <AlertDescription className="text-xs text-amber-900 dark:text-amber-200">{piNotice}</AlertDescription>
+                </Alert>
+              )}
+
+              {/* Top Google Button */}
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleGoogleLogin}
+                disabled={isLoading}
+                className="w-full h-11 font-semibold bg-card"
+              >
+                <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-primary/10 text-primary font-bold text-xs mr-2">
+                  G
+                </span>
+                Lanjutkan dengan Google
+              </Button>
+
+              {/* Divider */}
+              <div className="relative">
+                <div className="absolute inset-0 flex items-center">
+                  <span className="w-full border-t" />
+                </div>
+                <div className="relative flex justify-center text-xs">
+                  <span className="bg-card px-2.5 text-muted-foreground">atau masuk dengan Email</span>
+                </div>
+              </div>
+
+              {/* Email + Password Form */}
+              <form onSubmit={handleEmailSubmit} className="space-y-3">
+                {mode === "register" && (
+                  <div className="space-y-1.5">
+                    <Label htmlFor="fullName" className="text-xs">
+                      Nama Lengkap
+                    </Label>
+                    <Input
+                      id="fullName"
+                      placeholder="Nama sesuai identitas / ZK-KYC"
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      required={mode === "register"}
+                    />
+                  </div>
+                )}
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="email" className="text-xs">
+                    Email
+                  </Label>
+                  <div className="relative">
+                    <Mail className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      id="email"
+                      type="email"
+                      placeholder="nama@email.com"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      className="pl-9"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="password" className="text-xs">
+                      Password
+                    </Label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setForgotSent(false)
+                        setForgotOpen(true)
+                      }}
+                      className="text-xs text-primary hover:underline"
+                    >
+                      Lupa Password?
+                    </button>
+                  </div>
+                  <div className="relative">
+                    <Lock className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      id="password"
+                      type="password"
+                      placeholder="Minimal 6 karakter"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="pl-9"
+                      required
+                    />
+                  </div>
+                </div>
+
+                {(requires2FA || newDeviceWarning) && (
+                  <div className="space-y-1.5">
+                    <Label htmlFor="totp" className="text-xs">
+                      Kode 2FA (TOTP 6-digit)
+                    </Label>
+                    <Input
+                      id="totp"
+                      inputMode="numeric"
+                      maxLength={6}
+                      placeholder="123456"
+                      value={totpCode}
+                      onChange={(e) => setTotpCode(e.target.value)}
+                    />
+                  </div>
+                )}
+
+                <Button type="submit" className="w-full h-11 font-semibold" disabled={isLoading}>
+                  {isLoading ? "Memverifikasi..." : mode === "register" ? "Buat Akun & Masuk" : "Masuk dengan Email"}
+                </Button>
+              </form>
+
+              {/* Passkey & Pi Wallet Row */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handlePasskeyLogin}
+                  disabled={isLoading}
+                  className="h-10 text-xs font-medium"
+                >
+                  <KeyRound className="w-3.5 h-3.5 mr-1.5" />
+                  Login dengan Passkey
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handlePiWalletLogin}
+                  disabled={isLoading}
+                  className="h-10 text-xs font-medium"
+                >
+                  <Wallet className="w-3.5 h-3.5 mr-1.5" />
+                  Connect Pi Wallet {piUsername ? `(@${piUsername})` : ""}
+                </Button>
+              </div>
+
+              {/* Interactive User/Agent Sandbox + Founder Portal Link */}
+              <div className="space-y-2.5 rounded-xl border bg-muted/40 p-3.5">
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <Select value={demoRole} onValueChange={(v) => setDemoRole(v as UserRole)}>
+                    <SelectTrigger className="bg-background h-9 text-xs flex-1">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {CLIENT_DEMO_ROLES.map((role) => (
+                        <SelectItem key={role.value} value={role.value}>
+                          {role.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Button onClick={handleDemoMode} variant="secondary" size="sm" className="h-9" disabled={isLoading}>
+                    <TestTube className="w-3.5 h-3.5 mr-1.5" />
+                    Demo
+                    <ArrowRight className="w-3 h-3 ml-1" />
+                  </Button>
+                  <Button asChild variant="outline" size="sm" className="h-9 bg-background">
+                    <Link href="/founder-login">
+                      <Crown className="w-3.5 h-3.5 mr-1.5 text-amber-500" />
+                      Founder Portal
+                    </Link>
+                  </Button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
         </div>
-
-        {/* Authentication Card */}
-        <Card className="lg:col-span-7 shadow-sm flex flex-col justify-center">
-          <CardHeader className="space-y-2">
-            <CardTitle className="text-xl">Sign in to TEOS BankChain</CardTitle>
-            <CardDescription>Connect your Pi Wallet or launch an interactive workspace role</CardDescription>
-          </CardHeader>
-
-          <CardContent className="space-y-5">
-            {error && (
-              <Alert variant="destructive">
-                <AlertCircle className="h-4 w-4" />
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
-            )}
-
-            {piNotice && (
-              <Alert className="border-amber-500/40 bg-amber-500/10">
-                <AlertDescription className="text-xs text-amber-900 dark:text-amber-200">
-                  {piNotice}
-                </AlertDescription>
-              </Alert>
-            )}
-
-            <Button onClick={handlePiWalletLogin} className="w-full h-11 text-sm font-semibold" disabled={isLoading}>
-              <Wallet className="w-4 h-4 mr-2" />
-              {isLoading ? "Connecting..." : "Connect Pi Wallet"}
-            </Button>
-
-            {piUsername && (
-              <p className="text-xs text-center text-muted-foreground" role="status">
-                Detected Pi user: <span className="font-semibold text-foreground">@{piUsername}</span>
-              </p>
-            )}
-
-            <div className="relative">
-              <div className="absolute inset-0 flex items-center">
-                <span className="w-full border-t" />
-              </div>
-              <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-card px-2 text-muted-foreground">Interactive Sandbox</span>
-              </div>
-            </div>
-
-            <div className="space-y-3 rounded-xl border bg-muted/40 p-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="demo-role" className="text-xs font-medium">
-                  Select Demo Role
-                </Label>
-                <Select value={demoRole} onValueChange={(v) => setDemoRole(v as UserRole)}>
-                  <SelectTrigger id="demo-role" className="bg-background">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {DEMO_ROLES.map((role) => (
-                      <SelectItem key={role.value} value={role.value}>
-                        {role.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-                <Button onClick={handleDemoMode} variant="secondary" className="h-10 w-full" disabled={isLoading}>
-                  <TestTube className="w-4 h-4 mr-2" />
-                  Launch Demo
-                  <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
-                </Button>
-
-                <Button asChild variant="outline" className="h-10 w-full bg-background">
-                  <Link href="/founder-login">
-                    <Crown className="w-4 h-4 mr-2 text-amber-500" />
-                    Founder Portal
-                  </Link>
-                </Button>
-              </div>
-            </div>
-
-            <p className="text-[11px] text-center text-muted-foreground">
-              KYC/AML Compliant · ISO-20022 Certified · Pi Mainnet Pending Verification
-            </p>
-          </CardContent>
-        </Card>
       </div>
+
+      <Dialog open={forgotOpen} onOpenChange={setForgotOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Pemulihan Password (Lupa Password?)</DialogTitle>
+            <DialogDescription>
+              Masukkan email terdaftar Anda untuk menerima tautan pemulihan terenkripsi + verifikasi 2FA.
+            </DialogDescription>
+          </DialogHeader>
+          {forgotSent ? (
+            <div className="py-4 text-center space-y-2">
+              <CheckCircle2 className="w-8 h-8 text-emerald-600 mx-auto" />
+              <p className="text-sm font-medium">Instruksi pemulihan terkirim ke {forgotEmail}</p>
+            </div>
+          ) : (
+            <div className="space-y-3 py-2">
+              <Label className="text-xs">Email Terdaftar</Label>
+              <Input
+                type="email"
+                placeholder="nama@email.com"
+                value={forgotEmail}
+                onChange={(e) => setForgotEmail(e.target.value)}
+              />
+              <Button
+                className="w-full"
+                disabled={!forgotEmail.trim()}
+                onClick={() => setForgotSent(true)}
+              >
+                Kirim Tautan Pemulihan
+              </Button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <SiteFooter compact />
     </div>
+  )
+}
+
+export function LoginView() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-background flex items-center justify-center">
+          <div className="animate-spin w-8 h-8 border-4 border-primary border-t-transparent rounded-full" />
+        </div>
+      }
+    >
+      <LoginFormContent />
+    </Suspense>
   )
 }

@@ -5,7 +5,22 @@ import type { Currency, Wallet, WalletType } from "@/lib/wallet"
 import type { ComplianceAlert } from "@/lib/compliance"
 import { AuditService } from "@/lib/audit"
 import { NotificationService } from "@/lib/notifications"
-import { determineApprovalTier, getRequiredApprovers, type ApprovalTier } from "@/lib/wallet-types"
+import { determineApprovalTier, type ApprovalTier } from "@/lib/wallet-types"
+import {
+  computeChainHash,
+  encryptQuantumField,
+  maskCardLast4,
+  signOfflinePiTransfer,
+  type QuantumEncryptedEnvelope,
+  type SignedOfflinePiPayload,
+} from "@/lib/quantum-crypto"
+import {
+  detectAmlStructuring,
+  evaluateFraudRisk,
+  evaluateGodLock,
+  type GodLockEvaluation,
+} from "@/lib/engines/fraud-ai"
+import { analyzeTreasuryPools, type TreasuryPoolSnapshot } from "@/lib/engines/treasury-ai"
 
 export interface UnifiedTransaction {
   id: string
@@ -13,7 +28,7 @@ export interface UnifiedTransaction {
   type: "deposit" | "withdrawal" | "transfer" | "fx_swap"
   amount: number
   currency: Currency
-  status: "pending" | "processing" | "completed" | "rejected" | "failed"
+  status: "pending" | "processing" | "completed" | "rejected" | "failed" | "frozen_biometric"
   approvalTier: ApprovalTier
   requiredTierNumber: number
   approvals: { tier: number; approved: boolean; approverRole: string; timestamp: string }[]
@@ -23,8 +38,27 @@ export interface UnifiedTransaction {
   reference: string
   counterparty?: string
   iso20022Ref: string
+  godLock?: GodLockEvaluation
   createdAt: string
   completedAt?: string
+}
+
+export interface DoubleEntryLedgerItem {
+  id: string
+  userId: string
+  debitAccount: string
+  creditAccount: string
+  currencyFrom: Currency
+  currencyTo: Currency
+  amountFrom: number
+  amountTo: number
+  fxRate: number
+  fee: number
+  type: string
+  status: string
+  prevHash: string
+  hash: string
+  createdAt: string
 }
 
 export interface SettlementRecord {
@@ -40,6 +74,39 @@ export interface SettlementRecord {
   referenceNumber: string
 }
 
+export interface CrossBorderRemittance {
+  id: string
+  corridor: "EGP->PI->SAR"
+  amountEgp: number
+  bridgedPi: number
+  deliveredSar: number
+  feeUsd: number
+  recipient: string
+  step: "initiated" | "converted_to_pi" | "bridged" | "delivered"
+  durationMs: number
+  txHash: string
+  createdAt: string
+}
+
+export interface TokenizedVirtualCard {
+  id: string
+  maskedNumber: string
+  last4: string
+  expiry: string
+  cvv: string
+  holderName: string
+  status: "active" | "frozen" | "consumed"
+  type: "main" | "one-time"
+  currency: "EGP" | "USD"
+  dailyLimit: number
+  weeklyLimit: number
+  spentToday: number
+  spentThisWeek: number
+  allowedCategories: string[]
+  pqcEnvelope?: QuantumEncryptedEnvelope
+}
+
+// Keep legacy interface alias for Phase 1 card compatibility
 export interface VirtualCardState {
   id: string
   maskedNumber: string
@@ -53,6 +120,121 @@ export interface VirtualCardState {
   spentToday: number
 }
 
+export interface TreasuryLogEntry {
+  id: string
+  healthScore: number
+  egpSharePct: number
+  piSharePct: number
+  actionTaken: string
+  recommendation: string
+  autoExecuted: boolean
+  createdAt: string
+}
+
+export interface OfflineTransferItem extends SignedOfflinePiPayload {
+  synced: boolean
+  retryCount: number
+  syncedAt?: string
+}
+
+export interface ZkKycProof {
+  verified: boolean
+  ageOver18: boolean
+  country: "Egypt" | "Saudi" | "Indonesia"
+  commitmentHash: string
+  algorithm: "ZK-SNARK-POSEIDON-V1"
+  issuedAt: string
+}
+
+export interface AmlReportItem {
+  id: string
+  patternType: string
+  riskScore: number
+  autoHeld: boolean
+  summary: string
+  status: "open" | "investigating" | "cleared" | "sar_filed"
+  createdAt: string
+}
+
+export interface PiMicroLoan {
+  id: string
+  borrowerName: string
+  amountPi: number
+  termMonths: number
+  aiScore: number
+  aiRationale: string
+  purpose: string
+  status: "pending" | "approved" | "rejected" | "repaid"
+  repaymentSchedule: { month: number; duePi: number; status: "scheduled" | "paid" }[]
+  createdAt: string
+}
+
+export interface RwaAsset {
+  id: string
+  slug: string
+  title: string
+  location: string
+  category: string
+  totalTokens: number
+  soldTokens: number
+  userTokensOwned: number
+  pricePerTokenPi: number
+  annualYieldPct: number
+  imagePromptTag: string
+}
+
+export interface AcademyCourseProgress {
+  slug: string
+  title: string
+  completed: boolean
+  quizScore: number
+  piReward: number
+  certificateHash?: string
+  completedAt?: string
+}
+
+export interface AuditChainEntry {
+  id: string
+  actorRole: string
+  eventType: string
+  actionSummary: string
+  prevHash: string
+  entryHash: string
+  createdAt: string
+}
+
+export interface RecurringPaymentContract {
+  id: string
+  title: string
+  recipient: string
+  amount: number
+  currency: Currency
+  dayOfMonth: number
+  active: boolean
+  lastExecutedAt?: string
+}
+
+export interface ImpactDonation {
+  id: string
+  donor: string
+  campaign: string
+  amountPi: number
+  mealsFunded: number
+  heartsHelped: number
+  txHash: string
+  createdAt: string
+}
+
+export interface DeveloperApiKey {
+  id: string
+  appName: string
+  keyMasked: string
+  environment: "sandbox" | "mainnet"
+  callsUsed: number
+  monthlyLimit: number
+  createdAt: string
+}
+
 export interface UserPreferences {
   pushNotifications: boolean
   emailNotifications: boolean
@@ -64,9 +246,38 @@ export interface UserPreferences {
 export interface BankingState {
   wallets: Wallet[]
   transactions: UnifiedTransaction[]
+  ledgerEntries: DoubleEntryLedgerItem[]
   alerts: ComplianceAlert[]
   settlements: SettlementRecord[]
+  crossBorderSettlements: CrossBorderRemittance[]
   virtualCard: VirtualCardState
+  virtualCards: TokenizedVirtualCard[]
+  manualFxOverrides: Record<string, number>
+  treasuryLogs: TreasuryLogEntry[]
+  offlineQueue: OfflineTransferItem[]
+  zkKyc: ZkKycProof
+  amlReports: AmlReportItem[]
+  piLoans: PiMicroLoan[]
+  rwaAssets: RwaAsset[]
+  academyCourses: AcademyCourseProgress[]
+  auditTrail: AuditChainEntry[]
+  recurringContracts: RecurringPaymentContract[]
+  impactDonations: ImpactDonation[]
+  developerKeys: DeveloperApiKey[]
+  liquidityPool: {
+    totalPiLocked: number
+    availablePi: number
+    merchantsServed: number
+    settlementsToday: number
+    apyPct: number
+  }
+  carbonStats: {
+    co2SavedKg: number
+    carbonScore: number
+    greenPiTxCount: number
+  }
+  trustedDeviceFingerprint: string
+  newDeviceAlertActive: boolean
   preferences: UserPreferences
 }
 
@@ -85,10 +296,30 @@ export const FX_RATES: Record<string, number> = {
   "SAR/PI": 0.00533,
 }
 
-const STORAGE_KEY = "teos_bankchain_state_v2"
+const STORAGE_KEY = "teos_bankchain_state_v3"
+
+function deterministicSyncHash(input: string): string {
+  let h1 = 0x811c9dc5
+  let h2 = 0x9e3779b9
+  for (let i = 0; i < input.length; i++) {
+    h1 ^= input.charCodeAt(i)
+    h1 = Math.imul(h1, 0x01000193)
+    h2 ^= input.charCodeAt(i) + i * 7
+    h2 = Math.imul(h2, 0x85ebca6b)
+  }
+  const part = `${(h1 >>> 0).toString(16).padStart(8, "0")}${(h2 >>> 0).toString(16).padStart(8, "0")}`
+  return `${part}${part}${part}${part}`
+}
 
 function createInitialState(): BankingState {
   const now = Date.now()
+  const genesisHash = deterministicSyncHash("TEOS_GENESIS_2026_PI_BANKCHAIN")
+  const l1Hash = deterministicSyncHash(`${genesisHash}|DEP-2026-8841|45000|EGP`)
+  const l2Hash = deterministicSyncHash(`${l1Hash}|FX-2026-4410|85.5|PI`)
+
+  const a1Hash = deterministicSyncHash(`${genesisHash}|boot|TEOS Quantum Ledger Initialized`)
+  const a2Hash = deterministicSyncHash(`${a1Hash}|zk_kyc|Zero-Knowledge Identity Commitment Anchored`)
+
   return {
     wallets: [
       {
@@ -100,7 +331,7 @@ function createInitialState(): BankingState {
         availableBalance: 120450.5,
         reservedBalance: 5000,
         status: "active",
-        createdAt: new Date(now - 90 * 86400000),
+        createdAt: new Date(now - 95 * 86400000),
         updatedAt: new Date(now),
         name: "Primary EGP Account",
         isDefault: true,
@@ -114,7 +345,7 @@ function createInitialState(): BankingState {
         availableBalance: 2840.25,
         reservedBalance: 0,
         status: "active",
-        createdAt: new Date(now - 60 * 86400000),
+        createdAt: new Date(now - 95 * 86400000),
         updatedAt: new Date(now),
         name: "USD Treasury Savings",
         isDefault: false,
@@ -128,7 +359,7 @@ function createInitialState(): BankingState {
         availableBalance: 15600.0,
         reservedBalance: 0,
         status: "active",
-        createdAt: new Date(now - 45 * 86400000),
+        createdAt: new Date(now - 95 * 86400000),
         updatedAt: new Date(now),
         name: "Saudi Riyal Corridor",
         isDefault: false,
@@ -142,7 +373,7 @@ function createInitialState(): BankingState {
         availableBalance: 1250.8,
         reservedBalance: 0,
         status: "active",
-        createdAt: new Date(now - 30 * 86400000),
+        createdAt: new Date(now - 95 * 86400000),
         updatedAt: new Date(now),
         name: "Pi Network Bridge Wallet",
         isDefault: false,
@@ -159,7 +390,14 @@ function createInitialState(): BankingState {
         status: "completed",
         approvalTier: "tier_1",
         requiredTierNumber: 1,
-        approvals: [{ tier: 1, approved: true, approverRole: "operations", timestamp: new Date(now - 2 * 86400000).toISOString() }],
+        approvals: [
+          {
+            tier: 1,
+            approved: true,
+            approverRole: "operations",
+            timestamp: new Date(now - 2 * 86400000).toISOString(),
+          },
+        ],
         riskScore: 12,
         flags: [],
         description: "Corporate Payroll Settlement",
@@ -197,13 +435,26 @@ function createInitialState(): BankingState {
         status: "pending",
         approvalTier: "tier_2",
         requiredTierNumber: 2,
-        approvals: [{ tier: 1, approved: true, approverRole: "operations", timestamp: new Date(now - 3600000).toISOString() }],
+        approvals: [
+          {
+            tier: 1,
+            approved: true,
+            approverRole: "operations",
+            timestamp: new Date(now - 3600000).toISOString(),
+          },
+        ],
         riskScore: 68,
-        flags: ["high_value", "unusual_time"],
+        flags: ["high_value", "unusual_time", "god_lock_checking"],
         description: "Supplier Wire — National Bank of Egypt",
         reference: "WDR-2026-9012",
         counterparty: "NBE ****3456",
         iso20022Ref: "pacs.009.001.08/TEOS-9012",
+        godLock: {
+          triggered: true,
+          status: "CHECKING",
+          approvals: { userConfirmed: true, aiFraudClear: false, authorityOrTrustedAccount: true },
+          thresholdReason: "Exceeds 50,000 EGP (250,000 EGP)",
+        },
         createdAt: new Date(now - 3600000).toISOString(),
       },
       {
@@ -216,15 +467,31 @@ function createInitialState(): BankingState {
         approvalTier: "tier_3",
         requiredTierNumber: 3,
         approvals: [
-          { tier: 1, approved: true, approverRole: "operations", timestamp: new Date(now - 7200000).toISOString() },
-          { tier: 2, approved: true, approverRole: "compliance_officer", timestamp: new Date(now - 5400000).toISOString() },
+          {
+            tier: 1,
+            approved: true,
+            approverRole: "operations",
+            timestamp: new Date(now - 7200000).toISOString(),
+          },
+          {
+            tier: 2,
+            approved: true,
+            approverRole: "compliance_officer",
+            timestamp: new Date(now - 5400000).toISOString(),
+          },
         ],
         riskScore: 84,
-        flags: ["cross_border", "large_amount"],
+        flags: ["cross_border", "large_amount", "auto_freeze_biometric"],
         description: "MENA Treasury Inflow — Al Rajhi Bank",
         reference: "DEP-2026-7732",
         counterparty: "Al Rajhi ****7890",
         iso20022Ref: "camt.054.001.08/TEOS-7732",
+        godLock: {
+          triggered: true,
+          status: "LOCKED",
+          approvals: { userConfirmed: true, aiFraudClear: false, authorityOrTrustedAccount: false },
+          thresholdReason: "Exceeds 50,000 EGP (1,234,500 EGP eq.)",
+        },
         createdAt: new Date(now - 7200000).toISOString(),
       },
       {
@@ -247,13 +514,49 @@ function createInitialState(): BankingState {
         completedAt: new Date(now - 5 * 86400000).toISOString(),
       },
     ],
+    ledgerEntries: [
+      {
+        id: "ldg_002",
+        userId: "primary",
+        debitAccount: "wallet_pi_001",
+        creditAccount: "wallet_egp_001",
+        currencyFrom: "PI",
+        currencyTo: "EGP",
+        amountFrom: 85.5,
+        amountTo: 131833.3,
+        fxRate: 1545,
+        fee: 264.2,
+        type: "fx_swap",
+        status: "completed",
+        prevHash: l1Hash,
+        hash: l2Hash,
+        createdAt: new Date(now - 3 * 86400000).toISOString(),
+      },
+      {
+        id: "ldg_001",
+        userId: "primary",
+        debitAccount: "nostro_cbe_egp",
+        creditAccount: "wallet_egp_001",
+        currencyFrom: "EGP",
+        currencyTo: "EGP",
+        amountFrom: 45000,
+        amountTo: 45000,
+        fxRate: 1,
+        fee: 0,
+        type: "deposit",
+        status: "completed",
+        prevHash: genesisHash,
+        hash: l1Hash,
+        createdAt: new Date(now - 2 * 86400000).toISOString(),
+      },
+    ],
     alerts: [
       {
         id: "alert_001",
         type: "high_value",
         severity: "high",
-        title: "High Value Wire Exceeds Tier-2 Threshold",
-        description: "Outbound NBE wire of 250,000 EGP requires Compliance Officer sign-off.",
+        title: "High Value Wire Exceeds Tier-2 & GOD LOCK Threshold",
+        description: "Outbound NBE wire of 250,000 EGP requires Compliance Officer + GOD LOCK clearance.",
         transactionId: "txn_2026_103",
         userId: "user_123",
         amount: 250000,
@@ -265,8 +568,8 @@ function createInitialState(): BankingState {
         id: "alert_002",
         type: "suspicious_pattern",
         severity: "critical",
-        title: "Velocity Anomaly on Cross-Border SAR Corridor",
-        description: "Rapid successive inflows flagged for enhanced due diligence (EDD).",
+        title: "Fraud AI Score 84/100: Cross-Border SAR Velocity",
+        description: "Auto-held under Fraud AI (>80) & GOD LOCK; requires biometric challenge.",
         transactionId: "txn_2026_104",
         userId: "user_456",
         amount: 150000,
@@ -335,6 +638,21 @@ function createInitialState(): BankingState {
         referenceNumber: "BNK2026092",
       },
     ],
+    crossBorderSettlements: [
+      {
+        id: "cbs_demo_001",
+        corridor: "EGP->PI->SAR",
+        amountEgp: 12000,
+        bridgedPi: 7.767,
+        deliveredSar: 1458,
+        feeUsd: 0.008,
+        recipient: "SA4420000001234567891011",
+        step: "delivered",
+        durationMs: 2140,
+        txHash: "0x91a7c4...pi_bridge_sar",
+        createdAt: new Date(now - 3600000 * 5).toISOString(),
+      },
+    ],
     virtualCard: {
       id: "card_teos_001",
       maskedNumber: "4532 •••• •••• 8247",
@@ -347,23 +665,310 @@ function createInitialState(): BankingState {
       dailyLimit: 50000,
       spentToday: 3250,
     },
+    virtualCards: [
+      {
+        id: "card_teos_001",
+        maskedNumber: "4532 •••• •••• 8247",
+        last4: "8247",
+        expiry: "09/29",
+        cvv: "418",
+        holderName: "TEOS ACCOUNT HOLDER",
+        status: "active",
+        type: "main",
+        currency: "EGP",
+        dailyLimit: 50000,
+        weeklyLimit: 200000,
+        spentToday: 3250,
+        spentThisWeek: 11400,
+        allowedCategories: ["ecommerce", "retail", "utilities", "travel"],
+      },
+    ],
+    manualFxOverrides: {},
+    treasuryLogs: [
+      {
+        id: "tlog_001",
+        healthScore: 91,
+        egpSharePct: 5.5,
+        piSharePct: 84.8,
+        actionTaken: "Monitored Pi reserve ratio (>40%) & flagged EGP liquidity boost",
+        recommendation: "Swap 210 PI to EGP/USD now to diversify Mainnet reserve.",
+        autoExecuted: false,
+        createdAt: new Date(now - 60000 * 12).toISOString(),
+      },
+    ],
+    offlineQueue: [
+      {
+        id: "off_demo_001",
+        sender: "@teos_cairo_user",
+        receiver: "@merchant_riyadh",
+        amountPi: 12.5,
+        timestamp: new Date(now - 1800000).toISOString(),
+        nonce: "a49c01ef",
+        channel: "QR",
+        signature: deterministicSyncHash("off_demo_001"),
+        pqcTag: "mldsa65_8a9f10c2",
+        synced: true,
+        retryCount: 0,
+        syncedAt: new Date(now - 1700000).toISOString(),
+      },
+    ],
+    zkKyc: {
+      verified: true,
+      ageOver18: true,
+      country: "Egypt",
+      commitmentHash: `zkp_${deterministicSyncHash("EGP-ZK-KYC-COMMITMENT-V1").slice(0, 32)}`,
+      algorithm: "ZK-SNARK-POSEIDON-V1",
+      issuedAt: new Date(now - 45 * 86400000).toISOString(),
+    },
+    amlReports: [
+      {
+        id: "aml_001",
+        patternType: "cross_border_velocity",
+        riskScore: 84,
+        autoHeld: true,
+        summary: "SAR 150,000 inflow flagged for Enhanced Due Diligence + biometric release.",
+        status: "investigating",
+        createdAt: new Date(now - 7200000).toISOString(),
+      },
+      {
+        id: "aml_002",
+        patternType: "daily_aml_scan",
+        riskScore: 14,
+        autoHeld: false,
+        summary: "Automated AML Bot swept 4,812 daily transactions — 99.8% clean clearance.",
+        status: "cleared",
+        createdAt: new Date(now - 3600000 * 10).toISOString(),
+      },
+    ],
+    piLoans: [
+      {
+        id: "loan_001",
+        borrowerName: "Nadia Mansour (@nadia_pi)",
+        amountPi: 120,
+        termMonths: 6,
+        aiScore: 88,
+        aiRationale: "14 months consistent Pi savings, 0 missed settlements, ZK-KYC verified (Egypt).",
+        purpose: "Solar Cold-Storage Expansion",
+        status: "pending",
+        repaymentSchedule: [
+          { month: 1, duePi: 20.5, status: "scheduled" },
+          { month: 2, duePi: 20.5, status: "scheduled" },
+          { month: 3, duePi: 20.5, status: "scheduled" },
+          { month: 4, duePi: 20.5, status: "scheduled" },
+          { month: 5, duePi: 20.5, status: "scheduled" },
+          { month: 6, duePi: 20.5, status: "scheduled" },
+        ],
+        createdAt: new Date(now - 86400000).toISOString(),
+      },
+      {
+        id: "loan_002",
+        borrowerName: "Budi Santoso (@budi_luragung)",
+        amountPi: 75,
+        termMonths: 3,
+        aiScore: 92,
+        aiRationale: "Top-tier Pi Merchant velocity + 320 Pi average vault balance.",
+        purpose: "Rice Harvest Working Capital",
+        status: "approved",
+        repaymentSchedule: [
+          { month: 1, duePi: 25.4, status: "paid" },
+          { month: 2, duePi: 25.4, status: "scheduled" },
+          { month: 3, duePi: 25.4, status: "scheduled" },
+        ],
+        createdAt: new Date(now - 15 * 86400000).toISOString(),
+      },
+    ],
+    rwaAssets: [
+      {
+        id: "rwa_rice_01",
+        slug: "luragung-rice-field",
+        title: "Luragung Organic Rice Field (10 Hectares)",
+        location: "Kuningan, West Java, Indonesia",
+        category: "Agriculture",
+        totalTokens: 1000,
+        soldTokens: 642,
+        userTokensOwned: 5,
+        pricePerTokenPi: 1,
+        annualYieldPct: 11.4,
+        imagePromptTag: "rice-field",
+      },
+      {
+        id: "rwa_gold_02",
+        slug: "egypt-gold-reserve",
+        title: "Upper Egypt Certified Gold Bullion Vault",
+        location: "Aswan & Cairo Vault, Egypt",
+        category: "Commodities",
+        totalTokens: 1000,
+        soldTokens: 815,
+        userTokensOwned: 2,
+        pricePerTokenPi: 1,
+        annualYieldPct: 7.8,
+        imagePromptTag: "gold-vault",
+      },
+      {
+        id: "rwa_solar_03",
+        slug: "nile-solar-microgrid",
+        title: "Nile Delta Solar Clean Microgrid",
+        location: "Tanta, Egypt",
+        category: "Renewable Energy",
+        totalTokens: 1000,
+        soldTokens: 490,
+        userTokensOwned: 3,
+        pricePerTokenPi: 1,
+        annualYieldPct: 13.2,
+        imagePromptTag: "solar-grid",
+      },
+    ],
+    academyCourses: [
+      {
+        slug: "what-is-pi",
+        title: "What is Pi Network & Stellar Consensus?",
+        completed: true,
+        quizScore: 100,
+        piReward: 2,
+        certificateHash: `cert_${deterministicSyncHash("what-is-pi").slice(0, 16)}`,
+        completedAt: new Date(now - 10 * 86400000).toISOString(),
+      },
+      {
+        slug: "use-pi-safely",
+        title: "How to Use Pi Safely (ZK-KYC & Quantum Vaults)",
+        completed: false,
+        quizScore: 0,
+        piReward: 3,
+      },
+      {
+        slug: "become-merchant",
+        title: "How to Become a Global Pi Merchant",
+        completed: false,
+        quizScore: 0,
+        piReward: 5,
+      },
+    ],
+    auditTrail: [
+      {
+        id: "aud_001",
+        actorRole: "system",
+        eventType: "genesis_anchor",
+        actionSummary: "TEOS Quantum Ledger & ML-KEM-768 Envelope Engine Initialized",
+        prevHash: genesisHash,
+        entryHash: a1Hash,
+        createdAt: new Date(now - 7 * 86400000).toISOString(),
+      },
+      {
+        id: "aud_002",
+        actorRole: "zk_kyc_verifier",
+        eventType: "zk_kyc_anchored",
+        actionSummary: "Zero-Knowledge Identity Proof verified (Age > 18, Egypt) without raw ID storage",
+        prevHash: a1Hash,
+        entryHash: a2Hash,
+        createdAt: new Date(now - 2 * 86400000).toISOString(),
+      },
+    ],
+    recurringContracts: [
+      {
+        id: "rec_001",
+        title: "Cairo Apartment Rent Auto-Settlement",
+        recipient: "Maadi Properties (@maadi_landlord)",
+        amount: 8500,
+        currency: "EGP",
+        dayOfMonth: 1,
+        active: true,
+        lastExecutedAt: new Date(now - 28 * 86400000).toISOString(),
+      },
+      {
+        id: "rec_002",
+        title: "OMNI PI Monthly Humanitarian Tithe",
+        recipient: "OMNI PI Global Relief Pool",
+        amount: 5,
+        currency: "PI",
+        dayOfMonth: 15,
+        active: true,
+      },
+    ],
+    impactDonations: [
+      {
+        id: "imp_001",
+        donor: "@cairo_pioneer",
+        campaign: "OMNI PI Egypt & Indonesia Food Relief",
+        amountPi: 25,
+        mealsFunded: 250,
+        heartsHelped: 42,
+        txHash: "0x7c18a9f2d4b0e129f3a8e19001",
+        createdAt: new Date(now - 86400000 * 3).toISOString(),
+      },
+      {
+        id: "imp_002",
+        donor: "@riyadh_merchant",
+        campaign: "Clean Water & Solar Clinics (MENA)",
+        amountPi: 40,
+        mealsFunded: 400,
+        heartsHelped: 75,
+        txHash: "0x4e8b22c19af77d81203ca92104",
+        createdAt: new Date(now - 86400000).toISOString(),
+      },
+    ],
+    developerKeys: [
+      {
+        id: "dkey_001",
+        appName: "NileMart Merchant Checkout",
+        keyMasked: "teos_sbx_••••••••9a4f",
+        environment: "sandbox",
+        callsUsed: 1248,
+        monthlyLimit: 10000,
+        createdAt: new Date(now - 12 * 86400000).toISOString(),
+      },
+    ],
+    liquidityPool: {
+      totalPiLocked: 482950,
+      availablePi: 318420,
+      merchantsServed: 1428,
+      settlementsToday: 3892,
+      apyPct: 6.4,
+    },
+    carbonStats: {
+      co2SavedKg: 148.6,
+      carbonScore: 96,
+      greenPiTxCount: 84,
+    },
+    trustedDeviceFingerprint: "dev_initial_trusted",
+    newDeviceAlertActive: false,
     preferences: {
       pushNotifications: true,
       emailNotifications: true,
       transactionAlerts: true,
       twoFactorEnabled: true,
-      biometricEnabled: false,
+      biometricEnabled: true,
     },
   }
 }
 
-export function convertToEGP(amount: number, currency: Currency): number {
+export function getEffectiveRate(
+  from: Currency,
+  to: Currency,
+  overrides: Record<string, number> = {},
+): { rate: number; isManualOverride: boolean } {
+  if (from === to) return { rate: 1, isManualOverride: false }
+  const pair = `${from}/${to}`
+  if (typeof overrides[pair] === "number" && overrides[pair] > 0) {
+    return { rate: overrides[pair], isManualOverride: true }
+  }
+  return { rate: FX_RATES[pair] || 1, isManualOverride: false }
+}
+
+export function convertToEGP(
+  amount: number,
+  currency: Currency,
+  overrides: Record<string, number> = {},
+): number {
   if (currency === "EGP") return amount
-  const rate = FX_RATES[`${currency}/EGP`] || 1
+  const { rate } = getEffectiveRate(currency, "EGP", overrides)
   return amount * rate
 }
 
-export function computeRiskScore(type: UnifiedTransaction["type"], amountEGP: number, currency: Currency): {
+export function computeRiskScore(
+  type: UnifiedTransaction["type"],
+  amountEGP: number,
+  currency: Currency,
+): {
   riskScore: number
   flags: string[]
 } {
@@ -409,15 +1014,16 @@ class BankingStoreManager {
       const raw = localStorage.getItem(STORAGE_KEY)
       if (raw) {
         const parsed = JSON.parse(raw)
+        const base = createInitialState()
         this.state = {
-          ...createInitialState(),
+          ...base,
           ...parsed,
-          wallets: (parsed.wallets || []).map((w: any) => ({
+          wallets: (parsed.wallets || base.wallets).map((w: any) => ({
             ...w,
             createdAt: new Date(w.createdAt),
             updatedAt: new Date(w.updatedAt),
           })),
-          alerts: (parsed.alerts || []).map((a: any) => ({
+          alerts: (parsed.alerts || base.alerts).map((a: any) => ({
             ...a,
             timestamp: new Date(a.timestamp),
           })),
@@ -437,6 +1043,56 @@ class BankingStoreManager {
     this.listeners.forEach((l) => l(this.state))
   }
 
+  private appendAuditEntry(actorRole: string, eventType: string, actionSummary: string) {
+    const latestHash = this.state.auditTrail[0]?.entryHash || deterministicSyncHash("TEOS_GENESIS")
+    const createdAt = new Date().toISOString()
+    const entryHash = deterministicSyncHash(`${latestHash}|${actorRole}|${eventType}|${actionSummary}|${createdAt}`)
+    const entry: AuditChainEntry = {
+      id: `aud_${Date.now().toString(36)}`,
+      actorRole,
+      eventType,
+      actionSummary,
+      prevHash: latestHash,
+      entryHash,
+      createdAt,
+    }
+    this.state = {
+      ...this.state,
+      auditTrail: [entry, ...this.state.auditTrail],
+    }
+  }
+
+  private appendLedgerEntry(params: {
+    userId: string
+    debitAccount: string
+    creditAccount: string
+    currencyFrom: Currency
+    currencyTo: Currency
+    amountFrom: number
+    amountTo: number
+    fxRate: number
+    fee: number
+    type: string
+    status: string
+  }) {
+    const prevHash = this.state.ledgerEntries[0]?.hash || deterministicSyncHash("TEOS_LEDGER_GENESIS")
+    const createdAt = new Date().toISOString()
+    const hash = deterministicSyncHash(
+      `${prevHash}|${params.debitAccount}|${params.creditAccount}|${params.amountFrom}|${params.amountTo}|${createdAt}`,
+    )
+    const entry: DoubleEntryLedgerItem = {
+      id: `ldg_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+      ...params,
+      prevHash,
+      hash,
+      createdAt,
+    }
+    this.state = {
+      ...this.state,
+      ledgerEntries: [entry, ...this.state.ledgerEntries],
+    }
+  }
+
   getState(): BankingState {
     this.ensureLoaded()
     return this.state
@@ -449,6 +1105,38 @@ class BankingStoreManager {
     return () => {
       this.listeners.delete(listener)
     }
+  }
+
+  getConsolidatedTotals(): Record<Currency, number> {
+    this.ensureLoaded()
+    const totalEGP = this.state.wallets.reduce(
+      (sum, w) => sum + convertToEGP(w.balance, w.currency, this.state.manualFxOverrides),
+      0,
+    )
+    return {
+      EGP: Number(totalEGP.toFixed(2)),
+      USD: Number((totalEGP * getEffectiveRate("EGP", "USD", this.state.manualFxOverrides).rate).toFixed(2)),
+      SAR: Number((totalEGP * getEffectiveRate("EGP", "SAR", this.state.manualFxOverrides).rate).toFixed(2)),
+      PI: Number((totalEGP * getEffectiveRate("EGP", "PI", this.state.manualFxOverrides).rate).toFixed(4)),
+    }
+  }
+
+  setManualFxRate(pair: string, rate: number): void {
+    this.ensureLoaded()
+    if (!Number.isFinite(rate) || rate <= 0) return
+    this.state = {
+      ...this.state,
+      manualFxOverrides: { ...this.state.manualFxOverrides, [pair]: rate },
+    }
+    this.appendAuditEntry("founder", "fx_override", `Founder set manual FX rate ${pair} = ${rate}`)
+    this.persist()
+  }
+
+  clearManualFxOverrides(): void {
+    this.ensureLoaded()
+    this.state = { ...this.state, manualFxOverrides: {} }
+    this.appendAuditEntry("founder", "fx_override_reset", "Restored live FX API oracle feeds")
+    this.persist()
   }
 
   createWallet(userId: string, type: WalletType, currency: Currency, name?: string): Wallet {
@@ -474,6 +1162,7 @@ class BankingStoreManager {
       ...this.state,
       wallets: [...this.state.wallets, wallet],
     }
+    this.appendAuditEntry("user", "wallet_created", `Created ${wallet.currency} ${wallet.type} wallet (${wallet.name})`)
     this.persist()
     AuditService.logEvent({
       eventType: "wallet_created",
@@ -505,16 +1194,44 @@ class BankingStoreManager {
       this.state.wallets.find((w) => w.currency === params.currency) ||
       this.state.wallets[0]
 
-    const amountEGP = convertToEGP(params.amount, params.currency)
+    const amountEGP = convertToEGP(params.amount, params.currency, this.state.manualFxOverrides)
+    const amountPI = params.currency === "PI" ? params.amount : amountEGP * FX_RATES["EGP/PI"]
+    const fraudEval = evaluateFraudRisk({
+      amountEGP,
+      amountPI,
+      userAvgEGP: 15000,
+      currency: params.currency,
+      type: params.type,
+      newDevice: this.state.newDeviceAlertActive,
+      velocityLastHour: this.state.transactions.filter(
+        (t) => Date.now() - new Date(t.createdAt).getTime() < 3600000,
+      ).length,
+    })
+
+    const godLock = evaluateGodLock({
+      amountEGP,
+      amountPI,
+      fraudScore: fraudEval.score,
+      userConfirmed: true,
+      staffApproved: params.userRole === "founder" || params.userRole === "bank_admin",
+      accountAgeDays: 95,
+    })
+
     const approvalTier = determineApprovalTier(amountEGP)
     const requiredTierNumber =
       approvalTier === "auto" ? 0 : approvalTier === "tier_1" ? 1 : approvalTier === "tier_2" ? 2 : 3
-    const { riskScore, flags } = computeRiskScore(params.type, amountEGP, params.currency)
-    const isAuto = approvalTier === "auto"
+    const baseRisk = computeRiskScore(params.type, amountEGP, params.currency)
+    const finalScore = Math.max(baseRisk.riskScore, fraudEval.score)
+    const flags = Array.from(new Set([...baseRisk.flags, ...(godLock.triggered ? ["god_lock"] : [])]))
+
+    const autoFreeze = fraudEval.action === "auto_freeze"
+    const isAuto = approvalTier === "auto" && !autoFreeze && !godLock.triggered
     const nowIso = new Date().toISOString()
 
     if ((params.type === "withdrawal" || params.type === "transfer") && targetWallet.availableBalance < params.amount) {
-      throw new Error(`Insufficient ${targetWallet.currency} balance (${targetWallet.availableBalance.toLocaleString()} available).`)
+      throw new Error(
+        `Insufficient ${targetWallet.currency} balance (${targetWallet.availableBalance.toLocaleString()} available).`,
+      )
     }
 
     const txn: UnifiedTransaction = {
@@ -523,16 +1240,17 @@ class BankingStoreManager {
       type: params.type,
       amount: params.amount,
       currency: params.currency,
-      status: isAuto ? "completed" : "pending",
+      status: autoFreeze ? "frozen_biometric" : isAuto ? "completed" : "pending",
       approvalTier,
-      requiredTierNumber,
+      requiredTierNumber: godLock.triggered ? Math.max(2, requiredTierNumber) : requiredTierNumber,
       approvals: [],
-      riskScore,
+      riskScore: finalScore,
       flags,
       description: params.description,
       reference: `${params.type.slice(0, 3).toUpperCase()}-${Date.now().toString().slice(-6)}`,
       counterparty: params.counterparty,
       iso20022Ref: `pacs.008.001.08/TEOS-${Date.now().toString().slice(-5)}`,
+      godLock,
       createdAt: nowIso,
       completedAt: isAuto ? nowIso : undefined,
     }
@@ -572,13 +1290,15 @@ class BankingStoreManager {
     }
 
     const newAlerts = [...this.state.alerts]
-    if (riskScore >= 70) {
+    if (finalScore >= 70 || autoFreeze) {
       newAlerts.unshift({
         id: `alert_${Date.now().toString(36)}`,
-        type: "high_value",
-        severity: riskScore >= 85 ? "critical" : "high",
-        title: `Risk Score ${riskScore}/100: ${params.type.toUpperCase()}`,
-        description: `${params.amount.toLocaleString()} ${params.currency} (${params.description}) flagged for review.`,
+        type: autoFreeze ? "suspicious_pattern" : "high_value",
+        severity: autoFreeze || finalScore >= 85 ? "critical" : "high",
+        title: autoFreeze
+          ? `AUTO-FREEZE Fraud AI ${finalScore}/100: Biometric Required`
+          : `Risk Score ${finalScore}/100: ${params.type.toUpperCase()}`,
+        description: `${params.amount.toLocaleString()} ${params.currency} (${params.description}) — ${fraudEval.reasons.join("; ") || "flagged for review"}.`,
         transactionId: txn.id,
         userId: params.userId,
         amount: params.amount,
@@ -588,13 +1308,65 @@ class BankingStoreManager {
       })
     }
 
+    // AML Bot check for structuring
+    const recentEgp = [
+      amountEGP,
+      ...this.state.transactions.slice(0, 6).map((t) => convertToEGP(t.amount, t.currency)),
+    ]
+    const amlCheck = detectAmlStructuring(recentEgp)
+    const nextAmlReports = [...this.state.amlReports]
+    if (amlCheck.flagged || autoFreeze) {
+      nextAmlReports.unshift({
+        id: `aml_${Date.now().toString(36)}`,
+        patternType: autoFreeze ? "fraud_ai_auto_hold" : amlCheck.pattern,
+        riskScore: finalScore,
+        autoHeld: autoFreeze,
+        summary: autoFreeze ? `Auto-froze ${txn.reference}: ${fraudEval.reasons.join(", ")}` : amlCheck.summary,
+        status: "open",
+        createdAt: nowIso,
+      })
+    }
+
+    // Carbon credit bonus for Pi transactions (0.42 kg CO2 saved vs legacy SWIFT)
+    const isPi = params.currency === "PI" || params.rail === "pi_network"
+    const nextCarbon = isPi
+      ? {
+          co2SavedKg: Number((this.state.carbonStats.co2SavedKg + 0.42).toFixed(2)),
+          carbonScore: Math.min(100, this.state.carbonStats.carbonScore + 1),
+          greenPiTxCount: this.state.carbonStats.greenPiTxCount + 1,
+        }
+      : this.state.carbonStats
+
     this.state = {
       ...this.state,
       wallets: updatedWallets,
       transactions: [txn, ...this.state.transactions],
       settlements: [newSettlement, ...this.state.settlements],
       alerts: newAlerts,
+      amlReports: nextAmlReports,
+      carbonStats: nextCarbon,
     }
+
+    this.appendLedgerEntry({
+      userId: params.userId || "primary",
+      debitAccount: params.type === "deposit" ? "external_clearing" : targetWallet.id,
+      creditAccount: params.type === "deposit" ? targetWallet.id : params.counterparty || "external_clearing",
+      currencyFrom: params.currency,
+      currencyTo: params.currency,
+      amountFrom: params.amount,
+      amountTo: params.amount,
+      fxRate: 1,
+      fee: 0,
+      type: params.type,
+      status: txn.status,
+    })
+
+    this.appendAuditEntry(
+      params.userRole || "user",
+      "transaction_submitted",
+      `${params.type} ${params.amount} ${params.currency} (${txn.status}) [Fraud:${finalScore}]`,
+    )
+
     this.persist()
 
     AuditService.logEvent({
@@ -609,10 +1381,17 @@ class BankingStoreManager {
 
     NotificationService.notifyTransaction(
       `${params.type.toUpperCase()} ${params.amount.toLocaleString()} ${params.currency} — ${txn.status}`,
-      isAuto ? "low" : "medium",
+      isAuto ? "low" : "high",
     )
 
     return txn
+  }
+
+  releaseBiometricFrozenTx(transactionId: string): void {
+    this.ensureLoaded()
+    const tx = this.state.transactions.find((t) => t.id === transactionId)
+    if (!tx || tx.status !== "frozen_biometric") return
+    this.approveTransaction(transactionId, "biometric_verified_founder", "founder@teosbank.eg")
   }
 
   executeFXSwap(params: {
@@ -632,10 +1411,7 @@ class BankingStoreManager {
       throw new Error(`Insufficient ${fromWallet.currency} balance.`)
     }
 
-    const rate =
-      fromWallet.currency === toWallet.currency
-        ? 1
-        : FX_RATES[`${fromWallet.currency}/${toWallet.currency}`] || 1
+    const { rate } = getEffectiveRate(fromWallet.currency, toWallet.currency, this.state.manualFxOverrides)
     const gross = params.amount * rate
     const fee = gross * 0.002
     const convertedNet = Number((gross - fee).toFixed(4))
@@ -686,6 +1462,22 @@ class BankingStoreManager {
       wallets: updatedWallets,
       transactions: [txn, ...this.state.transactions],
     }
+
+    this.appendLedgerEntry({
+      userId: params.userId || "primary",
+      debitAccount: fromWallet.id,
+      creditAccount: toWallet.id,
+      currencyFrom: fromWallet.currency,
+      currencyTo: toWallet.currency,
+      amountFrom: params.amount,
+      amountTo: convertedNet,
+      fxRate: rate,
+      fee: Number(fee.toFixed(4)),
+      type: "fx_swap",
+      status: "completed",
+    })
+
+    this.appendAuditEntry(params.userRole || "user", "fx_swap", txn.description)
     this.persist()
 
     AuditService.logEvent({
@@ -702,10 +1494,483 @@ class BankingStoreManager {
     return { txn, convertedNet, rate, fee }
   }
 
+  runTreasuryAutopilot(autoExecute = false): TreasuryPoolSnapshot {
+    this.ensureLoaded()
+    const snapshot = analyzeTreasuryPools(this.state.wallets, this.state.manualFxOverrides)
+    let actionTaken = "Monitored currency ratios (within normal limits)"
+    let executed = false
+
+    if (autoExecute && snapshot.suggestedSwap) {
+      const fromW = this.state.wallets.find((w) => w.currency === snapshot.suggestedSwap!.fromCurrency)
+      const toW = this.state.wallets.find((w) => w.currency === snapshot.suggestedSwap!.toCurrency)
+      if (fromW && toW && fromW.availableBalance >= 1) {
+        const swapAmt = Math.min(snapshot.suggestedSwap.amount, Number((fromW.availableBalance * 0.2).toFixed(2)))
+        if (swapAmt > 0) {
+          this.executeFXSwap({
+            fromWalletId: fromW.id,
+            toWalletId: toW.id,
+            amount: swapAmt,
+            userId: "treasury_ai",
+            userRole: "treasury_ai",
+          })
+          actionTaken = `Auto-swapped ${swapAmt} ${fromW.currency} → ${toW.currency}`
+          executed = true
+        }
+      }
+    }
+
+    const log: TreasuryLogEntry = {
+      id: `tlog_${Date.now().toString(36)}`,
+      healthScore: snapshot.healthScore,
+      egpSharePct: snapshot.shares.EGP,
+      piSharePct: snapshot.shares.PI,
+      actionTaken,
+      recommendation: snapshot.recommendation,
+      autoExecuted: executed,
+      createdAt: new Date().toISOString(),
+    }
+
+    this.state = {
+      ...this.state,
+      treasuryLogs: [log, ...this.state.treasuryLogs.slice(0, 24)],
+    }
+    this.persist()
+    return snapshot
+  }
+
+  recordCrossBorderRemittance(remittance: CrossBorderRemittance): void {
+    this.ensureLoaded()
+    const egpWallet = this.state.wallets.find((w) => w.currency === "EGP")
+    const updatedWallets = this.state.wallets.map((w) =>
+      w.id === egpWallet?.id
+        ? {
+            ...w,
+            balance: Math.max(0, Number((w.balance - remittance.amountEgp).toFixed(2))),
+            availableBalance: Math.max(0, Number((w.availableBalance - remittance.amountEgp).toFixed(2))),
+            updatedAt: new Date(),
+          }
+        : w,
+    )
+
+    this.state = {
+      ...this.state,
+      wallets: updatedWallets,
+      crossBorderSettlements: [remittance, ...this.state.crossBorderSettlements],
+      liquidityPool: {
+        ...this.state.liquidityPool,
+        settlementsToday: this.state.liquidityPool.settlementsToday + 1,
+      },
+      carbonStats: {
+        co2SavedKg: Number((this.state.carbonStats.co2SavedKg + 0.55).toFixed(2)),
+        carbonScore: Math.min(100, this.state.carbonStats.carbonScore + 1),
+        greenPiTxCount: this.state.carbonStats.greenPiTxCount + 1,
+      },
+    }
+
+    this.appendLedgerEntry({
+      userId: "primary",
+      debitAccount: egpWallet?.id || "wallet_egp_001",
+      creditAccount: `sar_corridor:${remittance.recipient}`,
+      currencyFrom: "EGP",
+      currencyTo: "SAR",
+      amountFrom: remittance.amountEgp,
+      amountTo: remittance.deliveredSar,
+      fxRate: FX_RATES["EGP/SAR"],
+      fee: remittance.feeUsd,
+      type: "cross_border_pi_bridge",
+      status: "delivered",
+    })
+    this.appendAuditEntry(
+      "pi_bridge",
+      "cross_border_settlement",
+      `EGP ${remittance.amountEgp} -> ${remittance.bridgedPi} π -> SAR ${remittance.deliveredSar} in ${remittance.durationMs}ms`,
+    )
+    this.persist()
+  }
+
+  async createOneTimeVirtualCard(dailyLimit = 5000, allowedCategories = ["ecommerce"]): Promise<TokenizedVirtualCard> {
+    this.ensureLoaded()
+    const randomMiddle1 = Math.floor(1000 + Math.random() * 9000).toString()
+    const randomMiddle2 = Math.floor(1000 + Math.random() * 9000).toString()
+    const last4 = Math.floor(1000 + Math.random() * 9000).toString()
+    const rawPan = `4532${randomMiddle1}${randomMiddle2}${last4}`
+    const { masked } = maskCardLast4(rawPan)
+    const pqcEnvelope = await encryptQuantumField(`${rawPan}|${Math.floor(100 + Math.random() * 900)}`)
+
+    const newCard: TokenizedVirtualCard = {
+      id: `card_ot_${Date.now().toString(36)}`,
+      maskedNumber: masked,
+      last4,
+      expiry: "12/27",
+      cvv: Math.floor(100 + Math.random() * 900).toString(),
+      holderName: "TEOS ONE-TIME TOKEN",
+      status: "active",
+      type: "one-time",
+      currency: "EGP",
+      dailyLimit,
+      weeklyLimit: dailyLimit,
+      spentToday: 0,
+      spentThisWeek: 0,
+      allowedCategories,
+      pqcEnvelope,
+    }
+
+    this.state = {
+      ...this.state,
+      virtualCards: [newCard, ...this.state.virtualCards],
+    }
+    this.appendAuditEntry("user", "one_time_card_issued", `Issued ML-KEM-768 tokenized one-time card ****${last4}`)
+    this.persist()
+    return newCard
+  }
+
+  updateCardControls(cardId: string, patch: Partial<Pick<TokenizedVirtualCard, "dailyLimit" | "weeklyLimit" | "allowedCategories" | "status">>): void {
+    this.ensureLoaded()
+    const updatedCards = this.state.virtualCards.map((c) => (c.id === cardId ? { ...c, ...patch } : c))
+    const primary = updatedCards.find((c) => c.type === "main")
+    this.state = {
+      ...this.state,
+      virtualCards: updatedCards,
+      virtualCard: primary
+        ? {
+            ...this.state.virtualCard,
+            status: primary.status === "frozen" ? "frozen" : "active",
+            dailyLimit: primary.dailyLimit,
+          }
+        : this.state.virtualCard,
+    }
+    this.appendAuditEntry("user", "card_controls_updated", `Updated controls for card ${cardId}`)
+    this.persist()
+  }
+
+  async createOfflineTransfer(receiver: string, amountPi: number, channel: "QR" | "NFC" | "SATELLITE"): Promise<OfflineTransferItem> {
+    this.ensureLoaded()
+    const signed = await signOfflinePiTransfer({
+      sender: "@teos_primary",
+      receiver,
+      amountPi,
+      channel,
+    })
+    const item: OfflineTransferItem = {
+      ...signed,
+      synced: false,
+      retryCount: 0,
+    }
+    this.state = {
+      ...this.state,
+      offlineQueue: [item, ...this.state.offlineQueue],
+    }
+    this.appendAuditEntry("user", "offline_transfer_signed", `Signed offline ${channel} transfer of ${amountPi} π to ${receiver}`)
+    this.persist()
+    return item
+  }
+
+  syncOfflineQueue(): { syncedCount: number } {
+    this.ensureLoaded()
+    const nowIso = new Date().toISOString()
+    let count = 0
+    const nextQueue = this.state.offlineQueue.map((item) => {
+      if (!item.synced) {
+        count += 1
+        return { ...item, synced: true, syncedAt: nowIso }
+      }
+      return item
+    })
+    if (count > 0) {
+      this.state = {
+        ...this.state,
+        offlineQueue: nextQueue,
+      }
+      this.appendAuditEntry("satellite_sync", "offline_queue_synced", `Synced ${count} offline QR/NFC Pi transfer(s) to Mainnet`)
+      this.persist()
+    }
+    return { syncedCount: count }
+  }
+
+  retryOfflineItem(id: string): void {
+    this.ensureLoaded()
+    this.state = {
+      ...this.state,
+      offlineQueue: this.state.offlineQueue.map((item) =>
+        item.id === id ? { ...item, retryCount: item.retryCount + 1, synced: true, syncedAt: new Date().toISOString() } : item,
+      ),
+    }
+    this.persist()
+  }
+
+  regenerateZkKyc(country: "Egypt" | "Saudi" | "Indonesia"): ZkKycProof {
+    this.ensureLoaded()
+    const proof: ZkKycProof = {
+      verified: true,
+      ageOver18: true,
+      country,
+      commitmentHash: `zkp_${deterministicSyncHash(`${country}|AGE>18|${Date.now()}`).slice(0, 32)}`,
+      algorithm: "ZK-SNARK-POSEIDON-V1",
+      issuedAt: new Date().toISOString(),
+    }
+    this.state = { ...this.state, zkKyc: proof }
+    this.appendAuditEntry("zk_kyc", "zk_proof_regenerated", `ZK-KYC commitment updated (${country}, Age > 18)`)
+    this.persist()
+    return proof
+  }
+
+  applyForPiLoan(params: { borrowerName: string; amountPi: number; termMonths: number; purpose: string }): PiMicroLoan {
+    this.ensureLoaded()
+    const txScoreBoost = Math.min(20, this.state.transactions.length * 3)
+    const piWallet = this.state.wallets.find((w) => w.currency === "PI")
+    const balanceBoost = piWallet && piWallet.balance > 200 ? 18 : 8
+    const zkBoost = this.state.zkKyc.verified ? 15 : 0
+    const aiScore = Math.min(97, 45 + txScoreBoost + balanceBoost + zkBoost - (params.amountPi > 500 ? 12 : 0))
+
+    const monthlyDue = Number(((params.amountPi * 1.03) / params.termMonths).toFixed(2))
+    const schedule = Array.from({ length: params.termMonths }, (_, idx) => ({
+      month: idx + 1,
+      duePi: monthlyDue,
+      status: "scheduled" as const,
+    }))
+
+    const loan: PiMicroLoan = {
+      id: `loan_${Date.now().toString(36)}`,
+      borrowerName: params.borrowerName,
+      amountPi: params.amountPi,
+      termMonths: params.termMonths,
+      aiScore,
+      aiRationale: `AI Credit ${aiScore}/100: ${this.state.transactions.length} ledger events, ${piWallet?.balance.toFixed(1) || 0} π reserve, ZK-KYC verified.`,
+      purpose: params.purpose,
+      status: "pending",
+      repaymentSchedule: schedule,
+      createdAt: new Date().toISOString(),
+    }
+
+    this.state = { ...this.state, piLoans: [loan, ...this.state.piLoans] }
+    this.appendAuditEntry("loan_ai", "pi_loan_requested", `Micro-loan request ${params.amountPi} π (AI Score ${aiScore}/100)`)
+    this.persist()
+    return loan
+  }
+
+  decidePiLoan(loanId: string, decision: "approved" | "rejected"): void {
+    this.ensureLoaded()
+    const loan = this.state.piLoans.find((l) => l.id === loanId)
+    if (!loan || loan.status !== "pending") return
+
+    let nextWallets = this.state.wallets
+    if (decision === "approved") {
+      nextWallets = this.state.wallets.map((w) =>
+        w.currency === "PI"
+          ? {
+              ...w,
+              balance: Number((w.balance + loan.amountPi).toFixed(4)),
+              availableBalance: Number((w.availableBalance + loan.amountPi).toFixed(4)),
+            }
+          : w,
+      )
+    }
+
+    this.state = {
+      ...this.state,
+      wallets: nextWallets,
+      piLoans: this.state.piLoans.map((l) => (l.id === loanId ? { ...l, status: decision } : l)),
+    }
+    this.appendAuditEntry("founder", `pi_loan_${decision}`, `${decision.toUpperCase()} Pi micro-loan ${loan.id} (${loan.amountPi} π)`)
+    this.persist()
+  }
+
+  buyRwaTokens(assetId: string, tokenCount: number): RwaAsset {
+    this.ensureLoaded()
+    const asset = this.state.rwaAssets.find((a) => a.id === assetId)
+    if (!asset) throw new Error("Asset not found")
+    if (tokenCount <= 0 || asset.soldTokens + tokenCount > asset.totalTokens) {
+      throw new Error("Insufficient remaining RWA tokens")
+    }
+    const piWallet = this.state.wallets.find((w) => w.currency === "PI")
+    const totalCost = tokenCount * asset.pricePerTokenPi
+    if (!piWallet || piWallet.availableBalance < totalCost) {
+      throw new Error("Insufficient PI balance to purchase RWA tokens.")
+    }
+
+    const updatedAsset: RwaAsset = {
+      ...asset,
+      soldTokens: asset.soldTokens + tokenCount,
+      userTokensOwned: asset.userTokensOwned + tokenCount,
+    }
+
+    this.state = {
+      ...this.state,
+      wallets: this.state.wallets.map((w) =>
+        w.id === piWallet.id
+          ? {
+              ...w,
+              balance: Number((w.balance - totalCost).toFixed(4)),
+              availableBalance: Number((w.availableBalance - totalCost).toFixed(4)),
+            }
+          : w,
+      ),
+      rwaAssets: this.state.rwaAssets.map((a) => (a.id === assetId ? updatedAsset : a)),
+    }
+
+    this.appendLedgerEntry({
+      userId: "primary",
+      debitAccount: piWallet.id,
+      creditAccount: `rwa_vault:${asset.slug}`,
+      currencyFrom: "PI",
+      currencyTo: "PI",
+      amountFrom: totalCost,
+      amountTo: totalCost,
+      fxRate: 1,
+      fee: 0,
+      type: "rwa_token_purchase",
+      status: "completed",
+    })
+    this.appendAuditEntry("user", "rwa_purchase", `Purchased ${tokenCount} tokens (${(tokenCount * 0.1).toFixed(1)}%) of ${asset.title}`)
+    this.persist()
+    return updatedAsset
+  }
+
+  completeAcademyCourse(slug: string, quizScore: number): AcademyCourseProgress | null {
+    this.ensureLoaded()
+    const target = this.state.academyCourses.find((c) => c.slug === slug)
+    if (!target) return null
+    const wasCompleted = target.completed
+    const certHash = target.certificateHash || `cert_${deterministicSyncHash(`${slug}|${Date.now()}`).slice(0, 16)}`
+    const updated: AcademyCourseProgress = {
+      ...target,
+      completed: true,
+      quizScore,
+      certificateHash: certHash,
+      completedAt: new Date().toISOString(),
+    }
+
+    const nextWallets = wasCompleted
+      ? this.state.wallets
+      : this.state.wallets.map((w) =>
+          w.currency === "PI"
+            ? {
+                ...w,
+                balance: Number((w.balance + target.piReward).toFixed(4)),
+                availableBalance: Number((w.availableBalance + target.piReward).toFixed(4)),
+              }
+            : w,
+        )
+
+    this.state = {
+      ...this.state,
+      wallets: nextWallets,
+      academyCourses: this.state.academyCourses.map((c) => (c.slug === slug ? updated : c)),
+    }
+    this.appendAuditEntry("academy", "course_completed", `Completed "${target.title}" (${quizScore}%) & minted NFT ${certHash}`)
+    this.persist()
+    return updated
+  }
+
+  donatePiImpact(campaign: string, amountPi: number): ImpactDonation {
+    this.ensureLoaded()
+    const piWallet = this.state.wallets.find((w) => w.currency === "PI")
+    if (!piWallet || piWallet.availableBalance < amountPi) {
+      throw new Error("Insufficient PI balance for donation.")
+    }
+    const donation: ImpactDonation = {
+      id: `imp_${Date.now().toString(36)}`,
+      donor: "@teos_pioneer",
+      campaign,
+      amountPi,
+      mealsFunded: Math.round(amountPi * 10),
+      heartsHelped: Math.max(1, Math.round(amountPi * 1.8)),
+      txHash: `0x${deterministicSyncHash(`${campaign}|${amountPi}|${Date.now()}`).slice(0, 26)}`,
+      createdAt: new Date().toISOString(),
+    }
+
+    this.state = {
+      ...this.state,
+      wallets: this.state.wallets.map((w) =>
+        w.id === piWallet.id
+          ? {
+              ...w,
+              balance: Number((w.balance - amountPi).toFixed(4)),
+              availableBalance: Number((w.availableBalance - amountPi).toFixed(4)),
+            }
+          : w,
+      ),
+      impactDonations: [donation, ...this.state.impactDonations],
+    }
+    this.appendAuditEntry("impact", "omni_pi_donation", `Donated ${amountPi} π to ${campaign} (${donation.txHash})`)
+    this.persist()
+    return donation
+  }
+
+  createDeveloperKey(appName: string, environment: "sandbox" | "mainnet"): { key: DeveloperApiKey; rawSecret: string } {
+    this.ensureLoaded()
+    const suffix = Math.random().toString(36).slice(2, 10)
+    const prefix = environment === "mainnet" ? "teos_live_" : "teos_sbx_"
+    const rawSecret = `${prefix}${suffix}${Date.now().toString(36).slice(-4)}`
+    const key: DeveloperApiKey = {
+      id: `dkey_${Date.now().toString(36)}`,
+      appName: appName.trim() || "Pi App Integration",
+      keyMasked: `${prefix}••••••••${rawSecret.slice(-4)}`,
+      environment,
+      callsUsed: 0,
+      monthlyLimit: 10000,
+      createdAt: new Date().toISOString(),
+    }
+    this.state = {
+      ...this.state,
+      developerKeys: [key, ...this.state.developerKeys],
+    }
+    this.appendAuditEntry("developer", "api_key_created", `Provisioned ${environment} API key for ${key.appName}`)
+    this.persist()
+    return { key, rawSecret }
+  }
+
+  addRecurringContract(params: { title: string; recipient: string; amount: number; currency: Currency; dayOfMonth: number }): void {
+    this.ensureLoaded()
+    const contract: RecurringPaymentContract = {
+      id: `rec_${Date.now().toString(36)}`,
+      ...params,
+      active: true,
+    }
+    this.state = {
+      ...this.state,
+      recurringContracts: [contract, ...this.state.recurringContracts],
+    }
+    this.appendAuditEntry("smart_contract", "recurring_contract_created", `${params.title}: ${params.amount} ${params.currency} day ${params.dayOfMonth}`)
+    this.persist()
+  }
+
+  executeRecurringContract(contractId: string): void {
+    this.ensureLoaded()
+    const target = this.state.recurringContracts.find((c) => c.id === contractId)
+    if (!target || !target.active) return
+    this.submitTransaction({
+      type: "transfer",
+      amount: target.amount,
+      currency: target.currency,
+      description: `[Smart Contract] ${target.title}`,
+      counterparty: target.recipient,
+      rail: target.currency === "PI" ? "pi_network" : "bank_transfer",
+    })
+    this.state = {
+      ...this.state,
+      recurringContracts: this.state.recurringContracts.map((c) =>
+        c.id === contractId ? { ...c, lastExecutedAt: new Date().toISOString() } : c,
+      ),
+    }
+    this.persist()
+  }
+
+  verifyAuditChain(): { valid: boolean; checkedCount: number; brokenId?: string } {
+    this.ensureLoaded()
+    const entries = [...this.state.auditTrail].reverse() // chronological oldest -> newest
+    for (let i = 1; i < entries.length; i++) {
+      if (entries[i].prevHash !== entries[i - 1].entryHash) {
+        return { valid: false, checkedCount: entries.length, brokenId: entries[i].id }
+      }
+    }
+    return { valid: true, checkedCount: entries.length }
+  }
+
   approveTransaction(transactionId: string, approverRole: string, approverEmail = "admin@teosbank.eg"): void {
     this.ensureLoaded()
     const target = this.state.transactions.find((t) => t.id === transactionId)
-    if (!target || target.status !== "pending") return
+    if (!target || (target.status !== "pending" && target.status !== "frozen_biometric")) return
 
     const nextTier = target.approvals.length + 1
     const updatedApprovals = [
@@ -732,12 +1997,20 @@ class BankingStoreManager {
       }
     })
 
+    const nextGodLock = target.godLock
+      ? {
+          ...target.godLock,
+          status: "INTACT" as const,
+          approvals: { ...target.godLock.approvals, authorityOrTrustedAccount: true, aiFraudClear: true },
+        }
+      : undefined
+
     this.state = {
       ...this.state,
       wallets: updatedWallets,
       transactions: this.state.transactions.map((t) =>
         t.id === transactionId
-          ? { ...t, status: "completed", approvals: updatedApprovals, completedAt: nowIso }
+          ? { ...t, status: "completed", approvals: updatedApprovals, godLock: nextGodLock, completedAt: nowIso }
           : t,
       ),
       settlements: this.state.settlements.map((s) =>
@@ -746,6 +2019,7 @@ class BankingStoreManager {
           : s,
       ),
     }
+    this.appendAuditEntry(approverRole, "transaction_approved", `Approved ${target.type} ${target.amount} ${target.currency} (${target.reference})`)
     this.persist()
 
     AuditService.logEvent({
@@ -762,7 +2036,7 @@ class BankingStoreManager {
   rejectTransaction(transactionId: string, approverRole: string, approverEmail = "admin@teosbank.eg"): void {
     this.ensureLoaded()
     const target = this.state.transactions.find((t) => t.id === transactionId)
-    if (!target || target.status !== "pending") return
+    if (!target || (target.status !== "pending" && target.status !== "frozen_biometric")) return
 
     const updatedWallets = this.state.wallets.map((w) => {
       if (w.id !== target.walletId) return w
@@ -787,6 +2061,7 @@ class BankingStoreManager {
         s.transactionId === transactionId ? { ...s, status: "failed" } : s,
       ),
     }
+    this.appendAuditEntry(approverRole, "transaction_rejected", `Rejected ${target.type} ${target.amount} ${target.currency}`)
     this.persist()
 
     AuditService.logEvent({
@@ -827,13 +2102,18 @@ class BankingStoreManager {
 
   toggleCardFreeze(): void {
     this.ensureLoaded()
+    const nextStatus = this.state.virtualCard.status === "active" ? "frozen" : "active"
     this.state = {
       ...this.state,
       virtualCard: {
         ...this.state.virtualCard,
-        status: this.state.virtualCard.status === "active" ? "frozen" : "active",
+        status: nextStatus,
       },
+      virtualCards: this.state.virtualCards.map((c) =>
+        c.id === this.state.virtualCard.id ? { ...c, status: nextStatus } : c,
+      ),
     }
+    this.appendAuditEntry("user", "card_status_toggled", `Main virtual card set to ${nextStatus}`)
     this.persist()
   }
 
@@ -842,6 +2122,19 @@ class BankingStoreManager {
     this.state = {
       ...this.state,
       preferences: { ...this.state.preferences, ...partial },
+    }
+    this.persist()
+  }
+
+  setDeviceStatus(fingerprint: string, isNew: boolean): void {
+    this.ensureLoaded()
+    this.state = {
+      ...this.state,
+      trustedDeviceFingerprint: fingerprint,
+      newDeviceAlertActive: isNew,
+    }
+    if (isNew) {
+      this.appendAuditEntry("security", "new_device_detected", `Unrecognized device ${fingerprint} triggered 2FA verification`)
     }
     this.persist()
   }

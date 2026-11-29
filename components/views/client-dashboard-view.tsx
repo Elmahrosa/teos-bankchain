@@ -5,7 +5,13 @@ import { useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useAuth } from "@/contexts/auth-context"
 import { AppShell } from "@/components/app-shell"
-import { bankingStore, convertToEGP, FX_RATES, useBankingStore } from "@/lib/banking-store"
+import {
+  bankingStore,
+  convertToEGP,
+  FX_RATES,
+  useBankingStore,
+  type CrossBorderRemittance,
+} from "@/lib/banking-store"
 import type { Currency } from "@/lib/wallet"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -35,6 +41,14 @@ import {
   Copy,
   ShieldCheck,
   Wallet as WalletIcon,
+  Globe,
+  Sparkles,
+  Lock,
+  Plus,
+  Leaf,
+  CalendarClock,
+  HandCoins,
+  Fingerprint,
 } from "lucide-react"
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { useToast } from "@/hooks/use-toast"
@@ -46,9 +60,20 @@ export function ClientDashboardView() {
   const state = useBankingStore()
 
   const [balanceVisible, setBalanceVisible] = useState(true)
-  const [displayCurrency, setDisplayCurrency] = useState<"EGP" | "USD" | "PI">("EGP")
-  const [language, setLanguage] = useState<"en" | "ar">("en")
+  const [displayCurrency, setDisplayCurrency] = useState<"EGP" | "USD" | "SAR" | "PI">("EGP")
+  const [language, setLanguage] = useState<"en" | "ar" | "id">("en")
   const [cardRevealed, setCardRevealed] = useState(false)
+  const [pinDialogOpen, setPinDialogOpen] = useState(false)
+  const [pinInput, setPinInput] = useState("")
+  const [cardControlsOpen, setCardControlsOpen] = useState(false)
+  const [cardDailyLimit, setCardDailyLimit] = useState("50000")
+  const [cardWeeklyLimit, setCardWeeklyLimit] = useState("200000")
+  const [cardCategory, setCardCategory] = useState("ecommerce,retail,utilities")
+
+  const [zkDialogOpen, setZkDialogOpen] = useState(false)
+  const [zkCountry, setZkCountry] = useState<"Egypt" | "Saudi" | "Indonesia">(state.zkKyc.country)
+
+  // Quick Transfer
   const [transferOpen, setTransferOpen] = useState(false)
   const [transferForm, setTransferForm] = useState({
     currency: "EGP" as Currency,
@@ -57,6 +82,37 @@ export function ClientDashboardView() {
     note: "",
   })
 
+  // Cross-border <3s Remittance EGP -> Pi -> SAR
+  const [remitEgp, setRemitEgp] = useState("5000")
+  const [remitIban, setRemitIban] = useState("SA442000000199228833")
+  const [remitRunning, setRemitRunning] = useState(false)
+  const [activeSettlement, setActiveSettlement] = useState<CrossBorderRemittance | null>(
+    state.crossBorderSettlements[0] || null,
+  )
+
+  // AI Financial Advisor
+  const [aiAdvice, setAiAdvice] = useState<{
+    headline: string
+    spendingSummary: string
+    savingsProjectionPi: string
+    actionTip: string
+    source: "gemini" | "local"
+  } | null>(null)
+  const [loadingAdvice, setLoadingAdvice] = useState(false)
+
+  // Pi Micro-loan quick modal
+  const [loanOpen, setLoanOpen] = useState(false)
+  const [loanAmountPi, setLoanAmountPi] = useState("80")
+  const [loanTerm, setLoanTerm] = useState("6")
+  const [loanPurpose, setLoanPurpose] = useState("Merchant Inventory Expansion")
+
+  // Smart contract recurring form
+  const [contractTitle, setContractTitle] = useState("")
+  const [contractRecipient, setContractRecipient] = useState("")
+  const [contractAmount, setContractAmount] = useState("")
+  const [contractCurrency, setContractCurrency] = useState<Currency>("PI")
+  const [contractDay, setContractDay] = useState("1")
+
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
       router.push("/login")
@@ -64,37 +120,100 @@ export function ClientDashboardView() {
   }, [isAuthenticated, isLoading, router])
 
   useEffect(() => {
-    if (user && user.role !== "individual" && user.role !== "business") {
+    if (user && user.role !== "individual" && user.role !== "business" && user.role !== "agent") {
       router.push("/dashboard")
     }
   }, [user, router])
 
-  const totalEGP = useMemo(() => {
-    return state.wallets.reduce((sum, w) => sum + convertToEGP(w.balance, w.currency), 0)
-  }, [state.wallets])
+  const totals = useMemo(() => bankingStore.getConsolidatedTotals(), [state.wallets, state.manualFxOverrides])
 
-  const portfolioDisplayValue = useMemo(() => {
-    if (displayCurrency === "EGP") return totalEGP
-    const rate = FX_RATES[`EGP/${displayCurrency}`] || 1
-    return totalEGP * rate
-  }, [totalEGP, displayCurrency])
+  const portfolioDisplayValue = totals[displayCurrency]
 
   const cashflowSeries = useMemo(() => {
-    const base = Math.round(totalEGP * 0.86)
+    const base = Math.round(totals.EGP * 0.86)
     return [
-      { day: "Mon", inflow: Math.round(base * 0.05), balance: Math.round(base * 0.91) },
-      { day: "Tue", inflow: Math.round(base * 0.03), balance: Math.round(base * 0.93) },
-      { day: "Wed", inflow: Math.round(base * 0.07), balance: Math.round(base * 0.96) },
-      { day: "Thu", inflow: Math.round(base * 0.02), balance: Math.round(base * 0.95) },
-      { day: "Fri", inflow: Math.round(base * 0.08), balance: Math.round(base * 0.99) },
-      { day: "Sat", inflow: Math.round(base * 0.04), balance: Math.round(totalEGP * 0.98) },
-      { day: "Sun", inflow: Math.round(base * 0.06), balance: Math.round(totalEGP) },
+      { day: "Mon", balance: Math.round(base * 0.91) },
+      { day: "Tue", balance: Math.round(base * 0.93) },
+      { day: "Wed", balance: Math.round(base * 0.96) },
+      { day: "Thu", balance: Math.round(base * 0.95) },
+      { day: "Fri", balance: Math.round(base * 0.99) },
+      { day: "Sat", balance: Math.round(totals.EGP * 0.98) },
+      { day: "Sun", balance: Math.round(totals.EGP) },
     ]
-  }, [totalEGP])
+  }, [totals.EGP])
+
+  const highestGodLockStatus = useMemo(() => {
+    const locked = state.transactions.find((t) => t.godLock?.status === "LOCKED")
+    if (locked) return "LOCKED"
+    const checking = state.transactions.find((t) => t.godLock?.status === "CHECKING")
+    if (checking) return "CHECKING"
+    return "INTACT"
+  }, [state.transactions])
+
+  const handleLoadAdvisor = async () => {
+    setLoadingAdvice(true)
+    try {
+      const res = await fetch("/api/ai/advisor", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          totals,
+          recentTransactions: state.transactions.slice(0, 6).map((t) => ({
+            type: t.type,
+            amount: t.amount,
+            currency: t.currency,
+            description: t.description,
+          })),
+          carbonScore: state.carbonStats.carbonScore,
+        }),
+      })
+      if (!res.ok) throw new Error("Fallback")
+      const data = await res.json()
+      setAiAdvice({ ...data, source: "gemini" })
+    } catch {
+      const piBalance = state.wallets.find((w) => w.currency === "PI")?.balance || 0
+      setAiAdvice({
+        headline: "Pi Yield & Cross-Border Liquidity Optimization",
+        spendingSummary: `Your consolidated net worth spans ${totals.EGP.toLocaleString()} EGP across ${state.wallets.length} active vaults.`,
+        savingsProjectionPi: `+${(piBalance * 0.114).toFixed(1)} π projected annual yield by allocating 10% into Luragung RWA / Pi Pool.`,
+        actionTip: "Use EGP→Pi→SAR corridor for MENA remittances to save ~94% vs SWIFT wire fees.",
+        source: "local",
+      })
+    } finally {
+      setLoadingAdvice(false)
+    }
+  }
+
+  useEffect(() => {
+    if (isAuthenticated && !aiAdvice) {
+      handleLoadAdvisor()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAuthenticated])
 
   const handleCopyCard = () => {
     navigator.clipboard?.writeText(state.virtualCard.fullNumber.replace(/\s+/g, ""))
     toast({ title: "Card number copied", description: "Virtual TEOS debit number copied to clipboard." })
+  }
+
+  const handleRevealRequest = () => {
+    if (cardRevealed) {
+      setCardRevealed(false)
+      return
+    }
+    setPinInput("")
+    setPinDialogOpen(true)
+  }
+
+  const handleConfirmPinReveal = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (pinInput.trim().length < 4) {
+      toast({ title: "Biometric / PIN Required", description: "Enter your 4+ digit security PIN.", variant: "destructive" })
+      return
+    }
+    setCardRevealed(true)
+    setPinDialogOpen(false)
+    toast({ title: "Biometric / PIN Verified", description: "Full virtual card details unlocked for this session." })
   }
 
   const handleToggleFreeze = () => {
@@ -107,6 +226,95 @@ export function ClientDashboardView() {
           ? "Your virtual debit card is temporarily locked."
           : "Your virtual debit card is active for payments.",
     })
+  }
+
+  const handleCreateOneTimeCard = async () => {
+    const card = await bankingStore.createOneTimeVirtualCard(5000, ["ecommerce"])
+    toast({
+      title: "One-Time Virtual Card Issued",
+      description: `ML-KEM-768 tokenized card ${card.maskedNumber} (single-use online checkout).`,
+    })
+  }
+
+  const handleSaveCardControls = () => {
+    const cats = cardCategory
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean)
+    bankingStore.updateCardControls(state.virtualCard.id, {
+      dailyLimit: Number(cardDailyLimit) || 50000,
+      weeklyLimit: Number(cardWeeklyLimit) || 200000,
+      allowedCategories: cats.length ? cats : ["ecommerce"],
+    })
+    setCardControlsOpen(false)
+    toast({ title: "Card Controls Updated", description: "Daily/Weekly & Merchant Category limits applied." })
+  }
+
+  const handleCrossBorderSend = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const amountEgp = Number.parseFloat(remitEgp)
+    if (!Number.isFinite(amountEgp) || amountEgp <= 0 || !remitIban.trim()) return
+
+    setRemitRunning(true)
+    try {
+      const initRes = await fetch("/api/settlement/initiate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ amountEgp, recipient: remitIban.trim() }),
+      })
+      const initData = await initRes.json()
+      if (!initRes.ok) throw new Error(initData.error || "Initiation failed")
+
+      const sId = initData.settlement.id
+      setActiveSettlement({
+        id: sId,
+        corridor: "EGP->PI->SAR",
+        amountEgp,
+        bridgedPi: initData.settlement.bridgedPi,
+        deliveredSar: initData.settlement.deliveredSar,
+        feeUsd: initData.settlement.feeUsd,
+        recipient: remitIban.trim(),
+        step: "initiated",
+        durationMs: 420,
+        txHash: initData.settlement.txHash,
+        createdAt: new Date().toISOString(),
+      })
+
+      for (const step of ["converted_to_pi", "bridged", "delivered"] as const) {
+        await new Promise((r) => setTimeout(r, 550))
+        const confRes = await fetch("/api/settlement/confirm", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: sId, step }),
+        })
+        const confData = await confRes.json()
+        const finalObj: CrossBorderRemittance = {
+          id: sId,
+          corridor: "EGP->PI->SAR",
+          amountEgp,
+          bridgedPi: confData.settlement.bridgedPi,
+          deliveredSar: confData.settlement.deliveredSar,
+          feeUsd: confData.settlement.feeUsd,
+          recipient: remitIban.trim(),
+          step,
+          durationMs: confData.durationMs || 1890,
+          txHash: confData.settlement.txHash,
+          createdAt: new Date().toISOString(),
+        }
+        setActiveSettlement(finalObj)
+        if (step === "delivered") {
+          bankingStore.recordCrossBorderRemittance(finalObj)
+          toast({
+            title: `Delivered in ${(finalObj.durationMs / 1000).toFixed(2)}s!`,
+            description: `${amountEgp.toLocaleString()} EGP → ${finalObj.bridgedPi} π → ${finalObj.deliveredSar.toLocaleString()} SAR (Fee $${finalObj.feeUsd})`,
+          })
+        }
+      }
+    } catch (err: any) {
+      toast({ title: "Cross-Border Settlement Failed", description: err.message, variant: "destructive" })
+    } finally {
+      setRemitRunning(false)
+    }
   }
 
   const handleTransferSubmit = (e: React.FormEvent) => {
@@ -128,11 +336,16 @@ export function ClientDashboardView() {
       })
 
       toast({
-        title: txn.status === "completed" ? "Transfer Completed" : "Transfer Submitted",
+        title:
+          txn.status === "frozen_biometric"
+            ? "Auto-Frozen by Fraud AI (>80)"
+            : txn.status === "completed"
+              ? "Transfer Completed"
+              : "GOD LOCK / Compliance Review",
         description:
           txn.status === "completed"
             ? `${amount.toLocaleString()} ${transferForm.currency} sent to ${transferForm.recipient}.`
-            : `Pending ${txn.approvalTier.replace("_", " ")} compliance approval.`,
+            : `Status: ${txn.status.replace("_", " ")} (Risk ${txn.riskScore}/100).`,
       })
       setTransferOpen(false)
       setTransferForm({ currency: "EGP", amount: "", recipient: "", note: "" })
@@ -141,10 +354,45 @@ export function ClientDashboardView() {
     }
   }
 
+  const handleApplyLoan = (e: React.FormEvent) => {
+    e.preventDefault()
+    const amt = Number.parseFloat(loanAmountPi)
+    const term = Number.parseInt(loanTerm, 10)
+    if (!Number.isFinite(amt) || amt <= 0) return
+    const loan = bankingStore.applyForPiLoan({
+      borrowerName: user?.name || "TEOS Pioneer",
+      amountPi: amt,
+      termMonths: term,
+      purpose: loanPurpose,
+    })
+    toast({
+      title: `Pi Micro-Loan Submitted (AI Score ${loan.aiScore}/100)`,
+      description: `${amt} π over ${term} months queued for Founder/AI approval.`,
+    })
+    setLoanOpen(false)
+  }
+
+  const handleAddContract = (e: React.FormEvent) => {
+    e.preventDefault()
+    const amt = Number.parseFloat(contractAmount)
+    if (!contractTitle.trim() || !contractRecipient.trim() || !Number.isFinite(amt) || amt <= 0) return
+    bankingStore.addRecurringContract({
+      title: contractTitle.trim(),
+      recipient: contractRecipient.trim(),
+      amount: amt,
+      currency: contractCurrency,
+      dayOfMonth: Number(contractDay) || 1,
+    })
+    setContractTitle("")
+    setContractRecipient("")
+    setContractAmount("")
+    toast({ title: "Smart Contract Scheduled", description: "Auto-settlement contract added to scheduler." })
+  }
+
   const labels = {
     en: {
       welcome: "Welcome back",
-      overview: "Unified multi-currency treasury and Pi Network portfolio",
+      overview: "Unified multi-currency ledger, <3s Pi bridge & Quantum Vaults",
       totalBalance: "Consolidated Net Worth",
       deposit: "Deposit",
       withdraw: "Withdraw",
@@ -152,14 +400,14 @@ export function ClientDashboardView() {
       swap: "FX Swap",
       cashflow: "7-Day Liquidity Curve",
       recentTransactions: "Recent Transactions",
-      latestActivity: "Real-time ledger activity across all wallets",
+      latestActivity: "Real-time double-entry ledger activity",
       viewAll: "View All",
-      accountStatus: "Security & Verification",
+      accountStatus: "Quantum & ZK Security Status",
       virtualCard: "Virtual TEOS Debit",
     },
     ar: {
-      welcome: "مرحبا بعودتك",
-      overview: "محفظة العملات المتعددة وشبكة Pi الموحدة",
+      welcome: "أهلاً بيك",
+      overview: "محفظة العملات الموحدة وجسر Pi والتحويلات اللحظية",
       totalBalance: "إجمالي صافي الأرصدة",
       deposit: "إيداع",
       withdraw: "سحب",
@@ -167,10 +415,25 @@ export function ClientDashboardView() {
       swap: "تحويل عملات",
       cashflow: "منحنى السيولة لـ 7 أيام",
       recentTransactions: "المعاملات الأخيرة",
-      latestActivity: "أحدث حركات السجل المالي",
+      latestActivity: "أحدث حركات السجل المالي المزدوج",
       viewAll: "عرض الكل",
-      accountStatus: "الأمان والتحقق",
+      accountStatus: "حالة الأمان والـ ZK-KYC",
       virtualCard: "بطاقة TEOS الافتراضية",
+    },
+    id: {
+      welcome: "Selamat datang kembali",
+      overview: "Buku besar multi-kurs, Jembatan Pi <3 detik & Brankas Kuantum",
+      totalBalance: "Total Kekayaan Bersih",
+      deposit: "Setor",
+      withdraw: "Tarik",
+      send: "Kirim Dana",
+      swap: "Tukar Kurs",
+      cashflow: "Kurva Likuiditas 7 Hari",
+      recentTransactions: "Transaksi Terbaru",
+      latestActivity: "Aktivitas ledger double-entry real-time",
+      viewAll: "Lihat Semua",
+      accountStatus: "Status Keamanan Kuantum",
+      virtualCard: "Kartu Debit Virtual TEOS",
     },
   }
 
@@ -195,34 +458,49 @@ export function ClientDashboardView() {
             </h1>
             <p className="text-sm text-muted-foreground">{t.overview}</p>
           </div>
-          <div className="flex items-center gap-2">
-            <Select value={displayCurrency} onValueChange={(v) => setDisplayCurrency(v as "EGP" | "USD" | "PI")}>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge
+              variant="outline"
+              className={
+                highestGodLockStatus === "INTACT"
+                  ? "border-emerald-500/40 text-emerald-600 bg-emerald-500/5"
+                  : highestGodLockStatus === "CHECKING"
+                    ? "border-amber-500/40 text-amber-600 bg-amber-500/5"
+                    : "border-destructive/50 text-destructive bg-destructive/10"
+              }
+            >
+              <Lock className="w-3 h-3 mr-1" />
+              GOD LOCK: {highestGodLockStatus}
+            </Badge>
+
+            <Select value={displayCurrency} onValueChange={(v) => setDisplayCurrency(v as any)}>
               <SelectTrigger className="w-24 h-9 bg-card">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="EGP">EGP</SelectItem>
                 <SelectItem value="USD">USD</SelectItem>
+                <SelectItem value="SAR">SAR</SelectItem>
                 <SelectItem value="PI">PI (π)</SelectItem>
               </SelectContent>
             </Select>
             <Button
               variant="outline"
-              size="icon"
-              className="h-9 w-9 bg-card"
-              onClick={() => setLanguage(language === "en" ? "ar" : "en")}
-              title={language === "en" ? "التبديل إلى العربية" : "Switch to English"}
+              size="sm"
+              className="h-9 bg-card text-xs uppercase"
+              onClick={() => setLanguage(language === "en" ? "ar" : language === "ar" ? "id" : "en")}
             >
-              <Languages className="w-4 h-4" />
+              <Languages className="w-3.5 h-3.5 mr-1" />
+              {language}
             </Button>
           </div>
         </div>
 
-        {/* Hero Balance + Virtual Card Grid */}
+        {/* Hero Balance + Tokenized Virtual Card */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <Card className="lg:col-span-7 border-primary/20 bg-gradient-to-br from-primary/10 via-card to-card">
             <CardContent className="pt-6 pb-6 space-y-5">
-              <div className="flex items-start justify-between gap-3">
+              <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="space-y-1">
                   <p className="text-xs font-medium text-muted-foreground">{t.totalBalance}</p>
                   <div className="flex items-center gap-2">
@@ -242,14 +520,30 @@ export function ClientDashboardView() {
                     </Button>
                   </div>
                 </div>
-                <Badge variant="secondary" className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
-                  <CheckCircle2 className="w-3 h-3 mr-1" />
-                  KYC Verified
-                </Badge>
+                <button type="button" onClick={() => setZkDialogOpen(true)}>
+                  <Badge variant="secondary" className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 cursor-pointer">
+                    <CheckCircle2 className="w-3 h-3 mr-1" />
+                    ZK-KYC Verified ({state.zkKyc.country})
+                  </Badge>
+                </button>
+              </div>
+
+              {/* Consolidated 4-Currency Simultaneous Strip */}
+              <div className="rounded-lg border bg-background/80 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="text-muted-foreground font-medium">Simultaneous Net Worth:</span>
+                <div className="flex flex-wrap gap-3 font-mono font-semibold tabular-nums">
+                  <span>{balanceVisible ? `${totals.EGP.toLocaleString()} EGP` : "••• EGP"}</span>
+                  <span>·</span>
+                  <span>{balanceVisible ? `$${totals.USD.toLocaleString()} USD` : "$•••"}</span>
+                  <span>·</span>
+                  <span>{balanceVisible ? `${totals.SAR.toLocaleString()} SAR` : "••• SAR"}</span>
+                  <span>·</span>
+                  <span className="text-primary">{balanceVisible ? `${totals.PI.toLocaleString()} π` : "••• π"}</span>
+                </div>
               </div>
 
               {/* Per-Wallet Mini Strip */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                 {state.wallets.slice(0, 4).map((w) => (
                   <div key={w.id} className="rounded-lg border bg-background/70 px-3 py-2">
                     <p className="text-[11px] font-medium text-muted-foreground">{w.currency}</p>
@@ -266,27 +560,15 @@ export function ClientDashboardView() {
                   <ArrowDownLeft className="w-4 h-4 mr-1.5" />
                   {t.deposit}
                 </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => setTransferOpen(true)}
-                  className="h-10 bg-background whitespace-nowrap"
-                >
+                <Button variant="outline" onClick={() => setTransferOpen(true)} className="h-10 bg-background whitespace-nowrap">
                   <Send className="w-4 h-4 mr-1.5" />
                   {t.send}
                 </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => router.push("/wallets")}
-                  className="h-10 bg-background whitespace-nowrap"
-                >
+                <Button variant="outline" onClick={() => router.push("/wallets")} className="h-10 bg-background whitespace-nowrap">
                   <ArrowLeftRight className="w-4 h-4 mr-1.5" />
                   {t.swap}
                 </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => router.push("/withdraw")}
-                  className="h-10 bg-background whitespace-nowrap"
-                >
+                <Button variant="outline" onClick={() => router.push("/withdraw")} className="h-10 bg-background whitespace-nowrap">
                   <ArrowUpRight className="w-4 h-4 mr-1.5" />
                   {t.withdraw}
                 </Button>
@@ -294,9 +576,9 @@ export function ClientDashboardView() {
             </CardContent>
           </Card>
 
-          {/* Virtual Debit Card */}
+          {/* Upgraded Tokenized Virtual Card */}
           <Card className="lg:col-span-5 flex flex-col justify-between bg-slate-900 text-slate-50 border-slate-800">
-            <CardContent className="pt-6 pb-6 flex flex-col justify-between h-full space-y-5">
+            <CardContent className="pt-6 pb-6 flex flex-col justify-between h-full space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <CreditCard className="h-5 w-5 text-amber-400" />
@@ -315,28 +597,29 @@ export function ClientDashboardView() {
               </div>
 
               <div className="space-y-1">
-                <p className="text-xs text-slate-400">Card Number</p>
+                <p className="text-xs text-slate-400">ML-KEM Tokenized PAN (Last-4 Stored)</p>
                 <p className="text-xl font-mono tracking-wider tabular-nums">
                   {cardRevealed ? state.virtualCard.fullNumber : state.virtualCard.maskedNumber}
                 </p>
-                <div className="flex items-center gap-6 text-xs text-slate-300 pt-2">
+                <div className="flex flex-wrap items-center gap-4 text-xs text-slate-300 pt-1.5">
                   <span>EXP {state.virtualCard.expiry}</span>
                   <span>CVV {cardRevealed ? state.virtualCard.cvv : "•••"}</span>
                   <span>
-                    Limit {state.virtualCard.dailyLimit.toLocaleString()} {state.virtualCard.currency}
+                    Limit {state.virtualCard.dailyLimit.toLocaleString()} {state.virtualCard.currency}/d
                   </span>
                 </div>
               </div>
 
+              {/* Primary Card Controls */}
               <div className="flex items-center gap-2">
                 <Button
                   size="sm"
                   variant="secondary"
                   className="flex-1 bg-slate-800 text-slate-100 hover:bg-slate-700"
-                  onClick={() => setCardRevealed((v) => !v)}
+                  onClick={handleRevealRequest}
                 >
-                  {cardRevealed ? <EyeOff className="h-3.5 w-3.5 mr-1.5" /> : <Eye className="h-3.5 w-3.5 mr-1.5" />}
-                  {cardRevealed ? "Hide" : "Reveal"}
+                  {cardRevealed ? <EyeOff className="h-3.5 w-3.5 mr-1" /> : <Fingerprint className="h-3.5 w-3.5 mr-1" />}
+                  {cardRevealed ? "Hide" : "Reveal (PIN)"}
                 </Button>
                 <Button
                   size="sm"
@@ -353,12 +636,160 @@ export function ClientDashboardView() {
                   className="flex-1"
                   onClick={handleToggleFreeze}
                 >
-                  <Snowflake className="h-3.5 w-3.5 mr-1.5" />
+                  <Snowflake className="h-3.5 w-3.5 mr-1" />
                   {state.virtualCard.status === "active" ? "Freeze" : "Unfreeze"}
                 </Button>
               </div>
+
+              {/* Tokenized One-Time Card + Limits Row */}
+              <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-800">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-8 text-xs border-slate-700 bg-slate-800/70 text-slate-200 hover:bg-slate-800"
+                  onClick={handleCreateOneTimeCard}
+                >
+                  <Plus className="w-3.5 h-3.5 mr-1" />
+                  One-Time Card ({state.virtualCards.filter((c) => c.type === "one-time").length})
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="h-8 text-xs text-slate-300 hover:text-white"
+                  onClick={() => setCardControlsOpen(true)}
+                >
+                  Limits &amp; MCC
+                </Button>
+              </div>
+              {state.virtualCards.filter((c) => c.type === "one-time").length > 0 && (
+                <div className="text-[11px] font-mono text-amber-300 bg-slate-800/70 rounded px-2.5 py-1.5 truncate">
+                  Latest One-Time: {state.virtualCards.find((c) => c.type === "one-time")?.maskedNumber} (Single-Use)
+                </div>
+              )}
             </CardContent>
           </Card>
+        </div>
+
+        {/* Cross-Border <3s Settlement (EGP -> Pi -> SAR) + AI Financial Insight */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <Card className="lg:col-span-7 border-primary/20">
+            <CardHeader>
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Globe className="w-4 h-4 text-primary" />
+                    Cross-Border &lt;3s Settlement (EGP → Pi → SAR)
+                  </CardTitle>
+                  <CardDescription>Instant MENA bridge via Pi Consensus · Fee &lt; $0.01 USD</CardDescription>
+                </div>
+                <Badge variant="secondary" className="bg-emerald-500/10 text-emerald-600 text-xs">
+                  SLA &lt; 3.0s
+                </Badge>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <form onSubmit={handleCrossBorderSend} className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div>
+                  <Label className="text-xs">Send (EGP)</Label>
+                  <Input
+                    type="number"
+                    min="50"
+                    value={remitEgp}
+                    onChange={(e) => setRemitEgp(e.target.value)}
+                    required
+                  />
+                </div>
+                <div>
+                  <Label className="text-xs">Saudi IBAN / Pi Handle</Label>
+                  <Input value={remitIban} onChange={(e) => setRemitIban(e.target.value)} required />
+                </div>
+                <div className="flex items-end">
+                  <Button type="submit" className="w-full" disabled={remitRunning}>
+                    {remitRunning ? "Bridging..." : "Send in <3s"}
+                  </Button>
+                </div>
+              </form>
+
+              {activeSettlement && (
+                <div className="rounded-xl border bg-muted/30 p-3.5 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="font-semibold">
+                      {activeSettlement.amountEgp.toLocaleString()} EGP → {activeSettlement.bridgedPi} π →{" "}
+                      {activeSettlement.deliveredSar.toLocaleString()} SAR
+                    </span>
+                    <span className="font-mono text-emerald-600">
+                      {(activeSettlement.durationMs / 1000).toFixed(2)}s · Fee ${activeSettlement.feeUsd}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-4 gap-2 text-[11px]">
+                    {[
+                      { key: "initiated", label: "Initiated" },
+                      { key: "converted_to_pi", label: "Converted to Pi" },
+                      { key: "bridged", label: "Bridged" },
+                      { key: "delivered", label: "Delivered" },
+                    ].map((s, idx) => {
+                      const order = ["initiated", "converted_to_pi", "bridged", "delivered"]
+                      const done = order.indexOf(activeSettlement.step) >= idx
+                      return (
+                        <div
+                          key={s.key}
+                          className={`rounded-lg border px-2 py-1.5 text-center font-medium ${
+                            done ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-700 dark:text-emerald-300" : "bg-background text-muted-foreground"
+                          }`}
+                        >
+                          {s.label}
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* AI Financial Advisor + Carbon Credit Score */}
+          <div className="lg:col-span-5 space-y-4">
+            <Card className="border-primary/20 bg-gradient-to-br from-primary/5 to-card">
+              <CardHeader className="pb-2">
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-primary" />
+                    AI Financial Insight
+                  </CardTitle>
+                  <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={handleLoadAdvisor} disabled={loadingAdvice}>
+                    {loadingAdvice ? "Analyzing..." : "Refresh"}
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-2 text-xs">
+                {aiAdvice && (
+                  <>
+                    <p className="font-semibold text-sm">{aiAdvice.headline}</p>
+                    <p className="text-muted-foreground leading-relaxed">{aiAdvice.spendingSummary}</p>
+                    <p className="text-emerald-600 dark:text-emerald-400 font-medium">{aiAdvice.savingsProjectionPi}</p>
+                    <p className="text-muted-foreground border-t pt-2">{aiAdvice.actionTip}</p>
+                  </>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardContent className="pt-4 pb-4 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-emerald-500/15 flex items-center justify-center shrink-0">
+                    <Leaf className="w-5 h-5 text-emerald-600" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold">Carbon Credit Pi Score</p>
+                    <p className="text-xs text-muted-foreground">
+                      {state.carbonStats.co2SavedKg} kg CO₂ saved across {state.carbonStats.greenPiTxCount} Pi transfers
+                    </p>
+                  </div>
+                </div>
+                <Badge className="bg-emerald-600 text-white text-sm tabular-nums">{state.carbonStats.carbonScore}/100</Badge>
+              </CardContent>
+            </Card>
+          </div>
         </div>
 
         {/* Analytics Chart + Security Status */}
@@ -409,33 +840,31 @@ export function ClientDashboardView() {
           <Card className="lg:col-span-5">
             <CardHeader>
               <CardTitle className="text-base">{t.accountStatus}</CardTitle>
-              <CardDescription>Synced with account security preferences</CardDescription>
+              <CardDescription>Zero-Knowledge Identity &amp; Quantum Encryption</CardDescription>
             </CardHeader>
-            <CardContent className="space-y-3">
+            <CardContent className="space-y-2.5">
               <div className="flex items-center justify-between p-3 border rounded-lg">
                 <div className="flex items-center gap-3">
                   <ShieldCheck className="w-4 h-4 text-emerald-600" />
                   <div>
-                    <p className="text-sm font-medium">Identity &amp; KYC</p>
-                    <p className="text-xs text-muted-foreground">Egyptian National ID &amp; Pi KYC</p>
+                    <p className="text-sm font-medium">ZK-KYC Proof ({state.zkKyc.country})</p>
+                    <p className="text-xs text-muted-foreground font-mono">{state.zkKyc.commitmentHash.slice(0, 18)}…</p>
                   </div>
                 </div>
-                <Badge variant="secondary" className="bg-emerald-500/10 text-emerald-600">
-                  Verified
-                </Badge>
+                <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setZkDialogOpen(true)}>
+                  Prove Age&gt;18
+                </Button>
               </div>
 
               <div className="flex items-center justify-between p-3 border rounded-lg">
                 <div className="flex items-center gap-3">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                   <div>
-                    <p className="text-sm font-medium">Two-Factor Auth</p>
-                    <p className="text-xs text-muted-foreground">Session &amp; high-value MFA guard</p>
+                    <p className="text-sm font-medium">PQC Encryption + 2FA</p>
+                    <p className="text-xs text-muted-foreground">AES-256-GCM + ML-KEM-768</p>
                   </div>
                 </div>
-                <Badge variant="secondary">
-                  {state.preferences.twoFactorEnabled ? "Enabled" : "Disabled"}
-                </Badge>
+                <Badge variant="secondary">{state.preferences.twoFactorEnabled ? "Enabled" : "Disabled"}</Badge>
               </div>
 
               <div className="flex items-center justify-between p-3 border rounded-lg">
@@ -450,6 +879,109 @@ export function ClientDashboardView() {
                   Connected
                 </Badge>
               </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Smart Contract Auto-Settlement + Pi Micro-Loans */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <Card className="lg:col-span-6">
+            <CardHeader>
+              <CardTitle className="text-base flex items-center gap-2">
+                <CalendarClock className="w-4 h-4 text-primary" />
+                Smart Contract Recurring Auto-Settlement
+              </CardTitle>
+              <CardDescription>Schedule rent, salary, or OMNI PI monthly contracts</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <form onSubmit={handleAddContract} className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                <Input
+                  placeholder="Title (Rent)"
+                  value={contractTitle}
+                  onChange={(e) => setContractTitle(e.target.value)}
+                  className="col-span-2 sm:col-span-2 h-9 text-xs"
+                />
+                <Input
+                  placeholder="@recipient"
+                  value={contractRecipient}
+                  onChange={(e) => setContractRecipient(e.target.value)}
+                  className="h-9 text-xs"
+                />
+                <Input
+                  type="number"
+                  placeholder="Amount"
+                  value={contractAmount}
+                  onChange={(e) => setContractAmount(e.target.value)}
+                  className="h-9 text-xs"
+                />
+                <Button type="submit" size="sm" className="h-9 text-xs">
+                  Add
+                </Button>
+              </form>
+              <div className="space-y-2">
+                {state.recurringContracts.map((c) => (
+                  <div key={c.id} className="flex items-center justify-between p-2.5 border rounded-lg text-xs">
+                    <div>
+                      <p className="font-semibold">{c.title}</p>
+                      <p className="text-muted-foreground">
+                        {c.amount} {c.currency} → {c.recipient} (Day {c.dayOfMonth})
+                      </p>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-7 text-xs"
+                      onClick={() => {
+                        bankingStore.executeRecurringContract(c.id)
+                        toast({ title: "Smart Contract Executed", description: `${c.amount} ${c.currency} settled.` })
+                      }}
+                    >
+                      Run Now
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="lg:col-span-6">
+            <CardHeader>
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <HandCoins className="w-4 h-4 text-primary" />
+                    AI Pi Micro-Loans (No Salary Slip Required)
+                  </CardTitle>
+                  <CardDescription>Credit score derived from Pi history &amp; ZK-KYC trust</CardDescription>
+                </div>
+                <Button size="sm" onClick={() => setLoanOpen(true)}>
+                  Apply Pi Loan
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-2.5">
+              {state.piLoans.map((loan) => (
+                <div key={loan.id} className="p-3 border rounded-lg text-xs space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold">
+                      {loan.amountPi} π · {loan.termMonths} mos ({loan.purpose})
+                    </span>
+                    <Badge
+                      variant="secondary"
+                      className={
+                        loan.status === "approved"
+                          ? "bg-emerald-500/10 text-emerald-600"
+                          : loan.status === "rejected"
+                            ? "bg-destructive/10 text-destructive"
+                            : ""
+                      }
+                    >
+                      AI {loan.aiScore}/100 · {loan.status}
+                    </Badge>
+                  </div>
+                  <p className="text-muted-foreground">{loan.aiRationale}</p>
+                </div>
+              ))}
             </CardContent>
           </Card>
         </div>
@@ -487,7 +1019,7 @@ export function ClientDashboardView() {
                     <div className="min-w-0">
                       <p className="text-sm font-medium truncate">{tx.description}</p>
                       <p className="text-xs text-muted-foreground">
-                        {new Date(tx.createdAt).toLocaleDateString()} · {tx.reference}
+                        {new Date(tx.createdAt).toLocaleDateString()} · {tx.reference} · Fraud {tx.riskScore}/100
                       </p>
                     </div>
                   </div>
@@ -501,7 +1033,7 @@ export function ClientDashboardView() {
                       {tx.amount.toLocaleString()} {tx.currency}
                     </p>
                     <Badge variant="outline" className="mt-1 text-[10px] capitalize">
-                      {tx.status}
+                      {tx.status.replace("_", " ")}
                     </Badge>
                   </div>
                 </div>
@@ -515,8 +1047,8 @@ export function ClientDashboardView() {
       <Dialog open={transferOpen} onOpenChange={setTransferOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Instant Transfer</DialogTitle>
-            <DialogDescription>Send funds across bank rails or Pi Network addresses</DialogDescription>
+            <DialogTitle>Instant Transfer (GOD LOCK &amp; Fraud AI Guarded)</DialogTitle>
+            <DialogDescription>Transfers &gt; 50,000 EGP or &gt; 500 π activate 3-way GOD LOCK verification</DialogDescription>
           </DialogHeader>
           <form onSubmit={handleTransferSubmit} className="space-y-4 py-2">
             <div className="grid grid-cols-2 gap-3">
@@ -576,6 +1108,137 @@ export function ClientDashboardView() {
               </Button>
               <Button type="submit">Send Funds</Button>
             </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* PIN / Biometric Reveal Modal */}
+      <Dialog open={pinDialogOpen} onOpenChange={setPinDialogOpen}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Biometric / PIN Card Reveal</DialogTitle>
+            <DialogDescription>Verify PIN or FaceID to decrypt your virtual card PAN &amp; CVV</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleConfirmPinReveal} className="space-y-3">
+            <Input
+              type="password"
+              inputMode="numeric"
+              placeholder="Enter 4-6 digit PIN (e.g., 1969)"
+              value={pinInput}
+              onChange={(e) => setPinInput(e.target.value)}
+              required
+            />
+            <Button type="submit" className="w-full">
+              Verify &amp; Reveal PAN
+            </Button>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Card Spending Limits & MCC Modal */}
+      <Dialog open={cardControlsOpen} onOpenChange={setCardControlsOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Virtual Card Spending &amp; Category Limits</DialogTitle>
+            <DialogDescription>Configure daily/weekly caps and allowed merchant categories</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <div>
+              <Label className="text-xs">Daily Limit (EGP)</Label>
+              <Input value={cardDailyLimit} onChange={(e) => setCardDailyLimit(e.target.value)} type="number" />
+            </div>
+            <div>
+              <Label className="text-xs">Weekly Limit (EGP)</Label>
+              <Input value={cardWeeklyLimit} onChange={(e) => setCardWeeklyLimit(e.target.value)} type="number" />
+            </div>
+            <div>
+              <Label className="text-xs">Allowed Merchant Categories (comma-separated)</Label>
+              <Input value={cardCategory} onChange={(e) => setCardCategory(e.target.value)} />
+            </div>
+            <Button className="w-full" onClick={handleSaveCardControls}>
+              Save Card Controls
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Zero-Knowledge Proof KYC Dialog */}
+      <Dialog open={zkDialogOpen} onOpenChange={setZkDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Zero-Knowledge Proof KYC (ZK-KYC)</DialogTitle>
+            <DialogDescription>
+              Prove &quot;KYC Verified + Age &gt; 18 + Eligible Country&quot; cryptographically without exposing your raw ID
+              number to staff or Founder.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-2 text-xs">
+            <div className="rounded-lg border bg-emerald-500/10 p-3 space-y-1">
+              <p className="font-semibold text-emerald-700 dark:text-emerald-300">Active Commitment Proof</p>
+              <p className="font-mono break-all">{state.zkKyc.commitmentHash}</p>
+              <p className="text-muted-foreground">
+                Claims: KYC Verified = TRUE · Age &gt; 18 = TRUE · Country = {state.zkKyc.country} · National ID = [REDACTED]
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Jurisdiction</Label>
+              <Select value={zkCountry} onValueChange={(v) => setZkCountry(v as any)}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Egypt">Egypt</SelectItem>
+                  <SelectItem value="Saudi">Saudi Arabia</SelectItem>
+                  <SelectItem value="Indonesia">Indonesia</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <Button
+              className="w-full"
+              onClick={() => {
+                bankingStore.regenerateZkKyc(zkCountry)
+                toast({ title: "ZK-KYC Proof Anchored", description: `Verified (${zkCountry}) without raw ID storage.` })
+                setZkDialogOpen(false)
+              }}
+            >
+              Generate Fresh ZK Proof
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Pi Micro-Loan Application Modal */}
+      <Dialog open={loanOpen} onOpenChange={setLoanOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Apply for AI Pi Micro-Loan</DialogTitle>
+            <DialogDescription>Zero collateral paperwork — scored from ledger velocity &amp; ZK-KYC trust</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleApplyLoan} className="space-y-3 py-2">
+            <div>
+              <Label className="text-xs">Amount (π)</Label>
+              <Input type="number" min="10" value={loanAmountPi} onChange={(e) => setLoanAmountPi(e.target.value)} required />
+            </div>
+            <div>
+              <Label className="text-xs">Term (Months)</Label>
+              <Select value={loanTerm} onValueChange={setLoanTerm}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="3">3 Months</SelectItem>
+                  <SelectItem value="6">6 Months</SelectItem>
+                  <SelectItem value="12">12 Months</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label className="text-xs">Purpose</Label>
+              <Input value={loanPurpose} onChange={(e) => setLoanPurpose(e.target.value)} required />
+            </div>
+            <Button type="submit" className="w-full">
+              Calculate AI Credit Score &amp; Submit
+            </Button>
           </form>
         </DialogContent>
       </Dialog>

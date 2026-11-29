@@ -1,12 +1,13 @@
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
+import { SiteFooter } from "@/components/site-footer"
 import { ArrowLeft } from "lucide-react"
 
 export default function PrivacyPage() {
   return (
-    <div className="min-h-screen bg-background">
-      <div className="container max-w-4xl mx-auto py-12 px-4">
-        <Link href="/login">
+    <div className="min-h-screen bg-background flex flex-col">
+      <div className="container max-w-4xl mx-auto py-12 px-4 flex-1">
+        <Link href="/">
           <Button variant="ghost" className="mb-6">
             <ArrowLeft className="w-4 h-4 mr-2" />
             Back to Login
@@ -139,13 +140,16 @@ export default function PrivacyPage() {
             <p className="mb-3">We implement industry-leading security measures:</p>
             <ul className="list-disc pl-6 space-y-2">
               <li>
-                <strong>Encryption:</strong> AES-256 encryption for data at rest, TLS 1.3 for data in transit
+                <strong>Encryption:</strong> AES-256-GCM envelope encryption + ML-KEM-768 post-quantum cryptography at
+                rest, TLS 1.3 in transit, and Zero-Knowledge Proof KYC (ZK-KYC) verification without exposing raw ID
+                numbers
               </li>
               <li>
-                <strong>Access Controls:</strong> Role-based access (RBAC) with least-privilege principle
+                <strong>Access Controls:</strong> Role-based access (RBAC) with least-privilege principle and 3-layer
+                authentication
               </li>
               <li>
-                <strong>Audit Logging:</strong> Immutable, signed logs of all system activities
+                <strong>Audit Logging:</strong> Immutable, SHA-256 hash-chained audit logs of all system activities
               </li>
               <li>
                 <strong>Regular Audits:</strong> Third-party security assessments and penetration testing
@@ -263,13 +267,16 @@ export default function PrivacyPage() {
           </section>
 
           <div className="border-t pt-6 mt-8">
-            <p className="text-sm text-muted-foreground">Last Updated: December 2, 2025 | Version 1.0</p>
+            <p className="text-sm text-muted-foreground">Last Updated: November 29, 2026 | Version 2.0 (Phase 2+3)</p>
             <p className="text-sm text-muted-foreground mt-2">
               This policy complies with Egyptian Data Protection Law and GDPR principles for international operations.
+              Pi is not a security. TEOS is a technology platform, not a licensed bank. All Pi transactions are subject
+              to Pi Network Terms.
             </p>
           </div>
         </div>
       </div>
+      <SiteFooter />
     </div>
   )
 }

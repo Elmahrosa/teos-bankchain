@@ -106,6 +106,24 @@ export function TermsDashboardView() {
           {isFounderOrCompliance && <Badge variant="secondary">Compliance View</Badge>}
         </div>
 
+        <Card className="border-amber-500/40 bg-amber-500/5">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-semibold text-amber-900 dark:text-amber-200">
+              Platform Regulatory Notice &amp; Risk Disclosure
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="text-xs space-y-1.5 text-muted-foreground">
+            <p className="font-medium text-foreground">
+              Pi is not a security. TEOS is a technology platform, not a licensed bank. All Pi transactions are subject
+              to Pi Network Terms.
+            </p>
+            <p>
+              Covers Terms of Service, Privacy Policy (ZK-KYC compliant), AML Policy (CBE/FIU/OFAC), and Risk
+              Disclosure for RWA &amp; digital settlement rails.
+            </p>
+          </CardContent>
+        </Card>
+
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
           {visibleDocuments.map((doc) => (
             <Card key={doc.id}>

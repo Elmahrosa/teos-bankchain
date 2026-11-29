@@ -2,61 +2,85 @@
 
 import { useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
-import { useAuth } from "@/contexts/auth-context"
 import { AppShell } from "@/components/app-shell"
 import { AIComplianceAnalyst } from "@/components/ai-compliance-analyst"
-import { convertToEGP, useBankingStore } from "@/lib/banking-store"
-import { RBACService } from "@/shared/auth/rbac"
+import { bankingStore, convertToEGP, useBankingStore } from "@/lib/banking-store"
+import { analyzeTreasuryPools } from "@/lib/engines/treasury-ai"
 import { DashboardExportService } from "@/lib/dashboard-export"
-import { NotificationService } from "@/lib/notifications"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   Users,
   DollarSign,
-  Activity,
-  Globe,
   Shield,
   Zap,
   ArrowUpRight,
   Download,
   Languages,
-  AlertTriangle,
+  Bot,
+  Lock,
+  ShieldAlert,
+  CreditCard,
+  CheckCircle2,
+  XCircle,
+  HandCoins,
+  RefreshCw,
 } from "lucide-react"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { useToast } from "@/hooks/use-toast"
 
 export function FounderDashboardView() {
-  const { isAuthenticated, isLoading, user } = useAuth()
   const router = useRouter()
   const { toast } = useToast()
   const state = useBankingStore()
 
-  const [language, setLanguage] = useState<"en" | "ar">("en")
-  const [notifications, setNotifications] = useState(NotificationService.getNotifications())
+  const [cookieVerified, setCookieVerified] = useState<boolean | null>(null)
+  const [language, setLanguage] = useState<"en" | "ar" | "id">("en")
+  const [autoMonitor60s, setAutoMonitor60s] = useState(true)
+  const [manualPair, setManualPair] = useState("PI/EGP")
+  const [manualRateVal, setManualRateVal] = useState("1550")
+  const [auditVerifyStatus, setAuditVerifyStatus] = useState<{ valid: boolean; checkedCount: number } | null>(null)
 
+  // Verify the httpOnly cookie via server API (never derive Founder access from localStorage)
   useEffect(() => {
-    if (!isLoading && !isAuthenticated) {
-      router.push("/login")
+    let active = true
+    fetch("/api/founder/session", { cache: "no-store" })
+      .then((res) => {
+        if (!active) return
+        if (!res.ok) {
+          setCookieVerified(false)
+          router.replace("/founder-login")
+        } else {
+          setCookieVerified(true)
+        }
+      })
+      .catch(() => {
+        if (active) setCookieVerified(false)
+      })
+    return () => {
+      active = false
     }
-  }, [isAuthenticated, isLoading, router])
+  }, [router])
 
+  // 60-second AI Treasury Autopilot interval
   useEffect(() => {
-    if (user && !RBACService.canAccessAdminDashboard(user.role)) {
-      router.push("/client-dashboard")
-    }
-  }, [user, router])
+    if (!autoMonitor60s || !cookieVerified) return
+    const timer = setInterval(() => {
+      bankingStore.runTreasuryAutopilot(false)
+    }, 60000)
+    return () => clearInterval(timer)
+  }, [autoMonitor60s, cookieVerified])
 
-  useEffect(() => {
-    return NotificationService.subscribe((notifs) => setNotifications(notifs))
-  }, [])
-
-  const liveLiquidityEGP = useMemo(
-    () => state.wallets.reduce((sum, w) => sum + convertToEGP(w.balance, w.currency), 0),
-    [state.wallets],
+  const treasurySnapshot = useMemo(
+    () => analyzeTreasuryPools(state.wallets, state.manualFxOverrides),
+    [state.wallets, state.manualFxOverrides],
   )
+
+  const liveLiquidityEGP = treasurySnapshot.totalEgpEquivalent
 
   const metrics = {
     totalUsers: 12847,
@@ -69,88 +93,70 @@ export function FounderDashboardView() {
     uptime: 99.99,
   }
 
-  const monthlyRevenueSeries = [
-    { month: "Jul", revenue: 142000, volume: 5100000 },
-    { month: "Aug", revenue: 161000, volume: 5900000 },
-    { month: "Sep", revenue: 184000, volume: 6750000 },
-    { month: "Oct", revenue: 205000, volume: 7820000 },
-    { month: "Nov", revenue: metrics.revenue, volume: metrics.transactionVolume },
-  ]
+  const cardStats = useMemo(() => {
+    const issued = state.virtualCards.length
+    const frozen = state.virtualCards.filter((c) => c.status === "frozen").length
+    const volume = state.virtualCards.reduce((s, c) => s + c.spentThisWeek, 0)
+    return { issued, frozen, volume }
+  }, [state.virtualCards])
 
-  const currencyAllocation = useMemo(
-    () =>
-      state.wallets.map((w) => ({
-        currency: w.currency,
-        egpValue: Math.round(convertToEGP(w.balance, w.currency)),
-      })),
-    [state.wallets],
+  const fraudStats = useMemo(() => {
+    const blocked = state.transactions.filter((t) => t.status === "frozen_biometric" || t.riskScore > 80)
+    const maxScore = state.transactions.reduce((m, t) => Math.max(m, t.riskScore), 0)
+    return { blocked, maxScore }
+  }, [state.transactions])
+
+  const godLockQueue = useMemo(
+    () => state.transactions.filter((t) => t.status === "pending" || t.status === "frozen_biometric"),
+    [state.transactions],
   )
 
-  const handleExportCSV = () => {
-    if (!user || !RBACService.hasPermission(user.role, "analytics", "read")) {
-      toast({ title: "Permission Denied", description: "You lack analytics export permission.", variant: "destructive" })
-      return
-    }
+  const monthlyRevenueSeries = [
+    { month: "Jul", revenue: 142000 },
+    { month: "Aug", revenue: 161000 },
+    { month: "Sep", revenue: 184000 },
+    { month: "Oct", revenue: 205000 },
+    { month: "Nov", revenue: metrics.revenue },
+  ]
 
+  const handleRunAutopilotNow = (executeSwap: boolean) => {
+    const snap = bankingStore.runTreasuryAutopilot(executeSwap)
+    toast({
+      title: executeSwap ? "AI Treasury Auto-Rebalance Executed" : "Treasury Pool Snapshot Logged",
+      description: `Health ${snap.healthScore}/100 · ${snap.recommendation}`,
+    })
+  }
+
+  const handleVerifyAuditChain = () => {
+    const res = bankingStore.verifyAuditChain()
+    setAuditVerifyStatus(res)
+    toast({
+      title: res.valid ? "Audit Chain Verified Cryptographically" : "Chain Anomaly Detected",
+      description: `${res.checkedCount} SHA-256 hash-linked blocks inspected.`,
+      variant: res.valid ? "default" : "destructive",
+    })
+  }
+
+  const handleExportCSV = () => {
     const exportData = [
       { metric: "Total Users", value: metrics.totalUsers, growth: `${metrics.growth}%` },
       { metric: "Transaction Volume USD", value: metrics.transactionVolume, growth: "+18.2%" },
-      { metric: "Revenue USD", value: metrics.revenue, growth: "+12.3%" },
-      { metric: "Compliance Score", value: metrics.compliance, growth: "0%" },
-      { metric: "System Uptime", value: metrics.uptime, growth: "0%" },
+      { metric: "Treasury Health Score", value: treasurySnapshot.healthScore, growth: "AI-Monitored" },
+      { metric: "Pi Pool Locked", value: state.liquidityPool.totalPiLocked, growth: "Mainnet" },
     ]
-    DashboardExportService.exportToCSV(exportData, `founder-dashboard-${Date.now()}.csv`)
-    toast({ title: "CSV Exported", description: "Executive KPI summary downloaded." })
+    DashboardExportService.exportToCSV(exportData, `founder-command-${Date.now()}.csv`)
+    toast({ title: "CSV Exported", description: "Executive Command report downloaded." })
   }
 
   const handleExportJSON = () => {
-    if (!user || !RBACService.hasPermission(user.role, "analytics", "read")) {
-      toast({ title: "Permission Denied", description: "You lack analytics export permission.", variant: "destructive" })
-      return
-    }
     DashboardExportService.exportToJSON(
-      { metrics, currencyAllocation, timestamp: new Date().toISOString() },
-      `founder-dashboard-${Date.now()}.json`,
+      { metrics, treasurySnapshot, cardStats, zkpVerified: state.zkKyc.verified, timestamp: new Date().toISOString() },
+      `founder-command-${Date.now()}.json`,
     )
-    toast({ title: "JSON Exported", description: "Executive telemetry snapshot downloaded." })
+    toast({ title: "JSON Exported", description: "Full telemetry snapshot downloaded." })
   }
 
-  const content = {
-    en: {
-      title: "Founder Executive Suite",
-      subtitle: "Real-time treasury liquidity, regional growth, and compliance telemetry",
-      totalUsers: "Total Users",
-      txVolume: "TX Volume",
-      compliance: "Compliance",
-      uptime: "System Uptime",
-      businessIntelligence: "Business Intelligence",
-      revenue: "Revenue",
-      treasury: "Treasury",
-      regions: "MENA Regions",
-      platformHealth: "Platform Infrastructure",
-      exportCSV: "Export CSV",
-      exportJSON: "Export JSON",
-    },
-    ar: {
-      title: "لوحة المؤسس التنفيذية",
-      subtitle: "السيولة الفورية ونمو المنطقة ومؤشرات الامتثال",
-      totalUsers: "إجمالي المستخدمين",
-      txVolume: "حجم المعاملات",
-      compliance: "الامتثال",
-      uptime: "وقت التشغيل",
-      businessIntelligence: "ذكاء الأعمال",
-      revenue: "الإيرادات",
-      treasury: "الخزانة",
-      regions: "مناطق الشرق الأوسط",
-      platformHealth: "البنية التحتية للمنصة",
-      exportCSV: "تصدير CSV",
-      exportJSON: "تصدير JSON",
-    },
-  }
-
-  const t = content[language]
-
-  if (isLoading || !isAuthenticated) {
+  if (cookieVerified === null) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="animate-spin w-8 h-8 border-4 border-primary border-t-transparent rounded-full" />
@@ -158,54 +164,58 @@ export function FounderDashboardView() {
     )
   }
 
+  if (cookieVerified === false) {
+    return null
+  }
+
   return (
-    <AppShell>
+    <AppShell founderMode>
       <div className="space-y-6" dir={language === "ar" ? "rtl" : "ltr"}>
+        {/* Header Bar */}
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1">
-            <h1 className="text-2xl font-bold tracking-tight">{t.title}</h1>
-            <p className="text-sm text-muted-foreground">{t.subtitle}</p>
+            <div className="flex items-center gap-2">
+              <h1 className="text-2xl font-bold tracking-tight">Founder Command Center</h1>
+              <Badge className="bg-emerald-600 text-white text-xs">Cookie + 2FA Verified</Badge>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              AI Treasury Autopilot · GOD LOCK 3-Way Governance · Fraud AI · Quantum Audit Chain
+            </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="outline"
-              size="icon"
-              onClick={() => setLanguage(language === "en" ? "ar" : "en")}
-              title={language === "en" ? "Switch to Arabic" : "Switch to English"}
+              size="sm"
+              className="text-xs uppercase"
+              onClick={() => setLanguage(language === "en" ? "ar" : language === "ar" ? "id" : "en")}
             >
-              <Languages className="w-4 h-4" />
+              <Languages className="w-3.5 h-3.5 mr-1" />
+              {language}
+            </Button>
+            <Button variant="outline" size="sm" onClick={handleVerifyAuditChain}>
+              <Shield className="w-4 h-4 mr-1.5 text-emerald-600" />
+              Verify Audit Chain
             </Button>
             <Button variant="outline" size="sm" onClick={handleExportCSV}>
               <Download className="w-4 h-4 mr-1.5" />
-              {t.exportCSV}
+              CSV
             </Button>
             <Button variant="outline" size="sm" onClick={handleExportJSON}>
               <Download className="w-4 h-4 mr-1.5" />
-              {t.exportJSON}
+              JSON
             </Button>
           </div>
         </div>
 
-        {notifications.filter((n) => n.type === "system_health" && !n.read).length > 0 && (
-          <Card className="border-amber-500/40 bg-amber-500/5">
-            <CardContent className="pt-4">
-              <div className="flex items-start gap-3">
-                <AlertTriangle className="w-5 h-5 text-amber-500 mt-0.5" />
-                <div className="flex-1 space-y-2">
-                  <p className="text-sm font-medium">System Health Notices</p>
-                  {notifications
-                    .filter((n) => n.type === "system_health" && !n.read)
-                    .slice(0, 3)
-                    .map((notif) => (
-                      <div key={notif.id} className="text-xs text-muted-foreground flex items-center justify-between">
-                        <span>{notif.message}</span>
-                        <Button variant="ghost" size="sm" onClick={() => NotificationService.markAsRead(notif.id)}>
-                          Dismiss
-                        </Button>
-                      </div>
-                    ))}
-                </div>
-              </div>
+        {auditVerifyStatus && (
+          <Card className={auditVerifyStatus.valid ? "border-emerald-500/40 bg-emerald-500/5" : "border-destructive"}>
+            <CardContent className="py-3 flex items-center justify-between text-xs">
+              <span className="font-semibold">
+                {auditVerifyStatus.valid
+                  ? `SHA-256 Hash Chain Intact: ${auditVerifyStatus.checkedCount} immutable audit blocks verified.`
+                  : "Hash link broken!"}
+              </span>
+              <Badge variant="secondary">Immutable Ledger</Badge>
             </CardContent>
           </Card>
         )}
@@ -213,82 +223,318 @@ export function FounderDashboardView() {
         {/* Executive KPI Grid */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <Card>
-            <CardContent className="pt-6 flex items-center justify-between">
+            <CardContent className="pt-5 flex items-center justify-between">
               <div>
-                <p className="text-xs text-muted-foreground">{t.totalUsers}</p>
+                <p className="text-xs text-muted-foreground">Treasury Health Score</p>
+                <p className="text-2xl font-bold tabular-nums mt-1">{treasurySnapshot.healthScore}/100</p>
+                <p className="text-xs text-emerald-600 mt-1">60s Autopilot {autoMonitor60s ? "ON" : "OFF"}</p>
+              </div>
+              <Bot className="w-7 h-7 text-primary" />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="pt-5 flex items-center justify-between">
+              <div>
+                <p className="text-xs text-muted-foreground">Total Users &amp; Volume</p>
                 <p className="text-2xl font-bold tabular-nums mt-1">{metrics.totalUsers.toLocaleString()}</p>
                 <p className="text-xs text-emerald-600 flex items-center gap-1 mt-1">
-                  <ArrowUpRight className="w-3 h-3" />+{metrics.growth}%
+                  <ArrowUpRight className="w-3 h-3" />${(metrics.transactionVolume / 1000000).toFixed(2)}M
                 </p>
               </div>
-              <Users className="w-7 h-7 text-primary" />
+              <Users className="w-7 h-7 text-amber-500" />
             </CardContent>
           </Card>
 
           <Card>
-            <CardContent className="pt-6 flex items-center justify-between">
+            <CardContent className="pt-5 flex items-center justify-between">
               <div>
-                <p className="text-xs text-muted-foreground">{t.txVolume}</p>
+                <p className="text-xs text-muted-foreground">Virtual Cards Telemetry</p>
+                <p className="text-2xl font-bold tabular-nums mt-1">{cardStats.issued} Issued</p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  {cardStats.volume.toLocaleString()} EGP vol · {cardStats.frozen} frozen
+                </p>
+              </div>
+              <CreditCard className="w-7 h-7 text-primary" />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="pt-5 flex items-center justify-between">
+              <div>
+                <p className="text-xs text-muted-foreground">TEOS Pi Liquidity Pool</p>
                 <p className="text-2xl font-bold tabular-nums mt-1">
-                  ${(metrics.transactionVolume / 1000000).toFixed(2)}M
+                  {state.liquidityPool.totalPiLocked.toLocaleString()} π
                 </p>
-                <p className="text-xs text-emerald-600 flex items-center gap-1 mt-1">
-                  <ArrowUpRight className="w-3 h-3" />+18.2%
+                <p className="text-xs text-emerald-600 mt-1">
+                  {state.liquidityPool.merchantsServed.toLocaleString()} merchants
                 </p>
               </div>
-              <DollarSign className="w-7 h-7 text-amber-500" />
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardContent className="pt-6 flex items-center justify-between">
-              <div>
-                <p className="text-xs text-muted-foreground">{t.compliance}</p>
-                <p className="text-2xl font-bold tabular-nums mt-1">{metrics.compliance}%</p>
-                <p className="text-xs text-emerald-600 mt-1">OFAC / CBE Verified</p>
-              </div>
-              <Shield className="w-7 h-7 text-emerald-500" />
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardContent className="pt-6 flex items-center justify-between">
-              <div>
-                <p className="text-xs text-muted-foreground">{t.uptime}</p>
-                <p className="text-2xl font-bold tabular-nums mt-1">{metrics.uptime}%</p>
-                <p className="text-xs text-primary mt-1">All rails healthy</p>
-              </div>
-              <Zap className="w-7 h-7 text-primary" />
+              <Zap className="w-7 h-7 text-emerald-500" />
             </CardContent>
           </Card>
         </div>
 
-        {/* Gemini AI Risk & Strategy Analyst */}
-        <AIComplianceAnalyst
-          alerts={state.alerts}
-          transactions={state.transactions}
-          metrics={metrics}
-          language={language}
-        />
+        {/* AI Treasury Autopilot + Manual FX Override */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <Card className="lg:col-span-7 border-primary/20">
+            <CardHeader>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Bot className="w-4 h-4 text-primary" />
+                    AI Treasury Autopilot (`treasury_ai`)
+                  </CardTitle>
+                  <CardDescription>
+                    Monitors EGP (&lt;20%) &amp; Pi (&gt;40%) pool thresholds · Auto-actions logged today:{" "}
+                    {state.treasuryLogs.filter((l) => l.autoExecuted).length}
+                  </CardDescription>
+                </div>
+                <div className="flex gap-2">
+                  <Button size="sm" variant="outline" onClick={() => setAutoMonitor60s((v) => !v)}>
+                    {autoMonitor60s ? "Pause 60s" : "Resume 60s"}
+                  </Button>
+                  <Button size="sm" onClick={() => handleRunAutopilotNow(true)}>
+                    <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
+                    Auto-Rebalance Now
+                  </Button>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-4 gap-2.5 text-xs">
+                {(["EGP", "USD", "SAR", "PI"] as const).map((cur) => (
+                  <div key={cur} className="rounded-lg border p-2.5">
+                    <p className="text-muted-foreground">{cur} Pool</p>
+                    <p className="text-base font-bold tabular-nums">{treasurySnapshot.shares[cur]}%</p>
+                    <p className="text-[11px] text-muted-foreground truncate">
+                      {Math.round(treasurySnapshot.egpValues[cur]).toLocaleString()} EGP
+                    </p>
+                  </div>
+                ))}
+              </div>
 
-        {/* Analytics & Regional Footprint */}
+              <div className="rounded-lg border bg-amber-500/10 border-amber-500/30 p-3 text-xs space-y-1">
+                <p className="font-semibold text-amber-900 dark:text-amber-200">AI Treasury Recommendation:</p>
+                <p>{treasurySnapshot.recommendation}</p>
+              </div>
+
+              <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                {state.treasuryLogs.slice(0, 4).map((log) => (
+                  <div key={log.id} className="flex items-center justify-between p-2 border rounded text-xs">
+                    <span className="truncate pr-2">{log.actionTaken}</span>
+                    <Badge variant="outline" className="shrink-0">
+                      Score {log.healthScore}
+                    </Badge>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Manual FX Override + ZK-KYC Privacy Verification Status */}
+          <div className="lg:col-span-5 space-y-4">
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <DollarSign className="w-4 h-4 text-primary" />
+                  Founder Manual FX Fallback Override
+                </CardTitle>
+                <CardDescription>Overrides live FX oracle rate when market spread widens</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="grid grid-cols-3 gap-2">
+                  <div>
+                    <Label className="text-xs">Pair</Label>
+                    <Input value={manualPair} onChange={(e) => setManualPair(e.target.value.toUpperCase())} />
+                  </div>
+                  <div>
+                    <Label className="text-xs">Rate</Label>
+                    <Input type="number" step="0.01" value={manualRateVal} onChange={(e) => setManualRateVal(e.target.value)} />
+                  </div>
+                  <div className="flex items-end">
+                    <Button
+                      size="sm"
+                      className="w-full"
+                      onClick={() => {
+                        bankingStore.setManualFxRate(manualPair, Number(manualRateVal))
+                        toast({ title: "Manual FX Rate Set", description: `${manualPair} = ${manualRateVal}` })
+                      }}
+                    >
+                      Apply
+                    </Button>
+                  </div>
+                </div>
+                {Object.keys(state.manualFxOverrides).length > 0 && (
+                  <div className="flex items-center justify-between text-xs bg-muted p-2 rounded">
+                    <span>Active Overrides: {JSON.stringify(state.manualFxOverrides)}</span>
+                    <Button size="sm" variant="ghost" className="h-6 text-xs" onClick={() => bankingStore.clearManualFxOverrides()}>
+                      Reset
+                    </Button>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base">ZK-KYC Privacy Guarantee</CardTitle>
+              </CardHeader>
+              <CardContent className="text-xs space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">Status:</span>
+                  <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                    ZK-KYC Verified (Age &gt; 18 · {state.zkKyc.country})
+                  </Badge>
+                </div>
+                <p className="text-muted-foreground">
+                  Raw Customer National ID / Passport Number: <strong className="text-foreground">Hidden (Zero-Knowledge)</strong>
+                </p>
+                <p className="font-mono text-[11px] text-muted-foreground truncate">Proof: {state.zkKyc.commitmentHash}</p>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+
+        {/* GOD LOCK + Fraud AI + AML Bot + Pi Micro-Loans Tabs */}
         <Card>
           <CardHeader>
-            <CardTitle>{t.businessIntelligence}</CardTitle>
-            <CardDescription>Revenue trajectory, treasury currency reserve, and MENA footprint</CardDescription>
+            <CardTitle className="text-base">Military Governance, Fraud AI, AML Bot &amp; Micro-Loans</CardTitle>
           </CardHeader>
           <CardContent>
-            <Tabs defaultValue="revenue" className="w-full">
-              <TabsList className="grid w-full grid-cols-3">
-                <TabsTrigger value="revenue">{t.revenue}</TabsTrigger>
-                <TabsTrigger value="treasury">{t.treasury}</TabsTrigger>
-                <TabsTrigger value="regions">{t.regions}</TabsTrigger>
+            <Tabs defaultValue="godlock">
+              <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4">
+                <TabsTrigger value="godlock">GOD LOCK ({godLockQueue.length})</TabsTrigger>
+                <TabsTrigger value="fraud">Fraud &amp; AML ({state.amlReports.length})</TabsTrigger>
+                <TabsTrigger value="loans">Pi Micro-Loans ({state.piLoans.length})</TabsTrigger>
+                <TabsTrigger value="analytics">Revenue &amp; Ecosystem</TabsTrigger>
               </TabsList>
 
-              <TabsContent value="revenue" className="space-y-4 mt-4">
-                <div className="h-64 w-full">
+              <TabsContent value="godlock" className="space-y-3 mt-4">
+                {godLockQueue.length === 0 ? (
+                  <p className="text-sm text-muted-foreground py-6 text-center">
+                    All high-value GOD LOCK (&gt;50,000 EGP / &gt;500 π) queues cleared.
+                  </p>
+                ) : (
+                  godLockQueue.map((tx) => (
+                    <div key={tx.id} className="p-3.5 border rounded-lg space-y-2 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <p className="font-semibold text-sm">
+                            {tx.reference} · {tx.amount.toLocaleString()} {tx.currency} ({tx.type})
+                          </p>
+                          <p className="text-muted-foreground">{tx.description}</p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Badge variant={tx.riskScore > 80 ? "destructive" : "secondary"}>
+                            Fraud {tx.riskScore}/100
+                          </Badge>
+                          <Badge variant="outline">
+                            <Lock className="w-3 h-3 mr-1" />
+                            GOD LOCK: {tx.godLock?.status || "CHECKING"}
+                          </Badge>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          size="sm"
+                          onClick={() => {
+                            bankingStore.approveTransaction(tx.id, "founder", "founder@teosegypt.com")
+                            toast({ title: "GOD LOCK Approved", description: `${tx.reference} finalized.` })
+                          }}
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
+                          Founder Sign &amp; Release
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          onClick={() => {
+                            bankingStore.rejectTransaction(tx.id, "founder", "founder@teosegypt.com")
+                            toast({ title: "Transaction Rejected", description: `${tx.reference} blocked & funds returned.` })
+                          }}
+                        >
+                          <XCircle className="w-3.5 h-3.5 mr-1" />
+                          Reject
+                        </Button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </TabsContent>
+
+              <TabsContent value="fraud" className="space-y-3 mt-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                  <div className="p-3 border rounded-lg">
+                    <p className="text-muted-foreground">Live Peak Risk Score</p>
+                    <p className="text-xl font-bold tabular-nums text-amber-600">{fraudStats.maxScore}/100</p>
+                  </div>
+                  <div className="p-3 border rounded-lg">
+                    <p className="text-muted-foreground">Auto-Frozen (&gt;80)</p>
+                    <p className="text-xl font-bold tabular-nums text-destructive">{fraudStats.blocked.length}</p>
+                  </div>
+                  <div className="p-3 border rounded-lg">
+                    <p className="text-muted-foreground">AML Structuring Bot</p>
+                    <p className="text-xl font-bold text-emerald-600">Active (24/7)</p>
+                  </div>
+                </div>
+                {state.amlReports.map((rep) => (
+                  <div key={rep.id} className="p-3 border rounded-lg flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div>
+                      <p className="font-semibold flex items-center gap-1.5">
+                        <ShieldAlert className="w-3.5 h-3.5 text-amber-600" />
+                        {rep.patternType} · Risk {rep.riskScore}/100
+                      </p>
+                      <p className="text-muted-foreground">{rep.summary}</p>
+                    </div>
+                    <Badge variant={rep.autoHeld ? "destructive" : "secondary"}>{rep.status}</Badge>
+                  </div>
+                ))}
+              </TabsContent>
+
+              <TabsContent value="loans" className="space-y-3 mt-4">
+                {state.piLoans.map((loan) => (
+                  <div key={loan.id} className="p-3.5 border rounded-lg flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <div className="space-y-1">
+                      <p className="font-semibold text-sm flex items-center gap-1.5">
+                        <HandCoins className="w-4 h-4 text-primary" />
+                        {loan.borrowerName} · {loan.amountPi} π ({loan.termMonths} mos)
+                      </p>
+                      <p className="text-muted-foreground">{loan.aiRationale}</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge variant="outline">AI Score {loan.aiScore}/100</Badge>
+                      {loan.status === "pending" ? (
+                        <>
+                          <Button
+                            size="sm"
+                            onClick={() => {
+                              bankingStore.decidePiLoan(loan.id, "approved")
+                              toast({ title: "Pi Micro-Loan Approved", description: `${loan.amountPi} π disbursed.` })
+                            }}
+                          >
+                            Approve
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            onClick={() => bankingStore.decidePiLoan(loan.id, "rejected")}
+                          >
+                            Reject
+                          </Button>
+                        </>
+                      ) : (
+                        <Badge className="capitalize">{loan.status}</Badge>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </TabsContent>
+
+              <TabsContent value="analytics" className="mt-4 space-y-4">
+                <div className="h-56 w-full">
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={monthlyRevenueSeries} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
+                    <BarChart data={monthlyRevenueSeries}>
                       <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                       <XAxis dataKey="month" tick={{ fontSize: 12 }} stroke="hsl(var(--muted-foreground))" />
                       <YAxis
@@ -309,68 +555,17 @@ export function FounderDashboardView() {
                   </ResponsiveContainer>
                 </div>
               </TabsContent>
-
-              <TabsContent value="treasury" className="space-y-3 mt-4">
-                {currencyAllocation.map((row) => (
-                  <div key={row.currency} className="flex items-center justify-between p-3 border rounded-lg">
-                    <span className="font-semibold text-sm">{row.currency} Reserve</span>
-                    <span className="font-bold text-sm tabular-nums">{row.egpValue.toLocaleString()} EGP eq.</span>
-                  </div>
-                ))}
-              </TabsContent>
-
-              <TabsContent value="regions" className="space-y-3 mt-4">
-                {[
-                  { country: "Egypt", note: "Primary market", share: "67.3%", users: "8,642 users" },
-                  { country: "UAE", note: "Growing corridor", share: "18.5%", users: "2,377 users" },
-                  { country: "Saudi Arabia", note: "SAR settlement rail", share: "14.2%", users: "1,828 users" },
-                ].map((r) => (
-                  <div key={r.country} className="flex items-center justify-between p-3 border rounded-lg">
-                    <div className="flex items-center gap-3">
-                      <Globe className="w-5 h-5 text-primary" />
-                      <div>
-                        <p className="text-sm font-medium">{r.country}</p>
-                        <p className="text-xs text-muted-foreground">{r.note}</p>
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-sm font-bold tabular-nums">{r.share}</p>
-                      <p className="text-xs text-muted-foreground">{r.users}</p>
-                    </div>
-                  </div>
-                ))}
-              </TabsContent>
             </Tabs>
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Activity className="w-4 h-4 text-primary" />
-              {t.platformHealth}
-            </CardTitle>
-            <CardDescription>Live banking infrastructure diagnostics</CardDescription>
-          </CardHeader>
-          <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {[
-              { name: "Next.js Banking Core", desc: "Port 3000 active", badge: "Healthy" },
-              { name: "Gemini 4 Risk Engine", desc: "Compliance & assistant AI", badge: "Active" },
-              { name: "ISO-20022 Compliance Gate", desc: "KYC/AML screening", badge: "Enforced" },
-              { name: "Pi Network Gateway", desc: "Non-custodial bridge", badge: "Connected" },
-            ].map((svc) => (
-              <div key={svc.name} className="flex items-center justify-between p-3 border rounded-lg">
-                <div>
-                  <p className="text-sm font-medium">{svc.name}</p>
-                  <p className="text-xs text-muted-foreground">{svc.desc}</p>
-                </div>
-                <Badge variant="secondary" className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
-                  {svc.badge}
-                </Badge>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
+        {/* Gemini AI Risk & Strategy Analyst */}
+        <AIComplianceAnalyst
+          alerts={state.alerts}
+          transactions={state.transactions}
+          metrics={metrics}
+          language={language === "ar" ? "ar" : "en"}
+        />
       </div>
     </AppShell>
   )

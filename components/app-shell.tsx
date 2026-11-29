@@ -19,31 +19,45 @@ import {
   Scale,
   Settings,
   LogOut,
+  GraduationCap,
+  Sprout,
+  HeartHandshake,
+  Code2,
 } from "lucide-react"
 import { useAuth } from "@/contexts/auth-context"
 import { Header } from "@/components/header"
 import { BottomNav } from "@/components/bottom-nav"
+import { SiteFooter } from "@/components/site-footer"
 import { Button } from "@/components/ui/button"
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+export function AppShell({
+  children,
+  founderMode = false,
+}: {
+  children: React.ReactNode
+  founderMode?: boolean
+}) {
   const { user, logout, hasPermission } = useAuth()
   const pathname = usePathname()
   const router = useRouter()
 
+  const isExecutiveRoute = pathname?.startsWith("/founder-dashboard")
+  const effectiveFounder = founderMode || isExecutiveRoute || user?.role === "founder"
   const isStaff =
-    user?.role === "founder" ||
+    effectiveFounder ||
     user?.role === "bank_admin" ||
     user?.role === "compliance_officer" ||
     user?.role === "operations"
+  const isAgent = user?.role === "agent"
 
   const navGroups = [
     {
       heading: "Banking",
       items: [
         {
-          label: isStaff ? "Compliance Hub" : "Overview",
-          href: isStaff ? "/dashboard" : "/client-dashboard",
-          icon: Home,
+          label: effectiveFounder ? "Founder Command" : isStaff ? "Compliance Hub" : "Overview",
+          href: effectiveFounder ? "/founder-dashboard" : isStaff ? "/dashboard" : "/client-dashboard",
+          icon: effectiveFounder ? Crown : Home,
           show: true,
         },
         { label: "Wallets & FX", href: "/wallets", icon: Wallet, show: true },
@@ -53,13 +67,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       ],
     },
     {
+      heading: "Pi Ecosystem",
+      items: [
+        { label: "Pi Academy", href: "/learn", icon: GraduationCap, show: true },
+        { label: "RWA Marketplace", href: "/rwa", icon: Sprout, show: true },
+        { label: "Social Impact", href: "/impact", icon: HeartHandshake, show: true },
+        { label: "Developer Portal", href: "/developers", icon: Code2, show: true },
+      ],
+    },
+    {
       heading: "Governance & Rails",
       items: [
-        { label: "Executive", href: "/founder-dashboard", icon: Crown, show: isStaff },
-        { label: "Approvals & Admin", href: "/admin", icon: ShieldAlert, show: hasPermission("manage_users") },
-        { label: "Settlement Rails", href: "/settlement", icon: Landmark, show: hasPermission("configure_settlement") },
-        { label: "Agent Network", href: "/agents", icon: Users, show: user?.role !== "individual" },
-        { label: "Audit Logs", href: "/audit", icon: FileSearch, show: hasPermission("view_audit_logs") },
+        { label: "Executive Suite", href: "/founder-dashboard", icon: Crown, show: isStaff },
+        { label: "Compliance Hub", href: "/dashboard", icon: ShieldAlert, show: isStaff },
+        { label: "Approvals & Admin", href: "/admin", icon: ShieldAlert, show: effectiveFounder || hasPermission("manage_users") },
+        { label: "Settlement Rails", href: "/settlement", icon: Landmark, show: effectiveFounder || hasPermission("configure_settlement") },
+        { label: "Agent Network", href: "/agents", icon: Users, show: isStaff || isAgent },
+        { label: "Audit Logs", href: "/audit", icon: FileSearch, show: effectiveFounder || hasPermission("view_audit_logs") },
         { label: "API Monitor", href: "/monitoring", icon: Activity, show: isStaff },
       ],
     },
@@ -73,6 +97,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   ]
 
   const handleLogout = async () => {
+    if (effectiveFounder) {
+      await fetch("/api/auth/founder-logout", { method: "POST" }).catch(() => {})
+    }
     await logout()
     router.push("/login")
   }
@@ -82,12 +109,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-sidebar border-r border-sidebar-border z-40">
         <div className="h-14 px-5 border-b border-sidebar-border flex items-center gap-2.5 shrink-0">
-          <span className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center">
-            <Building2 className="h-4 w-4 text-primary-foreground" />
-          </span>
-          <span className="font-bold text-base tracking-tight text-sidebar-foreground whitespace-nowrap">
-            TEOS BankChain
-          </span>
+          <Link href="/" className="flex items-center gap-2.5">
+            <span className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center">
+              <Building2 className="h-4 w-4 text-primary-foreground" />
+            </span>
+            <span className="font-bold text-base tracking-tight text-sidebar-foreground whitespace-nowrap">
+              TEOS BankChain
+            </span>
+          </Link>
         </div>
 
         <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
@@ -119,12 +148,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           })}
         </nav>
 
-        {user && (
+        {(user || effectiveFounder) && (
           <div className="p-4 border-t border-sidebar-border space-y-3 shrink-0">
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-sidebar-foreground truncate">{user.name}</p>
+              <p className="text-sm font-semibold text-sidebar-foreground truncate">
+                {effectiveFounder ? "Executive Founder" : user?.name}
+              </p>
               <p className="text-xs text-muted-foreground capitalize truncate">
-                {user.role.replace("_", " ")} · MENA Tier {user.approvalTier ?? 0}
+                {effectiveFounder ? "Founder · Cookie Verified" : `${user?.role.replace("_", " ")} · MENA Tier ${user?.approvalTier ?? 0}`}
               </p>
             </div>
             <Button
@@ -142,9 +173,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Content Frame */}
       <div className="flex-1 flex flex-col min-w-0 lg:pl-64 pb-16 lg:pb-0">
-        <Header />
+        <Header founderMode={effectiveFounder} />
         <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">{children}</main>
-        <BottomNav />
+        <SiteFooter compact />
+        <BottomNav founderMode={effectiveFounder} />
       </div>
     </div>
   )

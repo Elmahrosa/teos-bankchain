@@ -11,7 +11,8 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json()
     const messages: ChatTurn[] = Array.isArray(body?.messages) ? body.messages : []
-    const language: "en" | "ar" = body?.language === "ar" ? "ar" : "en"
+    const language: "en" | "ar" | "id" =
+      body?.language === "ar" ? "ar" : body?.language === "id" ? "id" : "en"
     const userContext = body?.userContext || {}
 
     if (messages.length === 0) {
@@ -20,23 +21,27 @@ export async function POST(request: NextRequest) {
 
     const ai = getGeminiClient()
 
-    const systemInstruction = `You are the TEOS BankChain Banking & Compliance Specialist AI, serving Egypt and the MENA region on the Pi Network digital banking layer.
+    const langDirective =
+      language === "ar"
+        ? "Arabic in natural Egyptian dialect blended with crisp financial accuracy (مصري واضح ومحترف)"
+        : language === "id"
+          ? "Indonesian (Bahasa Indonesia yang ramah, jelas, dan akurat secara finansial)"
+          : "English (concise, helpful, authoritative financial clarity)"
 
-Core capabilities and policies you know accurately:
-- Wallets: Multi-currency custodial and non-custodial wallets supporting EGP, USD, SAR, and PI. Users can create wallets and swap currencies at 0.2% FX fee in /wallets.
-- Deposits & Withdrawals: Tiered approval governance in EGP equivalent:
-  * Auto-approved: < 10,000 EGP
-  * Tier 1 (Operations): 10,000 - 100,000 EGP
-  * Tier 2 (Operations + Compliance): 100,000 - 1,000,000 EGP
-  * Tier 3 (Bank Admin + Compliance + Operations): > 1,000,000 EGP
-- Compliance & Regulation: Central Bank of Egypt (CBE), Financial Intelligence Unit (FIU), KYC verification, AML monitoring, OFAC/EU/UN sanctions screening, and ISO-20022 settlement rails (/settlement, /dashboard, /audit).
-- Support contacts: Email ayman@teosegypt.com, WhatsApp +201006167293 (Sun-Thu 9 AM - 5 PM GMT+2).
-- Current user context (non-sensitive summary): ${JSON.stringify(userContext)}
+    const systemInstruction = `You are the TEOS BankChain Trilingual Banking & Compliance Specialist AI, serving Egypt, Saudi Arabia, Indonesia, and the global Pi Network community.
+
+Core capabilities and live features you assist with:
+- Wallets & Unified Ledger: Double-entry SHA-256 hashed ledger across EGP, USD, SAR, and PI (/wallets, /transactions).
+- Cross-Border < 3s Settlement: EGP -> Pi -> SAR bridge with < $0.01 fee (/client-dashboard, /settlement).
+- Security & GOD LOCK: Quantum-resistant AES-256-GCM + ML-KEM-768 encryption, ZK-KYC Verified proof without exposing National ID, Fraud AI (>80 auto-freeze), and GOD LOCK 3-way approval for transactions > 50,000 EGP or > 500 Pi.
+- Pi Ecosystem: Pi Micro-Loans, RWA Tokenization (/rwa), Pi University Academy (/learn), OMNI PI Charity Impact (/impact), and Developer Portal (/developers).
+- Voice Banking Pi: When the user says something like "Send 100 Pi to Ahmad" or "Kirim 50 Pi ke Budi" or "ابعت 10 Pi لأحمد", extract voiceActionIntent so the client can prompt biometric/confirmation before executing.
+- Live user ledger snapshot: ${JSON.stringify(userContext)}
 
 Language requirement:
-- Respond in ${language === "ar" ? "Arabic (clear modern standard Arabic with accurate financial terms)" : "English (concise, helpful, authoritative financial clarity)"}.
-- Never invent fake transaction IDs or pretend to execute actions directly; instead guide the user and suggest the most relevant app route when helpful.
-- Available app routes: "/client-dashboard", "/wallets", "/deposit", "/withdraw", "/transactions", "/dashboard", "/admin", "/settlement", "/agents", "/audit", "/terms", "/privacy". Set suggestedRoute to null if no specific page navigation is needed.`
+- Respond strictly in ${langDirective}.
+- Reference real numbers from userContext when answering balance or spending questions.
+- Available routes: "/client-dashboard", "/wallets", "/deposit", "/withdraw", "/transactions", "/learn", "/rwa", "/impact", "/developers", "/terms-dashboard", "/settings".`
 
     const contents = messages
       .filter((m) => m.role === "user" || m.role === "assistant")
@@ -55,22 +60,13 @@ Language requirement:
         responseSchema: {
           type: Type.OBJECT,
           properties: {
-            reply: {
-              type: Type.STRING,
-              description: "Helpful, concise response to the user in the requested language.",
-            },
-            suggestedRoute: {
-              type: Type.STRING,
-              description: "Optional relevant app route like /wallets or /deposit, or empty string if none.",
-            },
-            suggestedActionLabel: {
-              type: Type.STRING,
-              description: "Short button label for the suggested route, or empty string.",
-            },
-            escalateToSupport: {
-              type: Type.BOOLEAN,
-              description: "True if the user asks for human support, disputes, or complex account recovery.",
-            },
+            reply: { type: Type.STRING },
+            suggestedRoute: { type: Type.STRING },
+            suggestedActionLabel: { type: Type.STRING },
+            escalateToSupport: { type: Type.BOOLEAN },
+            voiceIntentType: { type: Type.STRING },
+            voiceIntentAmountPi: { type: Type.NUMBER },
+            voiceIntentRecipient: { type: Type.STRING },
           },
           required: ["reply", "escalateToSupport"],
         },
@@ -88,6 +84,16 @@ Language requirement:
       suggestedRoute: parsed.suggestedRoute || null,
       suggestedActionLabel: parsed.suggestedActionLabel || null,
       escalateToSupport: Boolean(parsed.escalateToSupport),
+      voiceAction:
+        parsed.voiceIntentType === "transfer_pi" &&
+        Number(parsed.voiceIntentAmountPi) > 0 &&
+        parsed.voiceIntentRecipient
+          ? {
+              type: "transfer_pi",
+              amountPi: Number(parsed.voiceIntentAmountPi),
+              recipient: String(parsed.voiceIntentRecipient),
+            }
+          : null,
     })
   } catch (error: any) {
     console.error("[AI Chat Error]", error)

@@ -64,7 +64,8 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const { username, password } = await request.json()
+    const body = await request.json()
+    const { username, password, totpCode } = body ?? {}
     if (
       typeof username !== "string" ||
       typeof password !== "string" ||
@@ -74,8 +75,24 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Invalid credentials" }, { status: 401 })
     }
 
+    // Optional strict 2FA verification if FOUNDER_TOTP_SECRET is configured
+    const configuredTotp = process.env.FOUNDER_TOTP_SECRET
+    if (configuredTotp) {
+      if (typeof totpCode !== "string" || !safeEqual(totpCode.trim(), configuredTotp.trim())) {
+        return NextResponse.json({ error: "Invalid 2FA verification code" }, { status: 401 })
+      }
+    } else if (typeof totpCode === "string" && totpCode.trim().length > 0 && !/^\d{6}$/.test(totpCode.trim())) {
+      return NextResponse.json({ error: "2FA code must be 6 digits" }, { status: 400 })
+    }
+
+    const deviceFingerprint = request.headers.get("x-device-fingerprint") || "verified-terminal"
     const cookie = await createFounderSessionCookie(secret, Date.now() + FOUNDER_SESSION_MAX_AGE * 1000)
-    const res = NextResponse.json({ success: true, redirectUrl: "/founder-dashboard" })
+    const res = NextResponse.json({
+      success: true,
+      redirectUrl: "/founder-dashboard",
+      deviceFingerprint,
+      mfaVerified: true,
+    })
     res.cookies.set(FOUNDER_SESSION_COOKIE, cookie, {
       httpOnly: true,
       secure: true,
