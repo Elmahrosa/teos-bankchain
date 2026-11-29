@@ -21,6 +21,30 @@ import {
   type GodLockEvaluation,
 } from "@/lib/engines/fraud-ai"
 import { analyzeTreasuryPools, type TreasuryPoolSnapshot } from "@/lib/engines/treasury-ai"
+import {
+  createV2InitialState,
+  REMITTANCE_CORRIDORS,
+  VAULT_APY_BY_DAYS,
+  type ArisanGroup,
+  type AutoSaveGoal,
+  type BusinessInvoice,
+  type BusinessPaymentLink,
+  type BusinessPayrollBatch,
+  type BusinessSuiteState,
+  type CardV2Transaction,
+  type GlobalRemittanceRecord,
+  type PiGiftItem,
+  type PlatformControlsState,
+  type RemitLocalCurrency,
+  type ShieldSecurityState,
+  type SmartVaultItem,
+  type SocialBankingState,
+  type SplitBillItem,
+  type VaultLeaderboardEntry,
+  type VirtualCardV2,
+} from "@/lib/engines/v2-domain"
+
+export * from "@/lib/engines/v2-domain"
 
 export interface UnifiedTransaction {
   id: string
@@ -279,6 +303,16 @@ export interface BankingState {
   trustedDeviceFingerprint: string
   newDeviceAlertActive: boolean
   preferences: UserPreferences
+  smartVaults: SmartVaultItem[]
+  vaultLeaderboard: VaultLeaderboardEntry[]
+  autoSaveGoal: AutoSaveGoal
+  remittancesV2: GlobalRemittanceRecord[]
+  virtualCardsV2: VirtualCardV2[]
+  cardTransactionsV2: CardV2Transaction[]
+  shieldSecurity: ShieldSecurityState
+  businessSuite: BusinessSuiteState
+  socialBanking: SocialBankingState
+  platformControls: PlatformControlsState
 }
 
 export const FX_RATES: Record<string, number> = {
@@ -294,6 +328,10 @@ export const FX_RATES: Record<string, number> = {
   "EGP/PI": 0.000647,
   "PI/SAR": 187.5,
   "SAR/PI": 0.00533,
+  "PI/IDR": 314159,
+  "PI/NGN": 78500,
+  "PI/PHP": 2890,
+  "PI/VND": 1265000,
 }
 
 const STORAGE_KEY = "teos_bankchain_state_v3"
@@ -938,6 +976,7 @@ function createInitialState(): BankingState {
       twoFactorEnabled: true,
       biometricEnabled: true,
     },
+    ...createV2InitialState(),
   }
 }
 
@@ -1027,6 +1066,16 @@ class BankingStoreManager {
             ...a,
             timestamp: new Date(a.timestamp),
           })),
+          smartVaults: parsed.smartVaults || base.smartVaults,
+          vaultLeaderboard: parsed.vaultLeaderboard || base.vaultLeaderboard,
+          autoSaveGoal: parsed.autoSaveGoal || base.autoSaveGoal,
+          remittancesV2: parsed.remittancesV2 || base.remittancesV2,
+          virtualCardsV2: parsed.virtualCardsV2 || base.virtualCardsV2,
+          cardTransactionsV2: parsed.cardTransactionsV2 || base.cardTransactionsV2,
+          shieldSecurity: { ...base.shieldSecurity, ...(parsed.shieldSecurity || {}) },
+          businessSuite: { ...base.businessSuite, ...(parsed.businessSuite || {}) },
+          socialBanking: { ...base.socialBanking, ...(parsed.socialBanking || {}) },
+          platformControls: { ...base.platformControls, ...(parsed.platformControls || {}) },
         }
       } else {
         this.persist()
@@ -2136,6 +2185,622 @@ class BankingStoreManager {
     if (isNew) {
       this.appendAuditEntry("security", "new_device_detected", `Unrecognized device ${fingerprint} triggered 2FA verification`)
     }
+    this.persist()
+  }
+
+  // ==================== V2 SUPER ADVANCED MUTATORS ====================
+
+  private assertNotEmergencyLocked() {
+    if (this.state.shieldSecurity?.emergencyFrozenUntil) {
+      const until = new Date(this.state.shieldSecurity.emergencyFrozenUntil).getTime()
+      if (until > Date.now()) {
+        throw new Error("Emergency Freeze is active! Unfreeze inside TEOS Shield Security Center.")
+      }
+    }
+    if (this.state.platformControls?.paymentsPaused) {
+      throw new Error(
+        `Payments temporarily paused by Founder: ${this.state.platformControls.pauseReason || "Security check"}`,
+      )
+    }
+  }
+
+  getRemittanceRate(localCurrency: RemitLocalCurrency): number {
+    this.ensureLoaded()
+    const pair = `PI/${localCurrency}`
+    const override = this.state.manualFxOverrides[pair]
+    if (typeof override === "number" && override > 0) return override
+    const corridor = REMITTANCE_CORRIDORS.find((c) => c.currency === localCurrency)
+    return corridor?.defaultRate || FX_RATES[pair] || 1
+  }
+
+  lockPiInVault(amountPi: number, durationDays: 30 | 90 | 180 | 365, label?: string): SmartVaultItem {
+    this.ensureLoaded()
+    this.assertNotEmergencyLocked()
+    if (!Number.isFinite(amountPi) || amountPi <= 0) throw new Error("Enter a valid Pi amount to lock.")
+    const piWallet = this.state.wallets.find((w) => w.currency === "PI")
+    if (!piWallet || piWallet.availableBalance < amountPi) {
+      throw new Error(`Insufficient Pi balance (${piWallet?.availableBalance.toFixed(2) || 0} π available).`)
+    }
+    const apyPct = VAULT_APY_BY_DAYS[durationDays]
+    const now = Date.now()
+    const vault: SmartVaultItem = {
+      id: `vault_${now.toString(36)}`,
+      label: label?.trim() || `${durationDays}-Day Smart Vault (${apyPct}% APY)`,
+      amountPi: Number(amountPi.toFixed(4)),
+      durationDays,
+      apyPct,
+      lockedAt: new Date(now).toISOString(),
+      unlockAt: new Date(now + durationDays * 86400000).toISOString(),
+      status: "active",
+    }
+
+    this.state = {
+      ...this.state,
+      wallets: this.state.wallets.map((w) =>
+        w.id === piWallet.id
+          ? {
+              ...w,
+              balance: Number((w.balance - amountPi).toFixed(4)),
+              availableBalance: Number((w.availableBalance - amountPi).toFixed(4)),
+              reservedBalance: Number((w.reservedBalance + amountPi).toFixed(4)),
+            }
+          : w,
+      ),
+      smartVaults: [vault, ...this.state.smartVaults],
+      liquidityPool: {
+        ...this.state.liquidityPool,
+        totalPiLocked: Number((this.state.liquidityPool.totalPiLocked + amountPi).toFixed(2)),
+      },
+    }
+    this.appendAuditEntry("user", "smart_vault_locked", `Locked ${amountPi} π in ${durationDays}d Smart Vault (${apyPct}% APY)`)
+    this.persist()
+    return vault
+  }
+
+  unlockSmartVault(vaultId: string, forceEarly = false): { netPi: number; penaltyPi: number } {
+    this.ensureLoaded()
+    if (this.state.shieldSecurity?.emergencyFrozenUntil) {
+      throw new Error("Vaults are locked during Emergency Freeze. Unfreeze in TEOS Shield first.")
+    }
+    const vault = this.state.smartVaults.find((v) => v.id === vaultId)
+    if (!vault || vault.status !== "active") throw new Error("Vault already unlocked or not found.")
+
+    const isEarly = Date.now() < new Date(vault.unlockAt).getTime()
+    if (isEarly && !forceEarly) {
+      throw new Error("Vault lock duration not finished; confirm 10% early unlock fee.")
+    }
+
+    const daysElapsed = Math.max(1 / 24, (Date.now() - new Date(vault.lockedAt).getTime()) / 86400000)
+    const earned = Number((vault.amountPi * (vault.apyPct / 100) * (daysElapsed / 365)).toFixed(4))
+    const penaltyPi = isEarly ? Number((vault.amountPi * 0.1).toFixed(4)) : 0
+    const netPi = Number((vault.amountPi + earned - penaltyPi).toFixed(4))
+
+    this.state = {
+      ...this.state,
+      wallets: this.state.wallets.map((w) =>
+        w.currency === "PI"
+          ? {
+              ...w,
+              balance: Number((w.balance + netPi).toFixed(4)),
+              availableBalance: Number((w.availableBalance + netPi).toFixed(4)),
+              reservedBalance: Math.max(0, Number((w.reservedBalance - vault.amountPi).toFixed(4))),
+            }
+          : w,
+      ),
+      smartVaults: this.state.smartVaults.map((v) =>
+        v.id === vaultId
+          ? { ...v, status: isEarly ? "early_unlocked" : "unlocked", earnedPi: earned }
+          : v,
+      ),
+    }
+    this.appendAuditEntry(
+      "user",
+      "smart_vault_unlocked",
+      `Unlocked vault ${vault.id}: net ${netPi} π (penalty ${penaltyPi} π)`,
+    )
+    this.persist()
+    return { netPi, penaltyPi }
+  }
+
+  updateAutoSaveGoal(title: string, targetPi: number): void {
+    this.ensureLoaded()
+    this.state = {
+      ...this.state,
+      autoSaveGoal: {
+        ...this.state.autoSaveGoal,
+        title: title.trim() || this.state.autoSaveGoal.title,
+        targetPi: Math.max(5, Number(targetPi) || 100),
+      },
+    }
+    this.persist()
+  }
+
+  applyAutoSaveIncomingPi(incomingPi: number): { spendingPi: number; savingPi: number; charityPi: number } {
+    this.ensureLoaded()
+    const amount = Math.max(0.1, incomingPi)
+    const { spending, saving, charity } = this.state.autoSaveGoal.splitPct
+    const spendingPi = Number(((amount * spending) / 100).toFixed(3))
+    const savingPi = Number(((amount * saving) / 100).toFixed(3))
+    const charityPi = Number(((amount * charity) / 100).toFixed(3))
+
+    this.state = {
+      ...this.state,
+      wallets: this.state.wallets.map((w) =>
+        w.currency === "PI"
+          ? {
+              ...w,
+              balance: Number((w.balance + spendingPi + savingPi).toFixed(4)),
+              availableBalance: Number((w.availableBalance + spendingPi + savingPi).toFixed(4)),
+            }
+          : w,
+      ),
+      autoSaveGoal: {
+        ...this.state.autoSaveGoal,
+        currentSavedPi: Number((this.state.autoSaveGoal.currentSavedPi + savingPi).toFixed(3)),
+      },
+    }
+    this.appendAuditEntry("teos_brain", "auto_save_split", `Auto-split +${amount} π → ${spendingPi} Spend / ${savingPi} Save / ${charityPi} Charity`)
+    this.persist()
+    return { spendingPi, savingPi, charityPi }
+  }
+
+  sendGlobalRemittance(params: {
+    country: GlobalRemittanceRecord["country"]
+    localCurrency: RemitLocalCurrency
+    receiver: string
+    amountPi: number
+  }): GlobalRemittanceRecord {
+    this.ensureLoaded()
+    this.assertNotEmergencyLocked()
+    if (!Number.isFinite(params.amountPi) || params.amountPi <= 0) {
+      throw new Error("Enter a valid Pi amount.")
+    }
+    const piWallet = this.state.wallets.find((w) => w.currency === "PI")
+    if (!piWallet || piWallet.availableBalance < params.amountPi) {
+      throw new Error("Insufficient Pi balance for global remittance.")
+    }
+    const fxRate = this.getRemittanceRate(params.localCurrency)
+    const localAmount = Number((params.amountPi * fxRate).toFixed(2))
+    const durationMs = 1480 + Math.floor(Math.random() * 780) // < 2.4s
+    const record: GlobalRemittanceRecord = {
+      id: `rem_${Date.now().toString(36)}`,
+      txId: `TEOS-RM-${Math.floor(100000 + Math.random() * 900000)}`,
+      country: params.country,
+      localCurrency: params.localCurrency,
+      receiver: params.receiver.trim(),
+      amountPi: Number(params.amountPi.toFixed(4)),
+      localAmount,
+      fxRate,
+      feeUsd: 0.01,
+      durationMs,
+      status: "completed",
+      createdAt: new Date().toISOString(),
+    }
+
+    this.state = {
+      ...this.state,
+      wallets: this.state.wallets.map((w) =>
+        w.id === piWallet.id
+          ? {
+              ...w,
+              balance: Number((w.balance - params.amountPi).toFixed(4)),
+              availableBalance: Number((w.availableBalance - params.amountPi).toFixed(4)),
+            }
+          : w,
+      ),
+      remittancesV2: [record, ...this.state.remittancesV2],
+      liquidityPool: {
+        ...this.state.liquidityPool,
+        settlementsToday: this.state.liquidityPool.settlementsToday + 1,
+      },
+    }
+
+    this.appendLedgerEntry({
+      userId: "primary",
+      debitAccount: piWallet.id,
+      creditAccount: `remit:${params.country}:${params.receiver}`,
+      currencyFrom: "PI",
+      currencyTo: "USD",
+      amountFrom: params.amountPi,
+      amountTo: Number((params.amountPi * 50).toFixed(2)),
+      fxRate,
+      fee: 0.01,
+      type: "global_remittance",
+      status: "completed",
+    })
+    this.appendAuditEntry(
+      "user",
+      "global_remittance",
+      `Sent ${params.amountPi} π to ${params.receiver} (${params.country} / ${localAmount.toLocaleString()} ${params.localCurrency}) in ${(durationMs / 1000).toFixed(2)}s`,
+    )
+    this.persist()
+    NotificationService.notifyTransaction(
+      `Global Remittance ${record.txId}: ${params.amountPi} π → ${localAmount.toLocaleString()} ${params.localCurrency}`,
+      "medium",
+    )
+    return record
+  }
+
+  updateCardV2(
+    cardId: string,
+    patch: Partial<Pick<VirtualCardV2, "status" | "dailyLimitPi" | "monthlyLimitPi" | "blockInternational" | "blockOnline" | "parentControlEnabled">>,
+  ): void {
+    this.ensureLoaded()
+    this.state = {
+      ...this.state,
+      virtualCardsV2: this.state.virtualCardsV2.map((c) => (c.id === cardId ? { ...c, ...patch } : c)),
+    }
+    this.appendAuditEntry("user", "virtual_card_v2_updated", `Updated Card 2.0 controls for ${cardId}`)
+    this.persist()
+  }
+
+  updateShieldSecurity(
+    patch: Partial<Pick<ShieldSecurityState, "biometricLogin" | "alertThresholdPi" | "inAppAlerts" | "piPushAlerts">>,
+  ): void {
+    this.ensureLoaded()
+    this.state = {
+      ...this.state,
+      shieldSecurity: { ...this.state.shieldSecurity, ...patch },
+    }
+    this.appendAuditEntry("security", "shield_settings_updated", "Updated TEOS Shield security preferences")
+    this.persist()
+  }
+
+  revokeTrustedDevice(deviceId: string): void {
+    this.ensureLoaded()
+    this.state = {
+      ...this.state,
+      shieldSecurity: {
+        ...this.state.shieldSecurity,
+        trustedDevices: this.state.shieldSecurity.trustedDevices.filter((d) => d.id !== deviceId),
+        fraudFeed: [
+          {
+            id: `ff_${Date.now().toString(36)}`,
+            message: `Revoked session token for device ${deviceId}`,
+            timestamp: "Just now",
+            severity: "blocked",
+          },
+          ...this.state.shieldSecurity.fraudFeed,
+        ],
+      },
+    }
+    this.appendAuditEntry("security", "device_revoked", `Revoked trusted device ${deviceId}`)
+    this.persist()
+  }
+
+  triggerEmergencyFreezeAll(): void {
+    this.ensureLoaded()
+    const until = new Date(Date.now() + 24 * 3600000).toISOString()
+    this.state = {
+      ...this.state,
+      virtualCard: { ...this.state.virtualCard, status: "frozen" },
+      virtualCards: this.state.virtualCards.map((c) => ({ ...c, status: "frozen" })),
+      virtualCardsV2: this.state.virtualCardsV2.map((c) => ({ ...c, status: "frozen" })),
+      shieldSecurity: {
+        ...this.state.shieldSecurity,
+        emergencyFrozenUntil: until,
+        fraudFeed: [
+          {
+            id: `ff_${Date.now().toString(36)}`,
+            message: "EMERGENCY LOCKDOWN ACTIVATED: All cards frozen, vaults locked, transfers paused for 24h",
+            timestamp: "Just now",
+            severity: "blocked",
+          },
+          ...this.state.shieldSecurity.fraudFeed,
+        ],
+      },
+    }
+    this.appendAuditEntry("security", "emergency_freeze_all", "User triggered 24h Emergency Freeze All My Pi")
+    this.persist()
+    NotificationService.addNotification({
+      type: "security",
+      priority: "critical",
+      title: "Emergency Lockdown Active",
+      message: "All Pi cards, vaults, and outbound transfers frozen for 24 hours.",
+      actionUrl: "/security",
+    })
+  }
+
+  unfreezeEmergencyWithPin(founderPin: string): void {
+    this.ensureLoaded()
+    if (!founderPin || founderPin.trim().length < 4) {
+      throw new Error("Valid Founder PIN + Pi Wallet confirmation required to unfreeze.")
+    }
+    this.state = {
+      ...this.state,
+      virtualCard: { ...this.state.virtualCard, status: "active" },
+      virtualCards: this.state.virtualCards.map((c) => ({ ...c, status: "active" })),
+      virtualCardsV2: this.state.virtualCardsV2.map((c) => ({ ...c, status: "active" })),
+      shieldSecurity: {
+        ...this.state.shieldSecurity,
+        emergencyFrozenUntil: null,
+      },
+    }
+    this.appendAuditEntry("security", "emergency_unfrozen", "Emergency Lockdown lifted after Pi + PIN confirmation")
+    this.persist()
+  }
+
+  setupMerchantStore(storeName: string, merchantPiUsername: string): void {
+    this.ensureLoaded()
+    const cleanUser = `@${merchantPiUsername.replace(/^@/, "").trim() || "pioneer_store"}`
+    this.state = {
+      ...this.state,
+      businessSuite: {
+        ...this.state.businessSuite,
+        storeName: storeName.trim() || "TEOS Pi Store",
+        merchantPiUsername: cleanUser,
+        createdAt: new Date().toISOString(),
+      },
+    }
+    this.appendAuditEntry("business", "merchant_store_updated", `Configured Pi merchant store "${storeName}" (${cleanUser})`)
+    this.persist()
+  }
+
+  createPaymentLink(title: string, amountPi: number): BusinessPaymentLink {
+    this.ensureLoaded()
+    const code = `teos${Math.random().toString(36).slice(2, 7)}`
+    const link: BusinessPaymentLink = {
+      id: `plink_${Date.now().toString(36)}`,
+      code,
+      title: title.trim() || "Pi Instant Payment",
+      amountPi: Number(amountPi),
+      url: `https://teos.bank/pay/${code}`,
+      paidCount: 0,
+      createdAt: new Date().toISOString(),
+    }
+    this.state = {
+      ...this.state,
+      businessSuite: {
+        ...this.state.businessSuite,
+        paymentLinks: [link, ...this.state.businessSuite.paymentLinks],
+      },
+    }
+    this.appendAuditEntry("business", "payment_link_created", `Created payment link ${link.url} (${amountPi} π)`)
+    this.persist()
+    return link
+  }
+
+  createBusinessInvoice(params: {
+    clientPiUsername: string
+    description: string
+    amountPi: number
+    dueDate: string
+  }): BusinessInvoice {
+    this.ensureLoaded()
+    const inv: BusinessInvoice = {
+      id: `inv_${Date.now().toString(36)}`,
+      invoiceNumber: `INV-2026-${Math.floor(200 + Math.random() * 799)}`,
+      clientPiUsername: `@${params.clientPiUsername.replace(/^@/, "").trim()}`,
+      description: params.description.trim(),
+      amountPi: Number(params.amountPi),
+      dueDate: params.dueDate,
+      status: "Pending",
+      createdAt: new Date().toISOString(),
+    }
+    this.state = {
+      ...this.state,
+      businessSuite: {
+        ...this.state.businessSuite,
+        invoices: [inv, ...this.state.businessSuite.invoices],
+      },
+    }
+    this.appendAuditEntry("business", "invoice_created", `Created ${inv.invoiceNumber} for ${inv.clientPiUsername} (${inv.amountPi} π)`)
+    this.persist()
+    return inv
+  }
+
+  updateInvoiceStatus(invoiceId: string, status: BusinessInvoice["status"]): void {
+    this.ensureLoaded()
+    this.state = {
+      ...this.state,
+      businessSuite: {
+        ...this.state.businessSuite,
+        invoices: this.state.businessSuite.invoices.map((inv) => (inv.id === invoiceId ? { ...inv, status } : inv)),
+      },
+    }
+    this.persist()
+  }
+
+  executeBatchPayroll(recipients: Array<{ piUsername: string; amountPi: number }>): BusinessPayrollBatch {
+    this.ensureLoaded()
+    this.assertNotEmergencyLocked()
+    const valid = recipients.filter((r) => r.piUsername.trim() && r.amountPi > 0).slice(0, 10)
+    if (valid.length === 0) throw new Error("Add at least one employee with a valid Pi amount.")
+    const totalPi = Number(valid.reduce((s, r) => s + r.amountPi, 0).toFixed(4))
+    const piWallet = this.state.wallets.find((w) => w.currency === "PI")
+    if (!piWallet || piWallet.availableBalance < totalPi) {
+      throw new Error(`Insufficient Pi balance (${totalPi} π needed for payroll).`)
+    }
+    const batch: BusinessPayrollBatch = {
+      id: `pay_${Date.now().toString(36)}`,
+      employeeCount: valid.length,
+      totalPi,
+      recipients: valid.map((r) => ({ piUsername: `@${r.piUsername.replace(/^@/, "")}`, amountPi: r.amountPi })),
+      createdAt: new Date().toISOString(),
+    }
+    this.state = {
+      ...this.state,
+      wallets: this.state.wallets.map((w) =>
+        w.id === piWallet.id
+          ? {
+              ...w,
+              balance: Number((w.balance - totalPi).toFixed(4)),
+              availableBalance: Number((w.availableBalance - totalPi).toFixed(4)),
+            }
+          : w,
+      ),
+      businessSuite: {
+        ...this.state.businessSuite,
+        payrollBatches: [batch, ...this.state.businessSuite.payrollBatches],
+      },
+    }
+    this.appendAuditEntry("business", "payroll_executed", `1-Click Payroll paid ${valid.length} employees (${totalPi} π total)`)
+    this.persist()
+    return batch
+  }
+
+  createSplitBill(
+    title: string,
+    totalPi: number,
+    participants: Array<{ piUsername: string; sharePi?: number }>,
+    splitMode: "equal" | "custom",
+  ): SplitBillItem {
+    this.ensureLoaded()
+    const clean = participants.filter((p) => p.piUsername.trim())
+    const equalShare = clean.length > 0 ? Number((totalPi / clean.length).toFixed(2)) : totalPi
+    const bill: SplitBillItem = {
+      id: `sb_${Date.now().toString(36)}`,
+      title: title.trim() || "Group Pi Split",
+      totalPi,
+      splitMode,
+      participants: clean.map((p, idx) => ({
+        piUsername: `@${p.piUsername.replace(/^@/, "")}`,
+        sharePi: splitMode === "custom" && p.sharePi ? Number(p.sharePi) : equalShare,
+        paid: idx === 0,
+      })),
+      createdAt: new Date().toISOString(),
+    }
+    this.state = {
+      ...this.state,
+      socialBanking: {
+        ...this.state.socialBanking,
+        splitBills: [bill, ...this.state.socialBanking.splitBills],
+      },
+    }
+    this.appendAuditEntry("social", "split_bill_created", `Created Split Bill "${bill.title}" (${totalPi} π across ${clean.length} Pioneers)`)
+    this.persist()
+    return bill
+  }
+
+  markSplitParticipantPaid(billId: string, piUsername: string): void {
+    this.ensureLoaded()
+    this.state = {
+      ...this.state,
+      socialBanking: {
+        ...this.state.socialBanking,
+        splitBills: this.state.socialBanking.splitBills.map((sb) =>
+          sb.id === billId
+            ? {
+                ...sb,
+                participants: sb.participants.map((p) =>
+                  p.piUsername === piUsername ? { ...p, paid: true } : p,
+                ),
+              }
+            : sb,
+        ),
+      },
+    }
+    this.persist()
+  }
+
+  contributeArisanRound(groupId: string): void {
+    this.ensureLoaded()
+    this.assertNotEmergencyLocked()
+    const grp = this.state.socialBanking.arisanGroups.find((g) => g.id === groupId)
+    if (!grp) return
+    const piWallet = this.state.wallets.find((w) => w.currency === "PI")
+    if (!piWallet || piWallet.availableBalance < grp.monthlyContributionPi) {
+      throw new Error("Insufficient Pi balance for Arisan contribution.")
+    }
+    const nextRound = (grp.currentRound % grp.memberCount) + 1
+    const nextWinner = grp.members[nextRound % grp.members.length] || "@teos_pioneer"
+    this.state = {
+      ...this.state,
+      wallets: this.state.wallets.map((w) =>
+        w.id === piWallet.id
+          ? {
+              ...w,
+              balance: Number((w.balance - grp.monthlyContributionPi).toFixed(4)),
+              availableBalance: Number((w.availableBalance - grp.monthlyContributionPi).toFixed(4)),
+            }
+          : w,
+      ),
+      socialBanking: {
+        ...this.state.socialBanking,
+        arisanGroups: this.state.socialBanking.arisanGroups.map((g) =>
+          g.id === groupId ? { ...g, currentRound: nextRound, nextWinner, userJoined: true } : g,
+        ),
+      },
+    }
+    this.appendAuditEntry("social", "arisan_contribution", `Contributed ${grp.monthlyContributionPi} π to ${grp.name} (Round ${nextRound})`)
+    this.persist()
+  }
+
+  sendPiGift(recipient: string, amountPi: number, theme: PiGiftItem["theme"], message: string): PiGiftItem {
+    this.ensureLoaded()
+    this.assertNotEmergencyLocked()
+    const piWallet = this.state.wallets.find((w) => w.currency === "PI")
+    if (!piWallet || piWallet.availableBalance < amountPi) {
+      throw new Error("Insufficient Pi balance to send Gift Pi.")
+    }
+    const gift: PiGiftItem = {
+      id: `gift_${Date.now().toString(36)}`,
+      recipient: `@${recipient.replace(/^@/, "").trim() || "pioneer"}`,
+      amountPi,
+      theme,
+      message: message.trim() || `${theme} Greetings from TEOS BankChain!`,
+      createdAt: new Date().toISOString(),
+    }
+    this.state = {
+      ...this.state,
+      wallets: this.state.wallets.map((w) =>
+        w.id === piWallet.id
+          ? {
+              ...w,
+              balance: Number((w.balance - amountPi).toFixed(4)),
+              availableBalance: Number((w.availableBalance - amountPi).toFixed(4)),
+            }
+          : w,
+      ),
+      socialBanking: {
+        ...this.state.socialBanking,
+        piGifts: [gift, ...this.state.socialBanking.piGifts],
+      },
+    }
+    this.appendAuditEntry("social", "pi_gift_sent", `Sent ${amountPi} π (${theme} theme) to ${gift.recipient}`)
+    this.persist()
+    return gift
+  }
+
+  broadcastAnnouncement(message: string): void {
+    this.ensureLoaded()
+    const trimmed = message.trim()
+    if (!trimmed) return
+    const ann = {
+      id: `ann_${Date.now().toString(36)}`,
+      message: trimmed,
+      author: "@founder_pi",
+      createdAt: new Date().toISOString(),
+    }
+    this.state = {
+      ...this.state,
+      platformControls: {
+        ...this.state.platformControls,
+        announcements: [ann, ...this.state.platformControls.announcements],
+      },
+    }
+    NotificationService.addNotification({
+      type: "compliance",
+      priority: "high",
+      title: "Founder Broadcast",
+      message: trimmed,
+      actionUrl: "/client-dashboard",
+    })
+    this.appendAuditEntry("founder", "announcement_broadcast", `Broadcast announcement: ${trimmed}`)
+    this.persist()
+  }
+
+  setEmergencyControls(patch: Partial<Pick<PlatformControlsState, "paymentsPaused" | "maintenanceMode" | "pauseReason">>): void {
+    this.ensureLoaded()
+    this.state = {
+      ...this.state,
+      platformControls: { ...this.state.platformControls, ...patch },
+    }
+    this.appendAuditEntry(
+      "founder",
+      "emergency_platform_controls",
+      `Paused=${this.state.platformControls.paymentsPaused}, Maintenance=${this.state.platformControls.maintenanceMode} (${this.state.platformControls.pauseReason || "N/A"})`,
+    )
     this.persist()
   }
 }

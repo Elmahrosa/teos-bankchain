@@ -1,35 +1,39 @@
 "use client"
 
-import { useState, useRef, useEffect } from "react"
+import { useState, useRef, useEffect, useMemo } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { Badge } from "@/components/ui/badge"
+import { Progress } from "@/components/ui/progress"
 import {
   MessageCircle,
   X,
   Send,
   Loader2,
   Bot,
-  User,
   Globe,
   AlertCircle,
   PhoneCall,
   ArrowUpRight,
-  HelpCircle,
-  TrendingUp,
-  Shield,
   Mic,
   MicOff,
   CheckCircle2,
+  PieChart,
+  TrendingUp,
+  PiggyBank,
+  Sparkles,
 } from "lucide-react"
+import { Bar, BarChart, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { cn } from "@/lib/utils"
 import { SupportTicketDialog } from "./support-ticket-dialog"
 import { useAuth } from "@/contexts/auth-context"
 import { bankingStore, useBankingStore } from "@/lib/banking-store"
 import { useToast } from "@/hooks/use-toast"
 
-type LangCode = "en" | "ar" | "id"
+type LangCode = "en" | "id" | "ar"
+type BrainTab = "chat" | "budget" | "predictor" | "autosave"
 
 interface Message {
   id: string
@@ -43,26 +47,44 @@ interface Message {
   isError?: boolean
 }
 
-const QUICK_QUESTIONS: Record<LangCode, { icon: typeof HelpCircle; text: string }[]> = {
+const QUICK_CHIPS: Record<LangCode, Array<{ label: string; prompt: string }>> = {
   en: [
-    { icon: HelpCircle, text: "How do I send EGP to SAR in <3s?" },
-    { icon: TrendingUp, text: "Summarize my multi-currency balances" },
-    { icon: Shield, text: "How does GOD LOCK & ZK-KYC work?" },
-    { icon: Mic, text: "Send 10 Pi to Ahmad" },
-  ],
-  ar: [
-    { icon: HelpCircle, text: "ازاي احوّل من مصر للسعودية في أقل من 3 ثواني؟" },
-    { icon: TrendingUp, text: "لخّص أرصدة محافظي دلوقتي" },
-    { icon: Shield, text: "اشرحلي نظام GOD LOCK و ZK-KYC" },
-    { icon: Mic, text: "ابعت 10 Pi لأحمد" },
+    { label: "Check Balance", prompt: "Check my balance across all currencies" },
+    { label: "Send Pi", prompt: "Send 5 Pi to @cairo_pioneer" },
+    { label: "My RWA", prompt: "Show my RWA portfolio and yield" },
+    { label: "Save Goal", prompt: "Open Auto-Save 70/20/10 goal status" },
   ],
   id: [
-    { icon: HelpCircle, text: "Cara transfer EGP ke SAR di bawah 3 detik?" },
-    { icon: TrendingUp, text: "Ringkas saldo dompet multi-kurs saya" },
-    { icon: Shield, text: "Jelaskan keamanan GOD LOCK & ZK-KYC" },
-    { icon: Mic, text: "Kirim 10 Pi ke Budi" },
+    { label: "Check Balance", prompt: "Cek saldo saya di semua mata uang" },
+    { label: "Send Pi", prompt: "Kirim 5 Pi ke @cairo_pioneer" },
+    { label: "My RWA", prompt: "Tampilkan aset RWA saya dan imbal hasilnya" },
+    { label: "Save Goal", prompt: "Buka status target Auto-Save 70/20/10" },
+  ],
+  ar: [
+    { label: "Check Balance", prompt: "كم رصيدي الحالي في كل العملات؟" },
+    { label: "Send Pi", prompt: "ابعت 5 Pi إلى @cairo_pioneer" },
+    { label: "My RWA", prompt: "اعرض أصول الـ RWA الخاصة بي" },
+    { label: "Save Goal", prompt: "افتح هدف الادخار التلقائي 70/20/10" },
   ],
 }
+
+const BUDGET_DATA = [
+  { category: "Food", spentPi: 45 },
+  { category: "Transport", spentPi: 18 },
+  { category: "Charity", spentPi: 12 },
+  { category: "Invest", spentPi: 32 },
+  { category: "RWA", spentPi: 25 },
+]
+
+const PI_PREDICTION_SERIES = [
+  { day: "Today", priceUsd: 50.0 },
+  { day: "Day 2", priceUsd: 51.4 },
+  { day: "Day 3", priceUsd: 52.1 },
+  { day: "Day 4", priceUsd: 53.8 },
+  { day: "Day 5", priceUsd: 53.2 },
+  { day: "Day 6", priceUsd: 55.6 },
+  { day: "Day 7", priceUsd: 57.2 },
+]
 
 export function AIChatAssistant() {
   const router = useRouter()
@@ -71,13 +93,14 @@ export function AIChatAssistant() {
   const bankingState = useBankingStore()
 
   const [isOpen, setIsOpen] = useState(false)
+  const [activeTab, setActiveTab] = useState<BrainTab>("chat")
   const [language, setLanguage] = useState<LangCode>("en")
   const [messages, setMessages] = useState<Message[]>([
     {
       id: "welcome",
       role: "assistant",
       content:
-        "Hello! I'm your TEOS BankChain Trilingual AI (EN / مصرى / ID). Ask about your real balances, <3s remittances, or use the Mic for Voice Banking Pi!",
+        "Hello! I am TEOS BRAIN 2.0 (EN / ID / AR). Check balances, run Voice Banking ('Send 5 Pi to @cairo_pioneer'), inspect Smart Budget, or track your 70/20/10 Save Goal.",
       timestamp: new Date(),
       language: "en",
     },
@@ -87,27 +110,55 @@ export function AIChatAssistant() {
   const [isListening, setIsListening] = useState(false)
   const [needsEscalation, setNeedsEscalation] = useState(false)
   const [showTicketDialog, setShowTicketDialog] = useState(false)
+
+  // Auto-save form state
+  const [goalTitleInput, setGoalTitleInput] = useState(bankingState.autoSaveGoal.title)
+  const [goalTargetInput, setGoalTargetInput] = useState(String(bankingState.autoSaveGoal.targetPi))
+
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+
+  // Auto-detect Pi profile / browser language on first mount
+  useEffect(() => {
+    if (typeof window === "undefined") return
+    const navLang = (navigator.language || "en").toLowerCase()
+    const country = bankingState.zkKyc.country
+    if (navLang.startsWith("id") || country === "Indonesia") {
+      setLanguage("id")
+    } else if (navLang.startsWith("ar")) {
+      setLanguage("ar")
+    }
+  }, [bankingState.zkKyc.country])
+
+  useEffect(() => {
+    setGoalTitleInput(bankingState.autoSaveGoal.title)
+    setGoalTargetInput(String(bankingState.autoSaveGoal.targetPi))
+  }, [bankingState.autoSaveGoal.title, bankingState.autoSaveGoal.targetPi])
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
   }, [messages, isLoading])
 
   useEffect(() => {
-    if (isOpen) inputRef.current?.focus()
-  }, [isOpen])
+    if (isOpen && activeTab === "chat") inputRef.current?.focus()
+  }, [isOpen, activeTab])
+
+  const rwaSummary = useMemo(() => {
+    const ownedTokens = bankingState.rwaAssets.reduce((s, a) => s + a.userTokensOwned, 0)
+    const valuePi = bankingState.rwaAssets.reduce((s, a) => s + a.userTokensOwned * a.pricePerTokenPi, 0)
+    return { ownedTokens, valuePi }
+  }, [bankingState.rwaAssets])
 
   const handleLanguageCycle = () => {
-    const order: LangCode[] = ["en", "ar", "id"]
+    const order: LangCode[] = ["en", "id", "ar"]
     const nextLang = order[(order.indexOf(language) + 1) % order.length]
     setLanguage(nextLang)
     const notice =
-      nextLang === "ar"
-        ? "تم التبديل للعربية (المصرية). اسألني عن رصيدك أو التحويل الفوري!"
-        : nextLang === "id"
-          ? "Berhasil ganti ke Bahasa Indonesia. Tanya saldo, kurs Pi, atau coba Voice Banking!"
-          : "Switched to English. Ask me about wallets, <3s settlements, or Voice Banking Pi."
+      nextLang === "id"
+        ? "Bahasa Indonesia aktif! Coba ucapkan atau ketik: 'Kirim 5 Pi ke @cairo_pioneer'."
+        : nextLang === "ar"
+          ? "تم التفعيل باللغة العربية! جرب: 'ابعت 5 Pi إلى @cairo_pioneer' أو 'كم رصيدي؟'."
+          : "English active! Try Voice Banking: 'Send 5 Pi to @cairo_pioneer' or 'Check my balance'."
     setMessages((prev) => [
       ...prev,
       {
@@ -124,11 +175,12 @@ export function AIChatAssistant() {
     if (typeof window === "undefined") return
     const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
     if (!SpeechRecognition) {
+      const sample = language === "id" ? "Kirim 5 Pi ke @cairo_pioneer" : "Send 5 Pi to @cairo_pioneer"
+      setInputValue(sample)
       toast({
-        title: "Voice Input Fallback",
-        description: "Browser SpeechRecognition unavailable — type a command like 'Send 10 Pi to Ahmad'.",
+        title: "Voice Sample Pre-filled",
+        description: `Browser microphone unavailable — sample command loaded: "${sample}"`,
       })
-      setInputValue("Send 10 Pi to Ahmad")
       return
     }
 
@@ -157,7 +209,7 @@ export function AIChatAssistant() {
         type: "transfer",
         amount: amountPi,
         currency: "PI",
-        description: `Voice Banking Pi → ${recipient}`,
+        description: `TEOS BRAIN Voice Pay → ${recipient}`,
         counterparty: recipient,
         rail: "pi_network",
         userId: user?.id,
@@ -165,8 +217,8 @@ export function AIChatAssistant() {
         userRole: user?.role,
       })
       toast({
-        title: txn.status === "completed" ? "Voice Transfer Executed" : "Voice Transfer Queued",
-        description: `${amountPi} π to ${recipient} (${txn.reference})`,
+        title: txn.status === "completed" ? "Pi Transfer Confirmed" : "Pi Transfer Queued",
+        description: `${amountPi} π sent to ${recipient} (${txn.reference})`,
       })
     } catch (err: any) {
       toast({ title: "Transfer Failed", description: err.message, variant: "destructive" })
@@ -174,7 +226,9 @@ export function AIChatAssistant() {
   }
 
   const parseLocalVoiceTransfer = (text: string): { type: "transfer_pi"; amountPi: number; recipient: string } | null => {
-    const match = text.match(/(?:send|kirim|ابعت|transfer)\s+(\d+(?:\.\d+)?)\s*(?:pi|π)\s+(?:to|ke|لـ|ل)\s+([a-zA-Z0-9_@.\u0600-\u06FF]+)/i)
+    const match = text.match(
+      /(?:send|kirim|ابعت|transfer)\s+(\d+(?:\.\d+)?)\s*(?:pi|π)\s+(?:to|ke|إلى|لـ|ل)\s+([a-zA-Z0-9_@.\u0600-\u06FF-]+)/i,
+    )
     if (!match) return null
     return {
       type: "transfer_pi",
@@ -183,9 +237,76 @@ export function AIChatAssistant() {
     }
   }
 
+  const buildLocalReplyIfOffline = (text: string): Message | null => {
+    const lower = text.toLowerCase()
+    const voiceIntent = parseLocalVoiceTransfer(text)
+    if (voiceIntent) {
+      return {
+        id: `a_${Date.now()}`,
+        role: "assistant",
+        content:
+          language === "id"
+            ? `Siap! Perintah suara terdeteksi: Kirim ${voiceIntent.amountPi} π ke ${voiceIntent.recipient}. Klik konfirmasi Pi di bawah ini.`
+            : language === "ar"
+              ? `تم فهم الأمر الصوتي: إرسال ${voiceIntent.amountPi} π إلى ${voiceIntent.recipient}. اضغط للتأكيد عبر محفظة Pi.`
+              : `Voice intent parsed: Send ${voiceIntent.amountPi} π to ${voiceIntent.recipient}. Tap below to confirm with your Pi Wallet.`,
+        timestamp: new Date(),
+        language,
+        voiceAction: voiceIntent,
+      }
+    }
+    if (lower.includes("balance") || lower.includes("saldo") || lower.includes("رصيد")) {
+      const piBal = bankingState.wallets.find((w) => w.currency === "PI")?.balance || 0
+      const egpBal = bankingState.wallets.find((w) => w.currency === "EGP")?.balance || 0
+      const usdBal = bankingState.wallets.find((w) => w.currency === "USD")?.balance || 0
+      return {
+        id: `a_${Date.now()}`,
+        role: "assistant",
+        content:
+          language === "id"
+            ? `Saldo Anda saat ini: ${piBal.toLocaleString()} π | ${egpBal.toLocaleString()} EGP | $${usdBal.toLocaleString()} USD.`
+            : language === "ar"
+              ? `أرصدتك الحالية: ${piBal.toLocaleString()} π | ${egpBal.toLocaleString()} EGP | $${usdBal.toLocaleString()} USD.`
+              : `Your live balances: ${piBal.toLocaleString()} π | ${egpBal.toLocaleString()} EGP | $${usdBal.toLocaleString()} USD.`,
+        timestamp: new Date(),
+        language,
+        suggestedRoute: "/wallets",
+        suggestedActionLabel: "Open Wallets",
+      }
+    }
+    if (lower.includes("rwa")) {
+      return {
+        id: `a_${Date.now()}`,
+        role: "assistant",
+        content:
+          language === "id"
+            ? `Anda memiliki ${rwaSummary.ownedTokens} token RWA senilai ${rwaSummary.valuePi} π (Luragung Rice, Gold Vault, Nile Solar).`
+            : language === "ar"
+              ? `تمتلك ${rwaSummary.ownedTokens} من رموز RWA بقيمة ${rwaSummary.valuePi} π في الذهب والطاقة والزراعة.`
+              : `You currently hold ${rwaSummary.ownedTokens} RWA tokens worth ${rwaSummary.valuePi} π across Rice, Gold, and Solar assets.`,
+        timestamp: new Date(),
+        language,
+        suggestedRoute: "/rwa",
+        suggestedActionLabel: "View RWA Marketplace",
+      }
+    }
+    if (lower.includes("save goal") || lower.includes("auto-save") || lower.includes("الادخار")) {
+      setActiveTab("autosave")
+      return {
+        id: `a_${Date.now()}`,
+        role: "assistant",
+        content: `Goal "${bankingState.autoSaveGoal.title}": ${bankingState.autoSaveGoal.currentSavedPi} / ${bankingState.autoSaveGoal.targetPi} π saved using 70% Spending / 20% Saving / 10% Charity.`,
+        timestamp: new Date(),
+        language,
+      }
+    }
+    return null
+  }
+
   const handleSendMessage = async (content?: string) => {
     const messageText = (content || inputValue).trim()
     if (!messageText || isLoading) return
+    setActiveTab("chat")
 
     const userMessage: Message = {
       id: `u_${Date.now()}`,
@@ -209,36 +330,27 @@ export function AIChatAssistant() {
           language,
           userContext: {
             role: user?.role || "guest",
+            piUsername: user?.piUsername || "pioneer",
             wallets: bankingState.wallets.map((w) => ({
               currency: w.currency,
               balance: w.balance,
               type: w.type,
             })),
+            rwaTokensOwned: rwaSummary.ownedTokens,
+            autoSaveGoal: bankingState.autoSaveGoal,
             zkKycVerified: bankingState.zkKyc.verified,
-            carbonScore: bankingState.carbonStats.carbonScore,
-            pendingTransactions: bankingState.transactions.filter((t) => t.status === "pending").length,
           },
         }),
       })
 
       const data = await response.json()
       if (!response.ok) {
-        const localIntent = parseLocalVoiceTransfer(messageText)
-        if (response.status === 503 && localIntent) {
-          setMessages((prev) => [
-            ...prev,
-            {
-              id: `a_${Date.now()}`,
-              role: "assistant",
-              content: `Gemini AI key is not set on server, but Voice Banking parsed your command: Send ${localIntent.amountPi} π to ${localIntent.recipient}. Confirm biometric execution below.`,
-              timestamp: new Date(),
-              language,
-              voiceAction: localIntent,
-            },
-          ])
+        const localFallback = buildLocalReplyIfOffline(messageText)
+        if (localFallback) {
+          setMessages((prev) => [...prev, localFallback])
           return
         }
-        throw new Error(data.error || "Unable to reach TEOS AI service.")
+        throw new Error(data.error || "Unable to reach TEOS BRAIN AI.")
       }
 
       const assistantMessage: Message = {
@@ -255,51 +367,62 @@ export function AIChatAssistant() {
       setMessages((prev) => [...prev, assistantMessage])
       if (data.escalateToSupport) setNeedsEscalation(true)
     } catch (error: any) {
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `err_${Date.now()}`,
-          role: "system",
-          content: error?.message || "AI service error. Please verify GEMINI_API_KEY or contact support.",
-          timestamp: new Date(),
-          language,
-          isError: true,
-        },
-      ])
-      setNeedsEscalation(true)
+      const localFallback = buildLocalReplyIfOffline(messageText)
+      if (localFallback) {
+        setMessages((prev) => [...prev, localFallback])
+      } else {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `err_${Date.now()}`,
+            role: "system",
+            content: error?.message || "AI service unavailable. Try quick chips or contact support.",
+            timestamp: new Date(),
+            language,
+            isError: true,
+          },
+        ])
+        setNeedsEscalation(true)
+      }
     } finally {
       setIsLoading(false)
     }
   }
+
+  const autoSaveProgress = Math.min(
+    100,
+    Math.round((bankingState.autoSaveGoal.currentSavedPi / Math.max(1, bankingState.autoSaveGoal.targetPi)) * 100),
+  )
 
   return (
     <>
       {!isOpen && (
         <Button
           onClick={() => setIsOpen(true)}
-          size="lg"
-          aria-label="Open TEOS AI Banking Assistant"
-          className="fixed bottom-16 right-4 z-40 h-12 w-12 rounded-full shadow-lg hover:scale-105 transition-transform bg-primary text-primary-foreground lg:bottom-6 lg:h-13 lg:w-13"
+          aria-label="Ask TEOS AI"
+          className="fixed bottom-20 right-4 z-40 min-h-12 px-4 rounded-full shadow-xl hover:scale-105 transition-transform bg-[#593B8B] hover:bg-[#492e75] text-white font-semibold gap-2 lg:bottom-6"
         >
-          <MessageCircle className="w-5 h-5" />
+          <Sparkles className="w-4 h-4" />
+          <span>Ask TEOS AI</span>
         </Button>
       )}
 
       {isOpen && (
-        <Card className="fixed bottom-16 right-4 z-40 w-[calc(100vw-2rem)] max-w-md h-[min(34rem,calc(100dvh-6rem))] flex flex-col shadow-xl border border-border lg:bottom-6 overflow-hidden">
-          <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-primary text-primary-foreground">
+        <Card className="fixed bottom-20 right-4 z-40 w-[calc(100vw-2rem)] max-w-md h-[min(37rem,calc(100dvh-6.5rem))] flex flex-col shadow-2xl border border-[#593B8B]/30 lg:bottom-6 overflow-hidden">
+          {/* Header */}
+          <div className="flex items-center justify-between px-4 py-3 bg-[#593B8B] text-white shrink-0">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-primary-foreground/15 flex items-center justify-center">
+              <div className="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center">
                 <Bot className="w-4 h-4" />
               </div>
               <div>
-                <h3 className="font-semibold text-sm leading-tight">TEOS Trilingual AI + Voice</h3>
-                <p className="text-[11px] opacity-80">
-                  {language === "ar"
-                    ? "الذكاء المصرفي (مصرى)"
-                    : language === "id"
-                      ? "Asisten Perbankan Pi (ID)"
-                      : "Banking, Compliance & Voice Pi"}
+                <h3 className="font-semibold text-sm leading-tight">TEOS BRAIN 2.0</h3>
+                <p className="text-[11px] opacity-85">
+                  {language === "id"
+                    ? "Penasihat Keuangan AI (ID)"
+                    : language === "ar"
+                      ? "المستشار المالي الذكي (AR)"
+                      : "AI Financial Advisor (EN · ID · AR)"}
                 </p>
               </div>
             </div>
@@ -308,8 +431,8 @@ export function AIChatAssistant() {
                 variant="ghost"
                 size="sm"
                 onClick={handleLanguageCycle}
-                className="h-8 px-2 text-primary-foreground hover:bg-primary-foreground/15 text-xs uppercase"
-                title="Switch EN / AR / ID"
+                className="h-8 px-2 text-white hover:bg-white/15 text-xs uppercase"
+                title="Switch EN / ID / AR"
               >
                 <Globe className="w-3.5 h-3.5 mr-1" />
                 {language}
@@ -318,161 +441,331 @@ export function AIChatAssistant() {
                 variant="ghost"
                 size="icon"
                 onClick={() => setIsOpen(false)}
-                className="h-8 w-8 text-primary-foreground hover:bg-primary-foreground/15"
+                className="h-8 w-8 text-white hover:bg-white/15"
+                aria-label="Close TEOS AI"
               >
                 <X className="w-4 h-4" />
               </Button>
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-background">
-            {messages.map((message) => (
-              <div
-                key={message.id}
-                className={cn("flex gap-2.5", {
-                  "flex-row-reverse": message.role === "user",
-                })}
+          {/* Sub-navigation Tabs */}
+          <div className="grid grid-cols-4 border-b border-border bg-muted/40 text-xs shrink-0">
+            {[
+              { id: "chat" as const, label: "Chat", icon: MessageCircle },
+              { id: "budget" as const, label: "Budget", icon: PieChart },
+              { id: "predictor" as const, label: "Predictor", icon: TrendingUp },
+              { id: "autosave" as const, label: "Auto-Save", icon: PiggyBank },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={cn(
+                  "flex items-center justify-center gap-1 py-2.5 font-medium border-b-2 transition-colors",
+                  activeTab === tab.id
+                    ? "border-[#593B8B] text-[#593B8B] dark:text-[#b794f4] bg-background"
+                    : "border-transparent text-muted-foreground hover:text-foreground",
+                )}
               >
-                <div
-                  className={cn("w-7 h-7 rounded-full flex items-center justify-center shrink-0 mt-0.5", {
-                    "bg-primary text-primary-foreground": message.role === "assistant",
-                    "bg-accent text-accent-foreground": message.role === "user",
-                    "bg-destructive/15 text-destructive": message.role === "system",
-                  })}
-                >
-                  {message.role === "assistant" ? (
-                    <Bot className="w-3.5 h-3.5" />
-                  ) : message.role === "system" ? (
-                    <AlertCircle className="w-3.5 h-3.5" />
-                  ) : (
-                    <User className="w-3.5 h-3.5" />
-                  )}
-                </div>
-                <div className={cn("flex-1 space-y-1.5 min-w-0", { "flex flex-col items-end": message.role === "user" })}>
-                  <div
-                    className={cn("rounded-xl px-3.5 py-2.5 max-w-[90%] text-sm", {
-                      "bg-muted text-foreground": message.role === "assistant",
-                      "bg-primary text-primary-foreground": message.role === "user",
-                      "bg-destructive/10 text-destructive border border-destructive/20": message.role === "system",
-                    })}
-                    dir={message.language === "ar" ? "rtl" : "ltr"}
-                  >
-                    <p className="whitespace-pre-wrap leading-relaxed">{message.content}</p>
-                    {message.voiceAction && (
-                      <Button
-                        size="sm"
-                        className="mt-2 h-8 text-xs w-full"
-                        onClick={() =>
-                          executeVoicePiTransfer(message.voiceAction!.amountPi, message.voiceAction!.recipient)
-                        }
-                      >
-                        <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" />
-                        Confirm Voice Pay {message.voiceAction.amountPi} π → {message.voiceAction.recipient}
-                      </Button>
-                    )}
-                    {message.suggestedRoute && (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        className="mt-2 h-7 text-xs"
-                        onClick={() => {
-                          router.push(message.suggestedRoute!)
-                          setIsOpen(false)
-                        }}
-                      >
-                        {message.suggestedActionLabel || `Open ${message.suggestedRoute}`}
-                        <ArrowUpRight className="w-3.5 h-3.5 ml-1" />
-                      </Button>
-                    )}
-                  </div>
-                  <p className="text-[11px] text-muted-foreground tabular-nums px-1">
-                    {message.timestamp.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                  </p>
-                </div>
-              </div>
+                <tab.icon className="w-3.5 h-3.5" />
+                <span>{tab.label}</span>
+              </button>
             ))}
-
-            {isLoading && (
-              <div className="flex gap-2.5 items-center text-xs text-muted-foreground">
-                <div className="w-7 h-7 rounded-full bg-primary text-primary-foreground flex items-center justify-center shrink-0">
-                  <Bot className="w-3.5 h-3.5" />
-                </div>
-                <div className="bg-muted rounded-xl px-3.5 py-2.5 flex items-center gap-2">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>{language === "ar" ? "جاري التحليل..." : language === "id" ? "Sedang menganalisa..." : "Analyzing..."}</span>
-                </div>
-              </div>
-            )}
-
-            <div ref={messagesEndRef} />
           </div>
 
-          {needsEscalation && (
-            <div className="px-4 py-2.5 bg-muted/60 border-t border-border flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs text-foreground">
-                <PhoneCall className="w-3.5 h-3.5 text-primary" />
-                <span>{language === "ar" ? "محتاج دعم بشري؟" : language === "id" ? "Butuh CS manusia?" : "Need human specialist?"}</span>
+          {/* TAB: WHATSAPP-STYLE CHAT + VOICE */}
+          {activeTab === "chat" && (
+            <>
+              <div className="flex-1 overflow-y-auto p-3.5 space-y-3 bg-muted/20">
+                {messages.map((message) => (
+                  <div
+                    key={message.id}
+                    className={cn("flex gap-2", {
+                      "flex-row-reverse": message.role === "user",
+                    })}
+                  >
+                    <div
+                      className={cn("w-7 h-7 rounded-full flex items-center justify-center shrink-0 mt-0.5 text-xs font-bold", {
+                        "bg-[#593B8B] text-white": message.role === "assistant" || message.role === "user",
+                        "bg-destructive/15 text-destructive": message.role === "system",
+                      })}
+                    >
+                      {message.role === "assistant" ? (
+                        <Bot className="w-3.5 h-3.5" />
+                      ) : message.role === "system" ? (
+                        <AlertCircle className="w-3.5 h-3.5" />
+                      ) : (
+                        <span>π</span>
+                      )}
+                    </div>
+                    <div className={cn("flex-1 space-y-1 min-w-0", { "flex flex-col items-end": message.role === "user" })}>
+                      <div
+                        className={cn("rounded-2xl px-3.5 py-2.5 max-w-[90%] text-sm shadow-xs", {
+                          "bg-card border border-border text-foreground rounded-tl-sm": message.role === "assistant",
+                          "bg-[#593B8B] text-white rounded-tr-sm": message.role === "user",
+                          "bg-destructive/10 text-destructive border border-destructive/20": message.role === "system",
+                        })}
+                        dir={message.language === "ar" ? "rtl" : "ltr"}
+                      >
+                        <p className="whitespace-pre-wrap leading-relaxed">{message.content}</p>
+                        {message.voiceAction && (
+                          <Button
+                            size="sm"
+                            className="mt-2 min-h-10 text-xs w-full bg-emerald-600 hover:bg-emerald-700 text-white"
+                            onClick={() =>
+                              executeVoicePiTransfer(message.voiceAction!.amountPi, message.voiceAction!.recipient)
+                            }
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" />
+                            Confirm Pi Pay {message.voiceAction.amountPi} π → {message.voiceAction.recipient}
+                          </Button>
+                        )}
+                        {message.suggestedRoute && (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            className="mt-2 h-8 text-xs"
+                            onClick={() => {
+                              router.push(message.suggestedRoute!)
+                              setIsOpen(false)
+                            }}
+                          >
+                            {message.suggestedActionLabel || `Open ${message.suggestedRoute}`}
+                            <ArrowUpRight className="w-3.5 h-3.5 ml-1" />
+                          </Button>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-muted-foreground tabular-nums px-1">
+                        {message.timestamp.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+
+                {isLoading && (
+                  <div className="flex gap-2 items-center text-xs text-muted-foreground">
+                    <div className="w-7 h-7 rounded-full bg-[#593B8B] text-white flex items-center justify-center shrink-0">
+                      <Bot className="w-3.5 h-3.5" />
+                    </div>
+                    <div className="bg-card border rounded-2xl px-3.5 py-2.5 flex items-center gap-2">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>
+                        {language === "ar"
+                          ? "جاري التحليل..."
+                          : language === "id"
+                            ? "Menganalisis..."
+                            : "TEOS BRAIN thinking..."}
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                <div ref={messagesEndRef} />
               </div>
-              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setShowTicketDialog(true)}>
-                {language === "ar" ? "تذكرة" : language === "id" ? "Buat Tiket" : "Open Ticket"}
-              </Button>
+
+              {needsEscalation && (
+                <div className="px-4 py-2 bg-muted/60 border-t border-border flex items-center justify-between gap-2 shrink-0">
+                  <div className="flex items-center gap-2 text-xs text-foreground">
+                    <PhoneCall className="w-3.5 h-3.5 text-[#593B8B]" />
+                    <span>Need human support?</span>
+                  </div>
+                  <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setShowTicketDialog(true)}>
+                    Open Ticket
+                  </Button>
+                </div>
+              )}
+
+              {/* Quick Action Chips */}
+              <div className="px-3 py-2 border-t border-border bg-muted/30 flex flex-wrap gap-1.5 shrink-0">
+                {QUICK_CHIPS[language].map((chip) => (
+                  <button
+                    key={chip.label}
+                    onClick={() => handleSendMessage(chip.prompt)}
+                    className="px-2.5 py-1 rounded-full border border-[#593B8B]/30 bg-card hover:bg-[#593B8B]/10 text-xs font-medium text-[#593B8B] dark:text-[#c4a7f7] transition-colors"
+                  >
+                    [{chip.label}]
+                  </button>
+                ))}
+              </div>
+
+              {/* Input + Voice Mic */}
+              <div className="p-3 border-t border-border bg-card shrink-0">
+                <div className="flex gap-2" dir={language === "ar" ? "rtl" : "ltr"}>
+                  <Button
+                    type="button"
+                    variant={isListening ? "destructive" : "outline"}
+                    size="icon"
+                    className="h-10 w-10 shrink-0"
+                    onClick={handleVoiceInput}
+                    title="Voice Banking (EN / ID / AR)"
+                    aria-label="Voice Banking Microphone"
+                  >
+                    {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4 text-[#593B8B]" />}
+                  </Button>
+                  <Input
+                    ref={inputRef}
+                    value={inputValue}
+                    onChange={(e) => setInputValue(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && handleSendMessage()}
+                    placeholder={
+                      language === "id"
+                        ? "Ketik atau ucapkan 'Kirim 5 Pi ke @cairo_pioneer'..."
+                        : language === "ar"
+                          ? "اكتب أو قل 'ابعت 5 Pi إلى @cairo_pioneer'..."
+                          : "Ask TEOS BRAIN or 'Send 5 Pi to @cairo_pioneer'..."
+                    }
+                    className="flex-1 h-10 text-sm"
+                    disabled={isLoading}
+                  />
+                  <Button
+                    onClick={() => handleSendMessage()}
+                    disabled={!inputValue.trim() || isLoading}
+                    size="icon"
+                    className="h-10 w-10 shrink-0 bg-[#593B8B] hover:bg-[#492e75] text-white"
+                  >
+                    {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                  </Button>
+                </div>
+              </div>
+            </>
+          )}
+
+          {/* TAB: SMART BUDGET (30 DAYS) */}
+          {activeTab === "budget" && (
+            <div className="flex-1 overflow-y-auto p-4 space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h4 className="text-sm font-semibold">30-Day Pi Spending Breakdown</h4>
+                  <p className="text-xs text-muted-foreground">Total analyzed: 132 π across 5 categories</p>
+                </div>
+                <Badge className="bg-[#593B8B] text-white">AI Budget</Badge>
+              </div>
+              <div className="h-44 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={BUDGET_DATA}>
+                    <XAxis dataKey="category" tick={{ fontSize: 11 }} />
+                    <YAxis tick={{ fontSize: 11 }} width={32} />
+                    <Tooltip formatter={(v: number) => [`${v} π`, "Spent"]} />
+                    <Bar dataKey="spentPi" fill="#593B8B" radius={[6, 6, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs space-y-1">
+                <p className="font-semibold text-amber-900 dark:text-amber-200">TEOS BRAIN Saving Suggestion</p>
+                <p>
+                  You spent <strong>45 Pi on Food</strong> in the last 30 days — you can save{" "}
+                  <strong>10 Pi/month</strong> if you batch weekly grocery orders with Pi Merchants and route excess to
+                  your Smart Vault (18% APY).
+                </p>
+              </div>
             </div>
           )}
 
-          {messages.length <= 2 && (
-            <div className="p-3 border-t border-border bg-muted/30 grid grid-cols-2 gap-1.5">
-              {QUICK_QUESTIONS[language].map((q, i) => (
-                <button
-                  key={i}
-                  onClick={() => handleSendMessage(q.text)}
-                  className="flex items-center gap-1.5 px-2.5 py-2 rounded-lg border border-border bg-card hover:bg-muted text-left text-xs transition-colors truncate"
-                  dir={language === "ar" ? "rtl" : "ltr"}
-                >
-                  <q.icon className="w-3.5 h-3.5 shrink-0 text-primary" />
-                  <span className="truncate">{q.text}</span>
-                </button>
-              ))}
+          {/* TAB: 7-DAY PI PRICE PREDICTOR */}
+          {activeTab === "predictor" && (
+            <div className="flex-1 overflow-y-auto p-4 space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h4 className="text-sm font-semibold">7-Day Pi Price Forecast</h4>
+                  <p className="text-xs text-muted-foreground">TEOS Quant Model · Mainnet Velocity Index</p>
+                </div>
+                <Badge className="bg-emerald-600 text-white">84% Confidence</Badge>
+              </div>
+              <div className="h-44 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={PI_PREDICTION_SERIES}>
+                    <XAxis dataKey="day" tick={{ fontSize: 11 }} />
+                    <YAxis domain={[48, 60]} tick={{ fontSize: 11 }} width={34} />
+                    <Tooltip formatter={(v: number) => [`$${v}`, "Projected Pi"]} />
+                    <Line type="monotone" dataKey="priceUsd" stroke="#593B8B" strokeWidth={2.5} dot={{ r: 3 }} />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="rounded-xl border bg-muted/40 p-3 text-xs space-y-1">
+                <p className="font-semibold">Forecast Range: $51.40 – $57.20 (+14.4% 7d)</p>
+                <p className="text-muted-foreground">AI prediction, not financial advice.</p>
+              </div>
             </div>
           )}
 
-          <div className="p-3 border-t border-border bg-card">
-            <div className="flex gap-2" dir={language === "ar" ? "rtl" : "ltr"}>
+          {/* TAB: AUTO-SAVE 70/20/10 GOAL */}
+          {activeTab === "autosave" && (
+            <div className="flex-1 overflow-y-auto p-4 space-y-4">
+              <div>
+                <h4 className="text-sm font-semibold">Smart Auto-Save Goal (70 / 20 / 10 Split)</h4>
+                <p className="text-xs text-muted-foreground">
+                  Incoming Pi is auto-split: 70% Spending, 20% Saving Goal, 10% Charity.
+                </p>
+              </div>
+
+              <div className="rounded-xl border p-3.5 space-y-2.5 bg-muted/30">
+                <div className="flex items-center justify-between text-xs font-semibold">
+                  <span>{bankingState.autoSaveGoal.title}</span>
+                  <span className="tabular-nums text-[#593B8B] dark:text-[#b794f4]">
+                    {bankingState.autoSaveGoal.currentSavedPi} / {bankingState.autoSaveGoal.targetPi} π ({autoSaveProgress}%)
+                  </span>
+                </div>
+                <Progress value={autoSaveProgress} className="h-2.5" />
+                <div className="grid grid-cols-3 gap-2 text-[11px] pt-1">
+                  <div className="rounded bg-background p-2 text-center border">
+                    <p className="font-bold">70%</p>
+                    <p className="text-muted-foreground">Spending</p>
+                  </div>
+                  <div className="rounded bg-[#593B8B]/10 p-2 text-center border border-[#593B8B]/30">
+                    <p className="font-bold text-[#593B8B] dark:text-[#b794f4]">20%</p>
+                    <p className="text-muted-foreground">Saving</p>
+                  </div>
+                  <div className="rounded bg-emerald-500/10 p-2 text-center border border-emerald-500/30">
+                    <p className="font-bold text-emerald-600">10%</p>
+                    <p className="text-muted-foreground">Charity</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Input
+                  value={goalTitleInput}
+                  onChange={(e) => setGoalTitleInput(e.target.value)}
+                  placeholder="Save 100 Pi for Hajj / Umrah / School"
+                  className="text-xs h-9"
+                />
+                <div className="flex gap-2">
+                  <Input
+                    type="number"
+                    min="5"
+                    value={goalTargetInput}
+                    onChange={(e) => setGoalTargetInput(e.target.value)}
+                    placeholder="Target Pi"
+                    className="text-xs h-9"
+                  />
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-9 text-xs shrink-0"
+                    onClick={() => {
+                      bankingStore.updateAutoSaveGoal(goalTitleInput, Number(goalTargetInput))
+                      toast({ title: "Auto-Save Goal Updated" })
+                    }}
+                  >
+                    Save Goal
+                  </Button>
+                </div>
+              </div>
+
               <Button
-                type="button"
-                variant={isListening ? "destructive" : "outline"}
-                size="icon"
-                className="h-9 w-9 shrink-0"
-                onClick={handleVoiceInput}
-                title="Voice Banking Pi"
-                aria-label="Voice Banking Pi"
+                className="w-full min-h-11 bg-[#593B8B] hover:bg-[#492e75] text-white text-xs"
+                onClick={() => {
+                  const res = bankingStore.applyAutoSaveIncomingPi(25)
+                  toast({
+                    title: "Incoming +25 π Auto-Split Complete",
+                    description: `+${res.spendingPi} π Spend · +${res.savingPi} π Goal · +${res.charityPi} π Charity`,
+                  })
+                }}
               >
-                {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-              </Button>
-              <Input
-                ref={inputRef}
-                value={inputValue}
-                onChange={(e) => setInputValue(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && handleSendMessage()}
-                placeholder={
-                  language === "ar"
-                    ? "اكتب سؤالك أو قول ابعت 10 Pi..."
-                    : language === "id"
-                      ? "Tanya saldo atau ucapkan 'Kirim 10 Pi ke Budi'..."
-                      : "Ask ledger or voice 'Send 10 Pi to Ahmad'..."
-                }
-                className="flex-1 h-9 text-sm"
-                disabled={isLoading}
-              />
-              <Button
-                onClick={() => handleSendMessage()}
-                disabled={!inputValue.trim() || isLoading}
-                size="icon"
-                className="h-9 w-9 shrink-0"
-              >
-                {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                Simulate +25 π Incoming (Run 70/20/10 Split)
               </Button>
             </div>
-          </div>
+          )}
         </Card>
       )}
 

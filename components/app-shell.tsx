@@ -23,12 +23,19 @@ import {
   Sprout,
   HeartHandshake,
   Code2,
+  Send,
+  ShieldCheck,
+  FileCheck2,
+  Store,
+  AlertTriangle,
+  Megaphone,
 } from "lucide-react"
 import { useAuth } from "@/contexts/auth-context"
 import { Header } from "@/components/header"
 import { BottomNav } from "@/components/bottom-nav"
 import { SiteFooter } from "@/components/site-footer"
 import { Button } from "@/components/ui/button"
+import { useBankingStore } from "@/lib/banking-store"
 
 export function AppShell({
   children,
@@ -38,6 +45,7 @@ export function AppShell({
   founderMode?: boolean
 }) {
   const { user, logout, hasPermission } = useAuth()
+  const bankingState = useBankingStore()
   const pathname = usePathname()
   const router = useRouter()
 
@@ -52,7 +60,7 @@ export function AppShell({
 
   const navGroups = [
     {
-      heading: "Banking",
+      heading: "Banking & Payments",
       items: [
         {
           label: effectiveFounder ? "Founder Command" : isStaff ? "Compliance Hub" : "Overview",
@@ -61,14 +69,18 @@ export function AppShell({
           show: true,
         },
         { label: "Wallets & FX", href: "/wallets", icon: Wallet, show: true },
+        { label: "Global Remittance", href: "/remittance", icon: Send, show: true },
+        { label: "Business Suite", href: "/business", icon: Store, show: true },
         { label: "Transactions", href: "/transactions", icon: ArrowLeftRight, show: true },
         { label: "Deposit", href: "/deposit", icon: ArrowDownLeft, show: true },
         { label: "Withdraw", href: "/withdraw", icon: ArrowUpRight, show: true },
       ],
     },
     {
-      heading: "Pi Ecosystem",
+      heading: "Security & Ecosystem",
       items: [
+        { label: "TEOS Shield", href: "/security", icon: ShieldCheck, show: true },
+        { label: "Proof of Reserves", href: "/proof-of-reserves", icon: FileCheck2, show: true },
         { label: "Pi Academy", href: "/learn", icon: GraduationCap, show: true },
         { label: "RWA Marketplace", href: "/rwa", icon: Sprout, show: true },
         { label: "Social Impact", href: "/impact", icon: HeartHandshake, show: true },
@@ -179,8 +191,28 @@ export function AppShell({
       </aside>
 
       {/* Main Content Frame */}
-      <div className="flex-1 flex flex-col min-w-0 lg:pl-64 pb-16 lg:pb-0">
+      <div className="flex-1 flex flex-col min-w-0 lg:pl-64 pb-20 lg:pb-0">
         <Header founderMode={effectiveFounder} />
+        {(bankingState.platformControls?.maintenanceMode ||
+          bankingState.platformControls?.paymentsPaused ||
+          bankingState.shieldSecurity?.emergencyFrozenUntil) && (
+          <div className="bg-destructive/15 border-b border-destructive/30 px-4 py-2 text-xs text-destructive flex items-center justify-center gap-2 text-center font-medium">
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            <span>
+              {bankingState.shieldSecurity?.emergencyFrozenUntil
+                ? "TEOS Shield Emergency Lockdown is active — cards, vaults, and transfers are frozen for 24h."
+                : bankingState.platformControls.maintenanceMode
+                  ? `Maintenance Mode Active: ${bankingState.platformControls.pauseReason || "Scheduled core upgrade."}`
+                  : `Outbound Payments Paused: ${bankingState.platformControls.pauseReason || "Compliance review."}`}
+            </span>
+          </div>
+        )}
+        {bankingState.platformControls?.announcements?.[0] && (
+          <div className="bg-[#593B8B]/10 border-b border-[#593B8B]/20 px-4 py-1.5 text-xs text-foreground flex items-center justify-center gap-2 text-center">
+            <Megaphone className="h-3.5 w-3.5 text-[#593B8B] dark:text-[#b794f4] shrink-0" />
+            <span className="truncate max-w-4xl">{bankingState.platformControls.announcements[0].message}</span>
+          </div>
+        )}
         <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">{children}</main>
         <SiteFooter compact />
         <BottomNav founderMode={effectiveFounder} />

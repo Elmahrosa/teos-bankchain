@@ -49,8 +49,13 @@ import {
   CalendarClock,
   HandCoins,
   Fingerprint,
+  RefreshCw,
 } from "lucide-react"
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
+import { Skeleton } from "@/components/ui/skeleton"
+import { SmartVaultSection } from "@/components/dashboard/smart-vault-section"
+import { VirtualCardV2Section } from "@/components/dashboard/virtual-card-v2-section"
+import { SocialBankingSection } from "@/components/dashboard/social-banking-section"
 import { useToast } from "@/hooks/use-toast"
 
 export function ClientDashboardView() {
@@ -58,6 +63,13 @@ export function ClientDashboardView() {
   const router = useRouter()
   const { toast } = useToast()
   const state = useBankingStore()
+  const [hydrated, setHydrated] = useState(false)
+  const [refreshing, setRefreshing] = useState(false)
+  const [touchStartY, setTouchStartY] = useState<number | null>(null)
+
+  useEffect(() => {
+    setHydrated(true)
+  }, [])
 
   const [balanceVisible, setBalanceVisible] = useState(true)
   const [displayCurrency, setDisplayCurrency] = useState<"EGP" | "USD" | "SAR" | "PI">("EGP")
@@ -439,17 +451,52 @@ export function ClientDashboardView() {
 
   const t = labels[language]
 
-  if (isLoading || !isAuthenticated) {
+  const triggerPullRefresh = async () => {
+    if (refreshing) return
+    setRefreshing(true)
+    await handleLoadAdvisor()
+    setRefreshing(false)
+    toast({ title: "Ledger Synced", description: "Balances, Vault yields, and FX oracle refreshed." })
+  }
+
+  if (isLoading || !isAuthenticated || !hydrated) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="animate-spin w-8 h-8 border-4 border-primary border-t-transparent rounded-full" />
-      </div>
+      <AppShell>
+        <div className="space-y-5">
+          <Skeleton className="h-12 w-72" />
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <Skeleton className="lg:col-span-7 h-64 rounded-xl" />
+            <Skeleton className="lg:col-span-5 h-64 rounded-xl" />
+          </div>
+          <Skeleton className="h-56 w-full rounded-xl" />
+        </div>
+      </AppShell>
     )
   }
 
   return (
     <AppShell>
-      <div className="space-y-6" dir={language === "ar" ? "rtl" : "ltr"}>
+      <div
+        className="space-y-6"
+        dir={language === "ar" ? "rtl" : "ltr"}
+        onTouchStart={(e) => {
+          if (window.scrollY <= 4) setTouchStartY(e.touches[0]?.clientY ?? null)
+        }}
+        onTouchEnd={(e) => {
+          if (touchStartY !== null) {
+            const endY = e.changedTouches[0]?.clientY ?? touchStartY
+            if (endY - touchStartY > 75 && window.scrollY <= 4) {
+              triggerPullRefresh()
+            }
+          }
+          setTouchStartY(null)
+        }}
+      >
+        {refreshing && (
+          <div className="rounded-lg border border-[#593B8B]/30 bg-[#593B8B]/10 py-2 text-center text-xs font-medium text-[#593B8B] dark:text-[#c4a7f7]">
+            Syncing Pi Mainnet balances &amp; Vault yields...
+          </div>
+        )}
         {/* Top Row */}
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1">
@@ -495,6 +542,16 @@ export function ClientDashboardView() {
             >
               <Languages className="w-3.5 h-3.5 mr-1" />
               {language}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-9 bg-card text-xs"
+              onClick={triggerPullRefresh}
+              disabled={refreshing}
+            >
+              <RefreshCw className={`w-3.5 h-3.5 mr-1 ${refreshing ? "animate-spin" : ""}`} />
+              Sync
             </Button>
           </div>
         </div>
@@ -1056,6 +1113,11 @@ export function ClientDashboardView() {
             })}
           </CardContent>
         </Card>
+
+        {/* V2 Super Advanced Sections: Smart Vault + Virtual Card 2.0 + Social Banking */}
+        <SmartVaultSection />
+        <VirtualCardV2Section />
+        <SocialBankingSection />
       </div>
 
       {/* Quick Send Transfer Dialog */}

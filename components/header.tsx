@@ -29,10 +29,21 @@ import {
   Sprout,
   HeartHandshake,
   Code2,
+  Send,
+  ShieldCheck,
+  FileCheck2,
+  Store,
+  Monitor,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { useAuth } from "@/contexts/auth-context"
 import { NotificationService, type Notification } from "@/lib/notifications"
 
@@ -40,7 +51,7 @@ export function Header({ founderMode = false }: { founderMode?: boolean }) {
   const { user, logout, hasPermission } = useAuth()
   const router = useRouter()
   const pathname = usePathname()
-  const { resolvedTheme, setTheme } = useTheme()
+  const { theme, resolvedTheme, setTheme } = useTheme()
   const [mounted, setMounted] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [notifications, setNotifications] = useState<Notification[]>([])
@@ -69,6 +80,10 @@ export function Header({ founderMode = false }: { founderMode?: boolean }) {
       show: true,
     },
     { label: "Wallets & FX", href: "/wallets", icon: Wallet, show: true },
+    { label: "Global Remittance", href: "/remittance", icon: Send, show: true },
+    { label: "Business Suite", href: "/business", icon: Store, show: true },
+    { label: "TEOS Shield", href: "/security", icon: ShieldCheck, show: true },
+    { label: "Proof of Reserves", href: "/proof-of-reserves", icon: FileCheck2, show: true },
     { label: "Transactions", href: "/transactions", icon: ArrowLeftRight, show: true },
     { label: "Deposit", href: "/deposit", icon: ArrowDownLeft, show: true },
     { label: "Withdraw", href: "/withdraw", icon: ArrowUpRight, show: true },
@@ -169,21 +184,24 @@ export function Header({ founderMode = false }: { founderMode?: boolean }) {
           <span className="text-base font-bold tracking-tight text-foreground">TEOS BankChain</span>
         </Link>
 
-        <nav className="hidden lg:flex items-center gap-5 text-sm font-medium text-muted-foreground">
+        <nav className="hidden lg:flex items-center gap-4 text-sm font-medium text-muted-foreground">
           <Link href="/wallets" className="hover:text-foreground transition-colors whitespace-nowrap shrink-0">
             Wallets
+          </Link>
+          <Link href="/remittance" className="hover:text-foreground transition-colors whitespace-nowrap shrink-0">
+            Remittance
+          </Link>
+          <Link href="/business" className="hover:text-foreground transition-colors whitespace-nowrap shrink-0">
+            Business
           </Link>
           <Link href="/rwa" className="hover:text-foreground transition-colors whitespace-nowrap shrink-0">
             RWA
           </Link>
-          <Link href="/learn" className="hover:text-foreground transition-colors whitespace-nowrap shrink-0">
-            Academy
+          <Link href="/security" className="hover:text-foreground transition-colors whitespace-nowrap shrink-0">
+            Shield
           </Link>
-          <Link href="/developers" className="hover:text-foreground transition-colors whitespace-nowrap shrink-0">
-            Developers
-          </Link>
-          <Link href="/impact" className="hover:text-foreground transition-colors whitespace-nowrap shrink-0">
-            Impact
+          <Link href="/proof-of-reserves" className="hover:text-foreground transition-colors whitespace-nowrap shrink-0">
+            Reserves
           </Link>
         </nav>
       </div>
@@ -200,15 +218,34 @@ export function Header({ founderMode = false }: { founderMode?: boolean }) {
           </div>
         )}
         {mounted && (
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-9 w-9"
-            onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
-            aria-label="Toggle theme"
-          >
-            {resolvedTheme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="sm" className="h-9 px-2.5 gap-1.5" aria-label="Theme mode">
+                {theme === "system" ? (
+                  <Monitor className="h-4 w-4" />
+                ) : resolvedTheme === "dark" ? (
+                  <Moon className="h-4 w-4" />
+                ) : (
+                  <Sun className="h-4 w-4" />
+                )}
+                <span className="hidden sm:inline text-xs capitalize">{theme || "auto"}</span>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={() => setTheme("light")}>
+                <Sun className="h-4 w-4 mr-2" />
+                Light Mode
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setTheme("dark")}>
+                <Moon className="h-4 w-4 mr-2" />
+                Dark Mode
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setTheme("system")}>
+                <Monitor className="h-4 w-4 mr-2" />
+                Auto (System)
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         )}
 
         <Popover>

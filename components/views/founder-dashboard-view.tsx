@@ -7,6 +7,7 @@ import { AIComplianceAnalyst } from "@/components/ai-compliance-analyst"
 import { bankingStore, convertToEGP, useBankingStore } from "@/lib/banking-store"
 import { analyzeTreasuryPools } from "@/lib/engines/treasury-ai"
 import { DashboardExportService } from "@/lib/dashboard-export"
+import { FounderV2Command } from "@/components/dashboard/founder-v2-command"
 import {
   Users,
   DollarSign,
@@ -57,6 +58,7 @@ export function FounderDashboardView() {
         if (!res.ok) {
           setCookieVerified(false)
           router.replace("/founder-login")
+        } else {
           setCookieVerified(true)
           fetch("/api/founder/agents", { cache: "no-store" })
             .then((r) => (r.ok ? r.json() : null))
@@ -476,6 +478,27 @@ export function FounderDashboardView() {
                     </Button>
                   </div>
                 </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { pair: "PI/IDR", val: "314159" },
+                    { pair: "PI/EGP", val: "1545" },
+                    { pair: "PI/NGN", val: "78500" },
+                  ].map((preset) => (
+                    <Button
+                      key={preset.pair}
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-7 text-[11px]"
+                      onClick={() => {
+                        setManualPair(preset.pair)
+                        setManualRateVal(preset.val)
+                      }}
+                    >
+                      {preset.pair}: {Number(preset.val).toLocaleString()}
+                    </Button>
+                  ))}
+                </div>
                 {Object.keys(state.manualFxOverrides).length > 0 && (
                   <div className="flex items-center justify-between text-xs bg-muted p-2 rounded">
                     <span>Active Overrides: {JSON.stringify(state.manualFxOverrides)}</span>
@@ -669,6 +692,9 @@ export function FounderDashboardView() {
             </Tabs>
           </CardContent>
         </Card>
+
+        {/* V2 Founder Global Map, AI Insight, Announcements & Emergency Controls */}
+        <FounderV2Command />
 
         {/* Gemini AI Risk & Strategy Analyst */}
         <AIComplianceAnalyst
