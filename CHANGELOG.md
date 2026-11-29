@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `app/founder-dashboard/page.tsx`: removed client-side `localStorage`/RBAC access gating so access depends only on the server-verified cookie.
 - Rewrote `docs/FOUNDER_ACCESS.md` to describe the implemented flow and removed the founder username from it.
 - Added `tests/founder-access.test.mjs` and an `npm test` script covering missing, malformed, tampered, expired, and valid cookies on `/founder-dashboard` plus 401 for a guarded API route.
+- Removed the unused `zod` dependency.
+- Replaced `python-jose[cryptography]` with `PyJWT[crypto]==2.15.1` in `backend/requirements.txt` and migrated `backend/core/security.py` to PyJWT `encode`/`decode` and `InvalidTokenError`, because python-jose has no patched release for the reported advisories.
+- Upgraded `python-multipart` from `0.0.6` to `0.0.34`.
+- Upgraded the Capacitor packages in `mobile/ios/package.json` and `mobile/android/package.json` to 8.x and `@capgo/capacitor-native-biometric` to `^8.3.6`; replaced the unavailable `@capacitor-community/secure-storage` entry with `@aparajita/capacitor-secure-storage@^8.0.1`, which is the package the mobile code imports.
 
 ## [1.0.0] - 2025-12-02
 

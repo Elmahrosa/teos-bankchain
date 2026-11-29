@@ -9,14 +9,14 @@
     "run": "npm run sync && npx cap run ios"
   },
   "dependencies": {
-    "@capacitor/ios": "^5.5.0",
-    "@capacitor/core": "^5.5.0",
-    "@capacitor/keyboard": "^5.0.6",
-    "@capacitor/splash-screen": "^5.0.6",
-    "@capgo/capacitor-native-biometric": "^5.0.0",
-    "@capacitor-community/secure-storage": "^5.0.0"
+    "@capacitor/ios": "^8.6.3",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/keyboard": "^8.0.6",
+    "@capacitor/splash-screen": "^8.0.2",
+    "@capgo/capacitor-native-biometric": "^8.3.6",
+    "@aparajita/capacitor-secure-storage": "^8.0.1"
   },
   "devDependencies": {
-    "@capacitor/cli": "^5.5.0"
+    "@capacitor/cli": "^8.6.3"
   }
 }
