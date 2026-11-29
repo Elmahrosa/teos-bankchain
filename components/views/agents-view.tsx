@@ -54,7 +54,7 @@ export function AgentsView() {
         counterparty: activeAction.agent.name,
         rail: "agent_network",
         userId: user?.id,
-        userEmail: user?.email,
+        piUsername: user?.piUsername || "pioneer",
         userRole: user?.role,
       })
 

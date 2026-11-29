@@ -9,7 +9,6 @@ import { SiteFooter } from "@/components/site-footer"
 import {
   Building2,
   ShieldCheck,
-  Zap,
   Globe,
   Bot,
   CreditCard,
@@ -19,15 +18,16 @@ import {
   HeartHandshake,
   Code2,
   ArrowRight,
-  Cpu,
   WifiOff,
   Leaf,
+  Wallet,
+  FileText,
 } from "lucide-react"
 
 export function LandingView() {
   return (
     <div className="min-h-screen bg-background flex flex-col">
-      {/* Top Bar */}
+      {/* Top Bar: Login with Pi ONLY */}
       <header className="sticky top-0 z-30 border-b border-border bg-background/90 backdrop-blur">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
           <Link href="/" className="flex items-center gap-2.5">
@@ -36,11 +36,14 @@ export function LandingView() {
             </span>
             <div>
               <span className="font-bold text-base tracking-tight block leading-none">TEOS BankChain</span>
-              <span className="text-[11px] text-muted-foreground">Pi-Powered Global Banking Layer</span>
+              <span className="text-[11px] text-muted-foreground">Verified Pi Ecosystem App</span>
             </div>
           </Link>
 
           <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-muted-foreground">
+            <Link href="/whitepaper" className="hover:text-foreground transition-colors">
+              Whitepaper
+            </Link>
             <Link href="/developers" className="hover:text-foreground transition-colors">
               Developers
             </Link>
@@ -59,11 +62,18 @@ export function LandingView() {
           </nav>
 
           <div className="flex items-center gap-2.5">
-            <Button asChild variant="outline" size="sm" className="h-9 px-4">
-              <Link href="/login">Masuk</Link>
-            </Button>
-            <Button asChild size="sm" className="h-9 px-4">
-              <Link href="/login?mode=register">Daftar</Link>
+            <Badge
+              variant="outline"
+              className="hidden sm:inline-flex border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-xs"
+            >
+              <ShieldCheck className="w-3.5 h-3.5 mr-1" />
+              Verified Pi Ecosystem App
+            </Badge>
+            <Button asChild size="sm" className="h-9 px-4 font-semibold">
+              <Link href="/login">
+                <Wallet className="w-4 h-4 mr-1.5" />
+                Login with Pi
+              </Link>
             </Button>
           </div>
         </div>
@@ -79,32 +89,48 @@ export function LandingView() {
               transition={{ duration: 0.4 }}
               className="max-w-3xl space-y-6"
             >
-              <Badge variant="secondary" className="bg-primary/15 text-primary border-primary/30 px-3 py-1 text-xs">
-                Phase 1 + Phase 2 + Phase 3 Live · Quantum-Resistant &amp; ISO-20022
-              </Badge>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="secondary" className="bg-primary/15 text-primary border-primary/30 px-3 py-1 text-xs">
+                  Pi Core Team Compliant · Pi Auth Only
+                </Badge>
+                <Badge
+                  variant="outline"
+                  className="border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 px-3 py-1 text-xs"
+                >
+                  Verified Pi Ecosystem App
+                </Badge>
+              </div>
 
               <h1 className="text-3xl sm:text-5xl font-bold tracking-tight leading-tight">
-                The World&apos;s First <span className="text-primary">Pi-Powered</span> Global Banking Platform
+                The World&apos;s First <span className="text-primary">Pi-Powered</span> Global Banking Layer
               </h1>
 
               <p className="text-base sm:text-lg text-muted-foreground leading-relaxed max-w-2xl">
                 Unified multi-currency ledger across EGP, USD, SAR, and Pi Network Mainnet. Built with &lt;3 second
-                cross-border settlement, AES-256-GCM + ML-KEM-768 quantum encryption, GOD LOCK 3-way protection, and AI
+                cross-border settlement, AES-256-GCM + ML-KEM-768 quantum encryption, GOD LOCK protection, and AI
                 Treasury Autopilot.
               </p>
 
-              <div className="flex flex-wrap gap-3 pt-2">
+              {/* Hero CTAs: Login with Pi Wallet + Explore as Guest ONLY */}
+              <div className="flex flex-wrap items-center gap-3 pt-2">
                 <Button asChild size="lg" className="h-12 px-7 text-base font-semibold">
                   <Link href="/login">
-                    Masuk ke Akun
+                    <Wallet className="w-4 h-4 mr-2" />
+                    Login with Pi Wallet
                     <ArrowRight className="w-4 h-4 ml-2" />
                   </Link>
                 </Button>
-                <Button asChild variant="outline" size="lg" className="h-12 px-7 text-base bg-card">
-                  <Link href="/login?mode=register">Daftar Gratis</Link>
+                <Button asChild variant="outline" size="lg" className="h-12 px-6 text-sm bg-card">
+                  <Link href="/whitepaper">
+                    <FileText className="w-4 h-4 mr-2" />
+                    Explore as Guest — View Whitepaper
+                  </Link>
                 </Button>
-                <Button asChild variant="ghost" size="lg" className="h-12 px-5 text-sm">
-                  <Link href="/developers">Explore Pi Developer API</Link>
+                <Button asChild variant="ghost" size="lg" className="h-12 px-4 text-sm">
+                  <Link href="/impact">Impact</Link>
+                </Button>
+                <Button asChild variant="ghost" size="lg" className="h-12 px-4 text-sm">
+                  <Link href="/developers">Developers</Link>
                 </Button>
               </div>
 
@@ -130,11 +156,11 @@ export function LandingView() {
         <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 space-y-8">
           <div className="max-w-2xl space-y-2">
             <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
-              Military-Grade Banking Meets Pi Ecosystem Dominance
+              Military-Grade Banking Meets Pi Ecosystem Compliance
             </h2>
             <p className="text-sm sm:text-base text-muted-foreground">
-              Designed for retail Pioneers, cross-border merchants, regulators, and sovereign liquidity corridors across
-              Egypt, Saudi Arabia, Indonesia, and global markets.
+              Designed exclusively for Pi Network Pioneers across Egypt, Saudi Arabia, Indonesia, and global markets —
+              zero emails, zero passwords, 100% Pi Wallet identity.
             </p>
           </div>
 
@@ -148,7 +174,7 @@ export function LandingView() {
               {
                 icon: Lock,
                 title: "Quantum Security & GOD LOCK",
-                desc: "AES-256-GCM + ML-KEM-768 hybrid encryption, Zero-Knowledge Proof KYC, and 3-way approval on >50k EGP or >500 Pi.",
+                desc: "AES-256-GCM + ML-KEM-768 hybrid encryption, Pi KYC verification, and 3-way approval on >50k EGP or >500 Pi.",
               },
               {
                 icon: Bot,
@@ -196,7 +222,7 @@ export function LandingView() {
                   href: "/developers",
                   icon: Code2,
                   title: "Pi Developer Portal",
-                  sub: "10,000 free API calls/mo, Sandbox & ISO-20022 OpenAPI 3.1 docs",
+                  sub: "10,000 free API calls/mo tied to your Pi Username + OpenAPI 3.1 docs",
                 },
                 {
                   href: "/learn",

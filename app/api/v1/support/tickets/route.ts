@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server"
 interface StoredTicket {
   id: string
   name: string
-  email: string
+  piUsername: string
   priority: string
   category: string
   subject: string
@@ -24,10 +24,11 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json()
+    const rawHandle = String(body.piUsername || body.name || "pioneer").replace(/^@/, "").slice(0, 80)
     const ticket: StoredTicket = {
       id: `TKT-${Date.now().toString().slice(-8)}`,
-      name: String(body.name || "").slice(0, 120),
-      email: String(body.email || "").slice(0, 160),
+      name: String(body.name || rawHandle).slice(0, 120),
+      piUsername: rawHandle,
       priority: String(body.priority || "medium"),
       category: String(body.category || "general"),
       subject: String(body.subject || "").slice(0, 200),

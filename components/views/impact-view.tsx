@@ -3,6 +3,7 @@
 import type React from "react"
 import { useState } from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { AppShell } from "@/components/app-shell"
 import { useAuth } from "@/contexts/auth-context"
 import { bankingStore, useBankingStore } from "@/lib/banking-store"
@@ -18,6 +19,7 @@ import { useToast } from "@/hooks/use-toast"
 
 export function ImpactView() {
   const { isAuthenticated } = useAuth()
+  const router = useRouter()
   const state = useBankingStore()
   const { toast } = useToast()
 
@@ -30,6 +32,14 @@ export function ImpactView() {
 
   const handleDonate = (e: React.FormEvent) => {
     e.preventDefault()
+    if (!isAuthenticated) {
+      toast({
+        title: "Pi Login Required",
+        description: "Login with Pi Wallet to donate Pi and receive an immutable blockchain receipt.",
+      })
+      router.push("/login")
+      return
+    }
     const amt = Number.parseFloat(amountPi)
     if (!Number.isFinite(amt) || amt <= 0) return
     try {

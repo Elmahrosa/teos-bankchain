@@ -234,8 +234,8 @@ export function AuditView() {
                           </span>
                         </div>
                         <div className="flex flex-wrap items-center gap-2 mt-2">
-                          <Badge variant="secondary" className="text-xs">
-                            {log.userEmail}
+                          <Badge variant="secondary" className="text-xs font-mono">
+                            @{log.piUsername}
                           </Badge>
                           <Badge variant="outline" className="text-xs capitalize">
                             {log.userRole.replace(/_/g, " ")}

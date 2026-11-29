@@ -28,6 +28,14 @@ export function DevelopersView() {
   const [testing, setTesting] = useState(false)
 
   const handleGenerateKey = () => {
+    if (!isAuthenticated) {
+      toast({
+        title: "Pi Login Required",
+        description: "Login with Pi to generate API Key. Your API Key is tied to your Pi Username.",
+        variant: "destructive",
+      })
+      return
+    }
     const { key, rawSecret } = bankingStore.createDeveloperKey(appName || "Pi Commerce App", env)
     setCreatedRawKey(rawSecret)
     setAppName("")
@@ -129,28 +137,43 @@ export function DevelopersView() {
               <Key className="w-4 h-4 text-primary" />
               API Key Generator (10,000 Free Calls)
             </CardTitle>
-            <CardDescription>Generate instant credentials for Pi checkout &amp; FX swap APIs</CardDescription>
+            <CardDescription>
+              Login with Pi to generate API Key. Your API Key is tied to your Pi Username.
+            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="space-y-1.5">
-              <Label className="text-xs">App Name</Label>
-              <Input placeholder="e.g., Cairo Pi Store" value={appName} onChange={(e) => setAppName(e.target.value)} />
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs">Environment</Label>
-              <Select value={env} onValueChange={(v) => setEnv(v as any)}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="sandbox">Sandbox (Free Testing)</SelectItem>
-                  <SelectItem value="mainnet">Mainnet (Production Bridge)</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <Button onClick={handleGenerateKey} className="w-full">
-              Generate API Key
-            </Button>
+            {isAuthenticated ? (
+              <>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">App Name</Label>
+                  <Input placeholder="e.g., Cairo Pi Store" value={appName} onChange={(e) => setAppName(e.target.value)} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Environment</Label>
+                  <Select value={env} onValueChange={(v) => setEnv(v as any)}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="sandbox">Sandbox (Free Testing)</SelectItem>
+                      <SelectItem value="mainnet">Mainnet (Production Bridge)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <Button onClick={handleGenerateKey} className="w-full">
+                  Generate API Key
+                </Button>
+              </>
+            ) : (
+              <div className="rounded-lg border border-primary/25 bg-primary/5 p-4 space-y-3 text-xs">
+                <p className="font-medium text-foreground">
+                  Login with Pi to generate API Key. Your API Key is tied to your Pi Username.
+                </p>
+                <Button asChild className="w-full">
+                  <Link href="/login">Login with Pi Wallet</Link>
+                </Button>
+              </div>
+            )}
 
             {createdRawKey && (
               <div className="p-3 rounded-lg border bg-emerald-500/10 text-xs space-y-1">

@@ -52,7 +52,7 @@ export function WithdrawView() {
         counterparty: accountNumber.trim(),
         rail,
         userId: user?.id,
-        userEmail: user?.email,
+        piUsername: user?.piUsername || "pioneer",
         userRole: user?.role,
       })
 

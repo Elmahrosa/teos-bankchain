@@ -15,7 +15,7 @@ export function AboutView() {
           <Button asChild variant="ghost" size="sm">
             <Link href="/login">
               <ArrowLeft className="h-4 w-4 mr-1.5" />
-              Back to Sign In
+              Back to Pi Login
             </Link>
           </Button>
           <Button asChild variant="outline" size="sm">
@@ -70,12 +70,12 @@ export function AboutView() {
             },
             {
               icon: Lock,
-              title: "Pi-Powered Identity",
+              title: "Pi-Powered Identity Only",
               items: [
-                "Seamless Pi Browser integration",
-                "Biometric authentication (Face ID/Fingerprint)",
-                "MFA guardrails for high-value settlements",
-                "Encrypted sessions with auto-timeout",
+                "100% Pi Network Auth inside Pi Browser (no email, no Google)",
+                "Pi Network KYC + ZK-KYC privacy proofs",
+                "MFA & Founder PIN / 0.001 Pi verification",
+                "HttpOnly HMAC-signed sessions",
               ],
             },
             {

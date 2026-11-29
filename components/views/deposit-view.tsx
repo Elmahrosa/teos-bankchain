@@ -50,7 +50,7 @@ export function DepositView() {
         description: `${method.replace("_", " ")} deposit`,
         rail,
         userId: user?.id,
-        userEmail: user?.email,
+        piUsername: user?.piUsername || "pioneer",
         userRole: user?.role,
       })
 

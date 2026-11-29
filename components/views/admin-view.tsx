@@ -27,7 +27,10 @@ import { useToast } from "@/hooks/use-toast"
 const INITIAL_USERS: User[] = [
   {
     id: "user_001",
-    email: "admin@teosbank.eg",
+    piUid: "pi_uid_admin_001",
+    piUsername: "teos_admin",
+    piWalletAddress: "GTEOSADMIN777777777777777777777777777777777777777777777",
+    kycStatus: "verified",
     name: "Mohamed Ahmed",
     role: "bank_admin",
     permissions: ROLE_PERMISSIONS.bank_admin,
@@ -37,7 +40,10 @@ const INITIAL_USERS: User[] = [
   },
   {
     id: "user_002",
-    email: "compliance@teosbank.eg",
+    piUid: "pi_uid_compliance_002",
+    piUsername: "teos_compliance",
+    piWalletAddress: "GTEOSCOMPL777777777777777777777777777777777777777777777",
+    kycStatus: "verified",
     name: "Fatima Hassan",
     role: "compliance_officer",
     permissions: ROLE_PERMISSIONS.compliance_officer,
@@ -47,7 +53,10 @@ const INITIAL_USERS: User[] = [
   },
   {
     id: "user_003",
-    email: "ops@teosbank.eg",
+    piUid: "pi_uid_ops_003",
+    piUsername: "teos_ops",
+    piWalletAddress: "GTEOSOPS77777777777777777777777777777777777777777777777",
+    kycStatus: "verified",
     name: "Ahmed Ali",
     role: "operations",
     permissions: ROLE_PERMISSIONS.operations,
@@ -57,7 +66,10 @@ const INITIAL_USERS: User[] = [
   },
   {
     id: "user_004",
-    email: "business@teosbank.eg",
+    piUid: "pi_uid_biz_004",
+    piUsername: "cairo_merchant",
+    piWalletAddress: "GTEOSBIZ77777777777777777777777777777777777777777777777",
+    kycStatus: "verified",
     name: "Sarah Ibrahim",
     role: "business",
     permissions: ROLE_PERMISSIONS.business,
@@ -91,12 +103,12 @@ export function AdminView() {
   const pendingApprovals = state.transactions.filter((t) => t.status === "pending")
 
   const handleApprove = (transactionId: string) => {
-    bankingStore.approveTransaction(transactionId, user?.role || "bank_admin", user?.email || "admin@teosbank.eg")
+    bankingStore.approveTransaction(transactionId, user?.role || "bank_admin", user?.piUsername || "teos_admin")
     toast({ title: "Transaction Approved", description: `Transaction ${transactionId} settled and logged.` })
   }
 
   const handleReject = (transactionId: string) => {
-    bankingStore.rejectTransaction(transactionId, user?.role || "bank_admin", user?.email || "admin@teosbank.eg")
+    bankingStore.rejectTransaction(transactionId, user?.role || "bank_admin", user?.piUsername || "teos_admin")
     toast({ title: "Transaction Rejected", description: `Reserved funds released for ${transactionId}.` })
   }
 
@@ -258,7 +270,7 @@ export function AdminView() {
                 <CardContent className="p-4 flex items-center justify-between gap-4">
                   <div className="min-w-0">
                     <h3 className="font-semibold truncate">{u.name}</h3>
-                    <p className="text-sm text-muted-foreground truncate">{u.email}</p>
+                    <p className="text-sm text-muted-foreground font-mono truncate">@{u.piUsername}</p>
                     <div className="flex flex-wrap gap-2 mt-2">
                       <Badge variant="outline" className="text-xs capitalize">
                         {u.role.replace("_", " ")}
@@ -332,8 +344,8 @@ export function AdminView() {
                 <Input value={selectedUser.name} disabled />
               </div>
               <div className="space-y-1.5">
-                <Label>Email</Label>
-                <Input value={selectedUser.email} disabled />
+                <Label>Pi Username</Label>
+                <Input value={`@${selectedUser.piUsername}`} disabled />
               </div>
               <div className="space-y-1.5">
                 <Label>Role</Label>

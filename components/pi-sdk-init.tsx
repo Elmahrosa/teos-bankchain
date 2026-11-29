@@ -12,11 +12,11 @@ export function PiSdkInit() {
 
       if (pi) {
         handled = true
-        const inPiBrowser = /PiBrowser/i.test(navigator.userAgent) || !!pi.environment
+        const sandbox = process.env.NEXT_PUBLIC_PI_SANDBOX === "true"
 
-        if (inPiBrowser && typeof pi.init === "function" && !(window as any).PI_READY && !pi.initialized) {
+        if (typeof pi.init === "function" && !(window as any).PI_READY && !pi.initialized) {
           try {
-            const result = pi.init({ version: "2.0", sandbox: true })
+            const result = pi.init({ version: "2.0", sandbox })
             ;(window as any).PI_READY = true
             if (result && typeof result.catch === "function") {
               result.catch(() => {

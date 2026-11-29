@@ -31,7 +31,7 @@ export function SupportTicketDialog({
   const [error, setError] = useState<string>("")
   const [formData, setFormData] = useState({
     name: "",
-    email: "",
+    piUsername: "",
     priority: "medium",
     category: "general",
     subject: "",
@@ -84,7 +84,7 @@ export function SupportTicketDialog({
         onOpenChange(false)
         setFormData({
           name: "",
-          email: "",
+          piUsername: "",
           priority: "medium",
           category: "general",
           subject: "",
@@ -160,14 +160,14 @@ export function SupportTicketDialog({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="email">{isArabic ? "البريد الإلكتروني" : "Email"}</Label>
+              <Label htmlFor="piUsername">{isArabic ? "اسم مستخدم Pi" : "Pi Username"}</Label>
               <Input
-                id="email"
-                type="email"
+                id="piUsername"
+                type="text"
                 required
-                value={formData.email}
-                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                placeholder={isArabic ? "بريدك الإلكتروني" : "your@email.com"}
+                value={formData.piUsername}
+                onChange={(e) => setFormData({ ...formData, piUsername: e.target.value })}
+                placeholder="@pioneer_username"
               />
             </div>
           </div>

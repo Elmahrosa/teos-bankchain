@@ -38,7 +38,7 @@ export function DashboardView() {
   }, [isAuthenticated, isLoading, router])
 
   useEffect(() => {
-    if (user && (user.role === "individual" || user.role === "business")) {
+    if (user && (user.role === "user" || user.role === "individual" || user.role === "business")) {
       router.push("/client-dashboard")
     }
   }, [user, router])
@@ -48,7 +48,7 @@ export function DashboardView() {
     AuditService.logEvent({
       eventType: "config_changed",
       userId: user?.id || "staff",
-      userEmail: user?.email || "compliance@teosbank.eg",
+      piUsername: user?.piUsername || "compliance_pi",
       userRole: user?.role || "compliance_officer",
       resourceId: alertId,
       resourceType: "compliance_alert",

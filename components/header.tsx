@@ -135,17 +135,24 @@ export function Header({ founderMode = false }: { founderMode?: boolean }) {
             </nav>
             {(user || effectiveFounder) && (
               <div className="p-4 border-t border-border space-y-3">
-                <div className="text-xs">
+                <div className="text-xs space-y-0.5">
                   <p className="font-semibold text-foreground truncate">
-                    {effectiveFounder ? "Executive Founder" : user?.name}
+                    {user?.piUsername ? `@${user.piUsername}` : effectiveFounder ? "Founder Pi Session" : "Pi Pioneer"}
                   </p>
+                  {user?.piWalletAddress && (
+                    <p className="font-mono text-[11px] text-muted-foreground truncate">
+                      {user.piWalletAddress.length > 18
+                        ? `${user.piWalletAddress.slice(0, 8)}…${user.piWalletAddress.slice(-6)}`
+                        : user.piWalletAddress}
+                    </p>
+                  )}
                   <p className="text-muted-foreground capitalize">
-                    {effectiveFounder ? "Founder (Cookie Verified)" : user?.role.replace("_", " ")}
+                    {effectiveFounder ? "Founder · Pi 2FA Verified" : `${user?.role.replace("_", " ")} · Pi Auth`}
                   </p>
                 </div>
                 <Button variant="outline" size="sm" className="w-full justify-start" onClick={handleLogout}>
                   <LogOut className="h-4 w-4 mr-2" />
-                  Sign Out
+                  Disconnect Pi
                 </Button>
               </div>
             )}
@@ -182,6 +189,16 @@ export function Header({ founderMode = false }: { founderMode?: boolean }) {
       </div>
 
       <div className="flex items-center gap-2 shrink-0">
+        {user && (
+          <div className="hidden md:flex items-center gap-2 rounded-lg border bg-muted/40 px-2.5 py-1 text-xs">
+            <span className="font-semibold text-foreground">@{user.piUsername}</span>
+            {user.piWalletAddress && (
+              <span className="font-mono text-[11px] text-muted-foreground">
+                {user.piWalletAddress.slice(0, 6)}…{user.piWalletAddress.slice(-4)}
+              </span>
+            )}
+          </div>
+        )}
         {mounted && (
           <Button
             variant="ghost"

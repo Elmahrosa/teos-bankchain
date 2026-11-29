@@ -1,25 +1,26 @@
 "use client"
 
 import type React from "react"
-import { createContext, useContext, useState, useEffect } from "react"
-import { AuthService, type User, type AuthToken, type UserRole } from "@/lib/auth"
+import { createContext, useContext, useState, useEffect, useCallback } from "react"
+import { AuthService, buildUserFromPiProfile, type User } from "@/lib/auth"
 import { AuditService } from "@/lib/audit"
 
-interface LoginOptions {
-  useBiometric?: boolean
-  usePiBrowser?: boolean
-  mfaCode?: string
-  piAccessToken?: string
-  piUid?: string
-  demoRole?: UserRole
+interface PiAuthInput {
+  accessToken: string
+  uid?: string
+  username?: string
+  walletAddress?: string
+  kycStatus?: "verified" | "pending" | "unverified"
+  sandboxTest?: boolean
 }
 
 interface AuthContextType {
   user: User | null
-  token: AuthToken | null
   isAuthenticated: boolean
   isLoading: boolean
-  login: (email: string, password: string, options?: LoginOptions) => Promise<{ requiresMFA?: boolean } | undefined>
+  founderUnlocked: boolean
+  loginWithPi: (input: PiAuthInput) => Promise<{ user: User; redirectUrl: string; isNew: boolean }>
+  refreshSession: () => Promise<User | null>
   logout: () => Promise<void>
   hasPermission: (permission: string) => boolean
 }
@@ -28,72 +29,88 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
-  const [token, setToken] = useState<AuthToken | null>(null)
+  const [founderUnlocked, setFounderUnlocked] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
 
-  useEffect(() => {
-    // Load auth state from storage on mount
-    const savedToken = AuthService.getToken()
-    const savedUser = AuthService.getUser()
-
-    if (savedToken && savedUser && AuthService.isTokenValid(savedToken)) {
-      setToken(savedToken)
-      setUser(savedUser)
+  const refreshSession = useCallback(async (): Promise<User | null> => {
+    try {
+      AuthService.clearLegacyLocalTokens()
+      const res = await fetch("/api/pi/session", { cache: "no-store" })
+      if (!res.ok) {
+        setUser(null)
+        setFounderUnlocked(false)
+        return null
+      }
+      const data = await res.json()
+      if (!data?.authenticated || !data?.user) {
+        setUser(null)
+        setFounderUnlocked(false)
+        return null
+      }
+      const hydrated = buildUserFromPiProfile(data.user)
+      setUser(hydrated)
+      setFounderUnlocked(Boolean(data.founderUnlocked))
+      return hydrated
+    } catch {
+      setUser(null)
+      setFounderUnlocked(false)
+      return null
     }
-
-    setIsLoading(false)
   }, [])
 
-  const login = async (email: string, password: string, options?: LoginOptions) => {
-    const result = await AuthService.login(email, password, options)
+  useEffect(() => {
+    refreshSession().finally(() => setIsLoading(false))
+  }, [refreshSession])
 
-    // If MFA is required, return early without saving auth
-    if (result.requiresMFA) {
-      return { requiresMFA: true }
+  const loginWithPi = async (input: PiAuthInput) => {
+    const res = await fetch("/api/pi/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    })
+
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) {
+      throw new Error(data.error || "Pi Wallet authentication failed")
     }
 
-    const { token: newToken, user: newUser } = result
-    AuthService.saveAuth(newToken, newUser)
-    setToken(newToken)
-    setUser(newUser)
+    const hydrated = buildUserFromPiProfile(data.user)
+    setUser(hydrated)
 
     await AuditService.logEvent({
       eventType: "user_login",
-      userId: newUser.id,
-      userEmail: newUser.email,
-      userRole: newUser.role,
-      action: `User ${newUser.email} logged in successfully`,
+      userId: hydrated.piUid,
+      piUsername: `@${hydrated.piUsername}`,
+      userRole: hydrated.role,
+      action: `@${hydrated.piUsername} authenticated via Pi Network SDK`,
       metadata: {
         loginTime: new Date().toISOString(),
-        authMethod: options?.useBiometric
-          ? "biometric"
-          : options?.usePiBrowser
-            ? "pi_browser"
-            : options?.mfaCode
-              ? "password_mfa"
-              : options?.piAccessToken && options?.piUid
-                ? "pi_access_token"
-                : "password",
+        authMethod: "pi_network_sdk",
+        isNewProfile: Boolean(data.isNew),
       },
     })
 
-    return undefined
+    return {
+      user: hydrated,
+      redirectUrl: data.redirectUrl || "/client-dashboard",
+      isNew: Boolean(data.isNew),
+    }
   }
 
   const logout = async () => {
     if (user) {
       await AuditService.logEvent({
         eventType: "user_logout",
-        userId: user.id,
-        userEmail: user.email,
+        userId: user.piUid,
+        piUsername: `@${user.piUsername}`,
         userRole: user.role,
-        action: `User ${user.email} logged out`,
+        action: `@${user.piUsername} disconnected Pi session`,
       })
     }
 
     await AuthService.logout()
-    setToken(null)
     setUser(null)
+    setFounderUnlocked(false)
   }
 
   const hasPermission = (permission: string) => {
@@ -104,10 +121,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     <AuthContext.Provider
       value={{
         user,
-        token,
-        isAuthenticated: !!user && !!token,
+        isAuthenticated: !!user,
         isLoading,
-        login,
+        founderUnlocked,
+        loginWithPi,
+        refreshSession,
         logout,
         hasPermission,
       }}

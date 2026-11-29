@@ -37,12 +37,15 @@ export default function TermsPage() {
           </section>
 
           <section className="mb-8">
-            <h2 className="text-2xl font-semibold mb-4">2. Eligibility &amp; ZK-KYC Account Requirements</h2>
-            <p className="mb-3">To use TEOS BankChain, you must:</p>
+            <h2 className="text-2xl font-semibold mb-4">2. Eligibility, Pi Auth Only &amp; Pi Network KYC</h2>
+            <p className="mb-3">
+              We do NOT collect Google data, Email addresses, or passwords. We only store Pi UID, Pi Username, Pi
+              Wallet Address as provided by Pi Network with user consent. To use TEOS BankChain, you must:
+            </p>
             <ul className="list-disc pl-6 space-y-2">
-              <li>Be at least 18 years old (verifiable via Zero-Knowledge Proof KYC without exposing raw national ID)</li>
-              <li>Have a verified Pi Network account</li>
-              <li>Complete KYC / ZK-KYC verification and ongoing AML screening</li>
+              <li>Authenticate exclusively via Pi Network SDK inside Pi Browser (no email/password or Google accounts)</li>
+              <li>Verify KYC via Pi Network KYC alongside privacy-preserving Zero-Knowledge Proof KYC (ZK-KYC)</li>
+              <li>Be at least 18 years old</li>
               <li>Comply with Central Bank of Egypt (CBE), Financial Intelligence Unit (FIU), and MENA financial rules</li>
             </ul>
           </section>

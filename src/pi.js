@@ -2,27 +2,66 @@ export function isPiBrowser() {
   return typeof window !== "undefined" && !!window.Pi && window.PI_READY;
 }
 
-// The Pi CDN script also loads in normal desktop browsers, so require a real
-// Pi Browser signal before calling any SDK method that opens a wallet UI.
+// Require a Pi Browser environment signal before invoking wallet authentication UI.
 export function isPiBrowserEnvironment() {
   if (!isPiBrowser()) return false;
   if (typeof navigator === "undefined") return false;
   return /PiBrowser|Pi Network/i.test(navigator.userAgent) || !!window.Pi.environment;
 }
+
+export async function onIncompletePaymentFound(payment) {
+  try {
+    await fetch("/api/pi/complete-payment", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ payment }),
+    });
+  } catch {
+    // Retry on next Pi authentication cycle
+  }
+}
+
 export async function piLogin() {
   if (!isPiBrowser()) throw new Error("Not in Pi Browser");
-  const auth = await window.Pi.authenticate(['username','payments'], (p)=>console.log(p));
+  const auth = await window.Pi.authenticate(
+    ["username", "payments", "wallet_address"],
+    onIncompletePaymentFound
+  );
   return auth;
 }
-export async function piPay(amount, memo) {
+
+export async function piPay(amount, memo, extraMetadata = {}) {
   if (!isPiBrowser()) throw new Error("Not in Pi Browser");
-  return window.Pi.createPayment(
-    { amount, memo, metadata: { app: "teos-bankchain" } },
-    {
-      onReadyForServerApproval: (id)=>console.log("approve", id),
-      onReadyForServerCompletion: (id,tx)=>console.log("complete", id, tx),
-      onCancel: (id)=>console.log("cancel", id),
-      onError: (e)=>console.log("error", e)
-    }
-  );
+  return new Promise((resolve, reject) => {
+    window.Pi.createPayment(
+      { amount, memo, metadata: { app: "teos-bankchain", ...extraMetadata } },
+      {
+        onReadyForServerApproval: async (paymentId) => {
+          try {
+            await fetch("/api/pi/complete-payment", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ paymentId, stage: "approval" }),
+            });
+          } catch {
+            // handled by server
+          }
+        },
+        onReadyForServerCompletion: async (paymentId, txid) => {
+          try {
+            await fetch("/api/pi/complete-payment", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ paymentId, txid }),
+            });
+            resolve({ paymentId, txid });
+          } catch (err) {
+            reject(err);
+          }
+        },
+        onCancel: () => reject(new Error("Payment cancelled")),
+        onError: (e) => reject(e || new Error("Pi payment error")),
+      }
+    );
+  });
 }

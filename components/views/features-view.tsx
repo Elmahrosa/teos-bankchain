@@ -29,7 +29,7 @@ export function FeaturesView() {
           <Button asChild variant="ghost" size="sm">
             <Link href="/login">
               <ArrowLeft className="h-4 w-4 mr-1.5" />
-              Back to Sign In
+              Back to Pi Login
             </Link>
           </Button>
           <Button asChild variant="outline" size="sm">
@@ -218,16 +218,16 @@ export function FeaturesView() {
 
         <Card className="bg-primary/5 border-primary/20">
           <CardContent className="py-8 text-center space-y-4">
-            <h2 className="text-2xl font-bold">Ready to Get Started?</h2>
+            <h2 className="text-2xl font-bold">Ready to Connect?</h2>
             <p className="text-muted-foreground max-w-2xl mx-auto">
-              Launch the interactive TEOS BankChain sandbox or contact our institutional partnerships team.
+              Connect your Pi Network Wallet inside Pi Browser — no email, password, or Google account required.
             </p>
             <div className="flex flex-col sm:flex-row gap-3 justify-center pt-2">
               <Button asChild>
-                <Link href="/login">Launch Interactive Demo</Link>
+                <Link href="/login">Login with Pi Wallet</Link>
               </Button>
               <Button asChild variant="outline">
-                <a href="mailto:ayman@teosegypt.com">Contact Sales</a>
+                <Link href="/whitepaper">Read Whitepaper</Link>
               </Button>
             </div>
           </CardContent>

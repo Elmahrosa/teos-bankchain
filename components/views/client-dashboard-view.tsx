@@ -120,7 +120,7 @@ export function ClientDashboardView() {
   }, [isAuthenticated, isLoading, router])
 
   useEffect(() => {
-    if (user && user.role !== "individual" && user.role !== "business" && user.role !== "agent") {
+    if (user && user.role !== "user" && user.role !== "individual" && user.role !== "business" && user.role !== "agent") {
       router.push("/dashboard")
     }
   }, [user, router])
@@ -331,7 +331,7 @@ export function ClientDashboardView() {
         counterparty: transferForm.recipient,
         rail: transferForm.currency === "PI" ? "pi_network" : "bank_transfer",
         userId: user?.id,
-        userEmail: user?.email,
+        piUsername: user?.piUsername || "pioneer",
         userRole: user?.role,
       })
 
@@ -454,9 +454,12 @@ export function ClientDashboardView() {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1">
             <h1 className="text-2xl font-bold tracking-tight">
-              {t.welcome}, {user?.name}
+              {t.welcome}, @{user?.piUsername || user?.name}
             </h1>
-            <p className="text-sm text-muted-foreground">{t.overview}</p>
+            <p className="text-sm text-muted-foreground">
+              {t.overview}
+              {user?.piWalletAddress ? ` · Wallet: ${user.piWalletAddress}` : ""}
+            </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Badge
@@ -847,13 +850,25 @@ export function ClientDashboardView() {
                 <div className="flex items-center gap-3">
                   <ShieldCheck className="w-4 h-4 text-emerald-600" />
                   <div>
-                    <p className="text-sm font-medium">ZK-KYC Proof ({state.zkKyc.country})</p>
-                    <p className="text-xs text-muted-foreground font-mono">{state.zkKyc.commitmentHash.slice(0, 18)}…</p>
+                    <p className="text-sm font-medium">
+                      {user?.kycStatus === "verified" ? "KYC Status: Verified via Pi Network" : "Pi Network KYC Pending"}
+                    </p>
+                    <p className="text-xs text-muted-foreground font-mono">
+                      ZK-KYC ({state.zkKyc.country}) · {state.zkKyc.commitmentHash.slice(0, 16)}…
+                    </p>
                   </div>
                 </div>
-                <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setZkDialogOpen(true)}>
-                  Prove Age&gt;18
-                </Button>
+                {user?.kycStatus === "verified" ? (
+                  <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setZkDialogOpen(true)}>
+                    Prove Age&gt;18
+                  </Button>
+                ) : (
+                  <Button asChild size="sm" variant="outline" className="h-7 text-xs">
+                    <a href="https://minepi.com" target="_blank" rel="noopener noreferrer">
+                      Complete Pi KYC in Pi App
+                    </a>
+                  </Button>
+                )}
               </div>
 
               <div className="flex items-center justify-between p-3 border rounded-lg">

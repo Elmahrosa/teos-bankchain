@@ -4,20 +4,25 @@ import type React from "react"
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
+import { useAuth } from "@/contexts/auth-context"
 import { getClientDeviceFingerprint } from "@/lib/quantum-crypto"
+import { isPiBrowser, isPiBrowserEnvironment, piLogin, piPay } from "@/src/pi"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { SiteFooter } from "@/components/site-footer"
-import { Crown, Lock, User, Shield, ArrowLeft, Smartphone, KeyRound } from "lucide-react"
+import { Crown, Shield, ArrowLeft, Smartphone, KeyRound, Wallet, Coins } from "lucide-react"
 
 export function FounderLoginView() {
   const router = useRouter()
-  const [username, setUsername] = useState("")
-  const [password, setPassword] = useState("")
-  const [totpCode, setTotpCode] = useState("")
+  const { user, loginWithPi, isLoading: authLoading } = useAuth()
+
+  const [pin, setPin] = useState("")
+  const [pinConfigured, setPinConfigured] = useState(true)
+  const [isFounderPi, setIsFounderPi] = useState<boolean | null>(null)
   const [deviceFp, setDeviceFp] = useState("dev_terminal")
   const [error, setError] = useState("")
   const [isLoading, setIsLoading] = useState(false)
@@ -26,7 +31,58 @@ export function FounderLoginView() {
     setDeviceFp(getClientDeviceFingerprint().fingerprint)
   }, [])
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const inspectFounderPiStatus = async () => {
+    try {
+      const res = await fetch("/api/auth/founder-login", { cache: "no-store" })
+      if (!res.ok) return
+      const data = await res.json()
+      setPinConfigured(Boolean(data.pinConfigured))
+      if (data.piAuthenticated && !data.isFounderIdentity) {
+        await fetch("/api/audit/unauthorized", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ path: "/founder-dashboard" }),
+        }).catch(() => {})
+        router.replace("/client-dashboard")
+        return
+      }
+      setIsFounderPi(Boolean(data.isFounderIdentity))
+    } catch {
+      // ignore
+    }
+  }
+
+  useEffect(() => {
+    if (!authLoading) {
+      inspectFounderPiStatus()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authLoading, user?.piUid])
+
+  const handleConnectFounderPi = async () => {
+    setError("")
+    setIsLoading(true)
+    try {
+      if (!isPiBrowser() || !isPiBrowserEnvironment()) {
+        setError("Open TEOS inside Pi Browser to authenticate your Founder Pi identity.")
+        return
+      }
+      const auth = await piLogin()
+      await loginWithPi({
+        accessToken: auth.accessToken,
+        uid: auth.user?.uid,
+        username: auth.user?.username,
+        walletAddress: auth.user?.wallet_address || "",
+      })
+      await inspectFounderPiStatus()
+    } catch (err: any) {
+      setError(err?.message || "Pi authentication failed")
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  const handleUnlockPin = async (e: React.FormEvent) => {
     e.preventDefault()
     setError("")
     setIsLoading(true)
@@ -38,19 +94,64 @@ export function FounderLoginView() {
           "Content-Type": "application/json",
           "x-device-fingerprint": deviceFp,
         },
-        body: JSON.stringify({ username, password, totpCode: totpCode.trim() || undefined }),
+        body: JSON.stringify({
+          method: "pin",
+          pin: pin.trim(),
+          claimPin: !pinConfigured,
+        }),
       })
 
+      const data = await response.json().catch(() => ({}))
+      if (response.status === 403) {
+        router.replace(data.redirectUrl || "/client-dashboard")
+        return
+      }
       if (!response.ok) {
-        const body = await response.json().catch(() => ({}))
-        throw new Error(body.error || "Invalid credentials")
+        throw new Error(data.error || "Invalid Founder PIN")
       }
 
-      // The signed httpOnly cookie set by the API is the ONLY founder session.
-      const data = await response.json()
       window.location.href = data.redirectUrl || "/founder-dashboard"
     } catch (err: any) {
-      setError(err?.message || "Invalid founder credentials. Access denied.")
+      setError(err?.message || "Founder verification failed. Access denied.")
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  const handleUnlockWithPiTx = async () => {
+    setError("")
+    setIsLoading(true)
+    try {
+      if (!isPiBrowser() || !isPiBrowserEnvironment()) {
+        setError("0.001 Pi transaction confirmation requires Pi Browser.")
+        return
+      }
+      const txResult: any = await piPay(0.001, "TEOS Founder 2FA Verification", { purpose: "founder_2fa" })
+      const response = await fetch("/api/auth/founder-login", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-device-fingerprint": deviceFp,
+        },
+        body: JSON.stringify({
+          method: "pi_tx",
+          paymentId: txResult?.paymentId,
+          txid: txResult?.txid,
+        }),
+      })
+
+      const data = await response.json().catch(() => ({}))
+      if (response.status === 403) {
+        router.replace(data.redirectUrl || "/client-dashboard")
+        return
+      }
+      if (!response.ok) {
+        throw new Error(data.error || "Pi 2FA confirmation failed")
+      }
+
+      window.location.href = data.redirectUrl || "/founder-dashboard"
+    } catch (err: any) {
+      setError(err?.message || "0.001 Pi 2FA verification failed")
     } finally {
       setIsLoading(false)
     }
@@ -67,103 +168,116 @@ export function FounderLoginView() {
             <div>
               <CardTitle className="text-2xl flex items-center justify-center gap-2">
                 <Shield className="w-5 h-5 text-primary" />
-                Founder Access
+                Founder Pi Verification
               </CardTitle>
               <CardDescription className="text-sm mt-1">
-                Email/Username + Password + 2FA + Device Whitelist · Cookie-Verified
+                Pi Wallet Identity + 6-Digit Founder PIN or 0.001 Pi 2FA Confirmation
               </CardDescription>
             </div>
           </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              {error && (
-                <Alert variant="destructive">
-                  <AlertDescription>{error}</AlertDescription>
-                </Alert>
-              )}
+          <CardContent className="space-y-4">
+            {error && (
+              <Alert variant="destructive">
+                <AlertDescription className="text-xs">{error}</AlertDescription>
+              </Alert>
+            )}
 
-              <div className="rounded-lg border bg-muted/40 px-3 py-2 flex items-center justify-between text-xs">
-                <span className="flex items-center gap-1.5 text-muted-foreground">
-                  <Smartphone className="w-3.5 h-3.5 text-emerald-600" />
-                  Device Whitelist Check
-                </span>
-                <span className="font-mono font-medium">{deviceFp}</span>
-              </div>
+            <div className="rounded-lg border bg-muted/40 px-3 py-2 flex items-center justify-between text-xs">
+              <span className="flex items-center gap-1.5 text-muted-foreground">
+                <Smartphone className="w-3.5 h-3.5 text-emerald-600" />
+                Device Fingerprint
+              </span>
+              <span className="font-mono font-medium">{deviceFp}</span>
+            </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="username">Username / Founder Email</Label>
-                <div className="relative">
-                  <User className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    id="username"
-                    type="text"
-                    placeholder="Founder username"
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    className="pl-10"
-                    required
-                    autoComplete="username"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="password">Password</Label>
-                <div className="relative">
-                  <Lock className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    id="password"
-                    type="password"
-                    placeholder="Enter founder password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="pl-10"
-                    required
-                    autoComplete="current-password"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="totpCode">2FA (TOTP) Code</Label>
-                <div className="relative">
-                  <KeyRound className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    id="totpCode"
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={6}
-                    placeholder="6-digit TOTP (if configured)"
-                    value={totpCode}
-                    onChange={(e) => setTotpCode(e.target.value)}
-                    className="pl-10 font-mono"
-                    autoComplete="one-time-code"
-                  />
-                </div>
-              </div>
-
-              <Button type="submit" className="w-full" disabled={isLoading}>
-                {isLoading ? "Authenticating..." : "Access Founder Dashboard"}
-              </Button>
-
-              <p className="text-[11px] text-center text-muted-foreground">
-                Founder cannot login via Google Auth alone. Signed httpOnly session required.
-              </p>
-
-              <div className="flex items-center justify-between pt-4 border-t text-sm">
-                <Link href="/login" className="inline-flex items-center gap-1.5 text-muted-foreground hover:text-foreground">
-                  <ArrowLeft className="w-3.5 h-3.5" />
-                  Back to user login
-                </Link>
-                <button
+            {!user ? (
+              <div className="space-y-3">
+                <p className="text-xs text-muted-foreground text-center">
+                  Step 1: Authenticate with your Founder Pi Network account. Email, password, and external OAuth are
+                  permanently disabled.
+                </p>
+                <Button
                   type="button"
-                  onClick={() => router.push("/about")}
-                  className="text-muted-foreground hover:text-foreground"
+                  onClick={handleConnectFounderPi}
+                  disabled={isLoading}
+                  className="w-full h-12 font-semibold bg-[#593B8B] hover:bg-[#492e75] text-white"
                 >
-                  About TEOS
-                </button>
+                  <Wallet className="w-4 h-4 mr-2" />
+                  {isLoading ? "Connecting Pi Wallet..." : "Connect Founder Pi Wallet"}
+                </Button>
               </div>
-            </form>
+            ) : (
+              <div className="space-y-4">
+                <div className="rounded-lg border border-primary/20 bg-primary/5 p-3 text-xs space-y-1">
+                  <p className="text-muted-foreground">Connected Pi Pioneer:</p>
+                  <p className="font-semibold text-sm">@{user.piUsername}</p>
+                  <p className="font-mono text-[11px] text-muted-foreground truncate">{user.piWalletAddress}</p>
+                </div>
+
+                {isFounderPi !== false && (
+                  <Tabs defaultValue="pin">
+                    <TabsList className="grid grid-cols-2 w-full">
+                      <TabsTrigger value="pin">Founder PIN (6-Digit)</TabsTrigger>
+                      <TabsTrigger value="pi_tx">0.001 Pi Tx 2FA</TabsTrigger>
+                    </TabsList>
+
+                    <TabsContent value="pin" className="pt-3">
+                      <form onSubmit={handleUnlockPin} className="space-y-3">
+                        <div className="space-y-1.5">
+                          <Label htmlFor="founder-pin">
+                            {pinConfigured ? "Enter 6-Digit Founder PIN" : "Claim First-Run 6-Digit Founder PIN"}
+                          </Label>
+                          <div className="relative">
+                            <KeyRound className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                            <Input
+                              id="founder-pin"
+                              type="password"
+                              inputMode="numeric"
+                              maxLength={6}
+                              pattern="\d{6}"
+                              placeholder="••••••"
+                              value={pin}
+                              onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                              className="pl-10 font-mono tracking-widest"
+                              required
+                            />
+                          </div>
+                        </div>
+                        <Button type="submit" className="w-full" disabled={isLoading || pin.length !== 6}>
+                          {isLoading ? "Verifying..." : "Unlock Founder Dashboard"}
+                        </Button>
+                      </form>
+                    </TabsContent>
+
+                    <TabsContent value="pi_tx" className="pt-3 space-y-3">
+                      <p className="text-xs text-muted-foreground">
+                        Sign a 0.001 Pi mainnet verification micro-transaction in Pi Browser to confirm Founder wallet
+                        custody.
+                      </p>
+                      <Button
+                        type="button"
+                        onClick={handleUnlockWithPiTx}
+                        disabled={isLoading}
+                        className="w-full"
+                      >
+                        <Coins className="w-4 h-4 mr-2" />
+                        {isLoading ? "Waiting for Pi Wallet..." : "Approve 0.001 Pi Confirmation"}
+                      </Button>
+                    </TabsContent>
+                  </Tabs>
+                )}
+              </div>
+            )}
+
+            <div className="flex items-center justify-between pt-4 border-t text-sm">
+              <Link href="/login" className="inline-flex items-center gap-1.5 text-muted-foreground hover:text-foreground">
+                <ArrowLeft className="w-3.5 h-3.5" />
+                Back to Pi Login
+              </Link>
+              <Link href="/whitepaper" className="text-muted-foreground hover:text-foreground">
+                Whitepaper
+              </Link>
+            </div>
           </CardContent>
         </Card>
       </div>

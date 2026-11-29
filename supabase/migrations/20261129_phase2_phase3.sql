@@ -1,7 +1,20 @@
--- TEOS BankChain Phase 2 + Phase 3 Complete Schema Migration (Idempotent)
+-- TEOS BankChain Phase 2 + Phase 3 + Pi-Only Auth Complete Schema Migration (Idempotent)
 -- Compatible with Supabase PostgreSQL 15+
 
 create extension if not exists "pgcrypto";
+
+-- 0. Pi-Only User Profiles (No email, no password_hash, no google_id)
+create table if not exists public.profiles (
+  pi_uid text primary key,
+  pi_username text not null unique,
+  pi_wallet_address text not null,
+  role text not null check (role in ('user','agent','founder','bank_admin','compliance_officer','operations')) default 'user',
+  kyc_status text not null check (kyc_status in ('verified','pending','unverified')) default 'pending',
+  founder_pin_hash text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists idx_profiles_pi_username on public.profiles (pi_username);
 
 -- 1. Multi-Currency Double-Entry Immutable Ledger
 create table if not exists public.ledger_entries (

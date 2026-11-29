@@ -31,22 +31,24 @@ export default function PrivacyPage() {
           <section className="mb-8">
             <h2 className="text-2xl font-semibold mb-4">2. Information We Collect</h2>
 
-            <h3 className="text-xl font-semibold mb-3 mt-4">2.1 Personal Information</h3>
+            <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-lg p-4 mb-4 not-prose text-sm">
+              <p className="font-semibold text-emerald-700 dark:text-emerald-300">Pi Ecosystem Privacy Guarantee</p>
+              <p className="mt-1">
+                We do NOT collect Google data, Email addresses, or passwords. We only store Pi UID, Pi Username, Pi
+                Wallet Address as provided by Pi Network with user consent.
+              </p>
+            </div>
+
+            <h3 className="text-xl font-semibold mb-3 mt-4">2.1 Pi Network Identity Information</h3>
             <ul className="list-disc pl-6 space-y-2">
               <li>
-                <strong>Identity Data:</strong> Full name, date of birth, government-issued ID number, nationality
+                <strong>Pi Network Data:</strong> Pi UID, Pi Username, Pi Wallet Address, and Pi KYC verification status
               </li>
               <li>
-                <strong>Contact Data:</strong> Email address, phone number, physical address
+                <strong>ZK-KYC Proofs:</strong> Privacy-preserving cryptographic commitments without storing raw national ID documents
               </li>
               <li>
-                <strong>Financial Data:</strong> Bank account details, transaction history, card information
-              </li>
-              <li>
-                <strong>Pi Network Data:</strong> Pi wallet address, username, transaction records
-              </li>
-              <li>
-                <strong>KYC Documents:</strong> Passport/national ID scans, proof of address, selfie verification
+                <strong>Financial Data:</strong> Multi-currency ledger balances and transaction records
               </li>
             </ul>
 
@@ -105,10 +107,10 @@ export default function PrivacyPage() {
             <div className="bg-muted/50 p-4 rounded-lg mb-4">
               <h3 className="font-semibold mb-2">4.1 Service Providers</h3>
               <ul className="list-disc pl-6 space-y-1">
-                <li>KYC verification partners (e.g., Onfido, Jumio)</li>
-                <li>Payment processors and card issuers</li>
-                <li>Cloud infrastructure providers (AWS, Google Cloud)</li>
-                <li>SMS/email notification services</li>
+                <li>Pi Network Authentication &amp; Pi KYC verification rails</li>
+                <li>Payment processors and tokenized card issuers</li>
+                <li>ISO 27001 compliant encrypted cloud infrastructure providers</li>
+                <li>In-app &amp; Pi Push notification services (never external email marketing)</li>
               </ul>
             </div>
 
@@ -246,8 +248,8 @@ export default function PrivacyPage() {
             <h2 className="text-2xl font-semibold mb-4">11. Changes to This Policy</h2>
             <p>
               We may update this Privacy Policy to reflect changes in our practices or legal requirements. Users will be
-              notified via email 30 days before significant changes take effect. Continued use of the Platform
-              constitutes acceptance of the updated policy.
+              notified via In-App &amp; Pi Push notifications 30 days before significant changes take effect. Continued
+              use of the Platform constitutes acceptance of the updated policy.
             </p>
           </section>
 

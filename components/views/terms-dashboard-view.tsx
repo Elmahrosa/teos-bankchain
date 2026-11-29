@@ -118,7 +118,11 @@ export function TermsDashboardView() {
               to Pi Network Terms.
             </p>
             <p>
-              Covers Terms of Service, Privacy Policy (ZK-KYC compliant), AML Policy (CBE/FIU/OFAC), and Risk
+              We do NOT collect Google data, Email addresses, or passwords. We only store Pi UID, Pi Username, Pi Wallet
+              Address as provided by Pi Network with user consent.
+            </p>
+            <p>
+              Covers Terms of Service, Privacy Policy (Pi KYC &amp; ZK-KYC compliant), AML Policy (CBE/FIU/OFAC), and Risk
               Disclosure for RWA &amp; digital settlement rails.
             </p>
           </CardContent>

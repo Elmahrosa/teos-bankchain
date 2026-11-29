@@ -150,12 +150,19 @@ export function AppShell({
 
         {(user || effectiveFounder) && (
           <div className="p-4 border-t border-sidebar-border space-y-3 shrink-0">
-            <div className="min-w-0">
+            <div className="min-w-0 space-y-0.5">
               <p className="text-sm font-semibold text-sidebar-foreground truncate">
-                {effectiveFounder ? "Executive Founder" : user?.name}
+                {user?.piUsername ? `@${user.piUsername}` : effectiveFounder ? "Founder Pi Session" : "Pi Pioneer"}
               </p>
+              {user?.piWalletAddress && (
+                <p className="text-[11px] font-mono text-muted-foreground truncate" title={user.piWalletAddress}>
+                  {user.piWalletAddress.length > 18
+                    ? `${user.piWalletAddress.slice(0, 8)}…${user.piWalletAddress.slice(-6)}`
+                    : user.piWalletAddress}
+                </p>
+              )}
               <p className="text-xs text-muted-foreground capitalize truncate">
-                {effectiveFounder ? "Founder · Cookie Verified" : `${user?.role.replace("_", " ")} · MENA Tier ${user?.approvalTier ?? 0}`}
+                {effectiveFounder ? "Founder · Pi 2FA Verified" : `${user?.role.replace("_", " ")} · Pi Network`}
               </p>
             </div>
             <Button
@@ -165,7 +172,7 @@ export function AppShell({
               onClick={handleLogout}
             >
               <LogOut className="h-4 w-4 mr-2" />
-              Sign Out
+              Disconnect Pi
             </Button>
           </div>
         )}

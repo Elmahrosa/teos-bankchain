@@ -14,11 +14,15 @@ export function SiteFooter({ compact = false }: { compact?: boolean }) {
               <div>
                 <p className="text-sm font-bold tracking-tight">TEOS BankChain - Powered by Pi Network</p>
                 <p className="text-xs text-muted-foreground">
-                  Quantum-Resistant Multi-Currency &amp; ISO-20022 Bridge Infrastructure
+                  TEOS BankChain is a Pi Ecosystem App. Authentication is powered by Pi Network. We do not collect
+                  Email or Google accounts.
                 </p>
               </div>
             </div>
             <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
+              <Link href="/whitepaper" className="hover:text-foreground transition-colors">
+                Whitepaper
+              </Link>
               <Link href="/developers" className="hover:text-foreground transition-colors">
                 Developers
               </Link>
@@ -47,7 +51,8 @@ export function SiteFooter({ compact = false }: { compact?: boolean }) {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-muted-foreground">
           <p className="flex items-center gap-1.5 font-medium text-foreground/80">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-            TEOS BankChain - Powered by Pi Network
+            TEOS BankChain is a Pi Ecosystem App. Authentication is powered by Pi Network. We do not collect Email or
+            Google accounts.
           </p>
           <p className="leading-relaxed">
             Pi is not a security. TEOS is a technology platform, not a licensed bank. All Pi transactions are subject

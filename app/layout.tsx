@@ -43,7 +43,7 @@ export default function RootLayout({
 window.PI_READY = false;
 try {
   if (window.Pi) {
-    Pi.init({ version: "2.0", sandbox: true });
+    Pi.init({ version: "2.0", sandbox: ${process.env.NEXT_PUBLIC_PI_SANDBOX === "true" ? "true" : "false"} });
     window.PI_READY = true;
   }
 } catch(e) {}

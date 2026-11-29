@@ -50,12 +50,6 @@ export class PaymentService {
   }
 
   private static getAuthToken(): string {
-    if (typeof window !== "undefined") {
-      const token = localStorage.getItem("teos_auth_token")
-      if (token) {
-        return JSON.parse(token).accessToken
-      }
-    }
     return ""
   }
 }

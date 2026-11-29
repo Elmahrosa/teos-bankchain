@@ -237,7 +237,7 @@ export interface DeveloperApiKey {
 
 export interface UserPreferences {
   pushNotifications: boolean
-  emailNotifications: boolean
+  piPushNotifications: boolean
   transactionAlerts: boolean
   twoFactorEnabled: boolean
   biometricEnabled: boolean
@@ -933,7 +933,7 @@ function createInitialState(): BankingState {
     newDeviceAlertActive: false,
     preferences: {
       pushNotifications: true,
-      emailNotifications: true,
+      piPushNotifications: true,
       transactionAlerts: true,
       twoFactorEnabled: true,
       biometricEnabled: true,
@@ -1167,7 +1167,7 @@ class BankingStoreManager {
     AuditService.logEvent({
       eventType: "wallet_created",
       userId,
-      userEmail: "user@teosbank.eg",
+      piUsername: "@pioneer",
       userRole: "user",
       resourceId: wallet.id,
       resourceType: "wallet",
@@ -1185,7 +1185,7 @@ class BankingStoreManager {
     counterparty?: string
     rail?: SettlementRecord["rail"]
     userId?: string
-    userEmail?: string
+    piUsername?: string
     userRole?: string
   }): UnifiedTransaction {
     this.ensureLoaded()
@@ -1372,8 +1372,8 @@ class BankingStoreManager {
     AuditService.logEvent({
       eventType: "transaction_created",
       userId: params.userId || "user",
-      userEmail: params.userEmail || "user@teosbank.eg",
-      userRole: params.userRole || "individual",
+      piUsername: params.piUsername || "@pioneer",
+      userRole: params.userRole || "user",
       resourceId: txn.id,
       resourceType: "transaction",
       action: `${params.type} of ${params.amount} ${params.currency} (${txn.status})`,
@@ -1391,7 +1391,7 @@ class BankingStoreManager {
     this.ensureLoaded()
     const tx = this.state.transactions.find((t) => t.id === transactionId)
     if (!tx || tx.status !== "frozen_biometric") return
-    this.approveTransaction(transactionId, "biometric_verified_founder", "founder@teosbank.eg")
+    this.approveTransaction(transactionId, "biometric_verified_founder", "@founder_pi")
   }
 
   executeFXSwap(params: {
@@ -1399,7 +1399,7 @@ class BankingStoreManager {
     toWalletId: string
     amount: number
     userId?: string
-    userEmail?: string
+    piUsername?: string
     userRole?: string
   }): { txn: UnifiedTransaction; convertedNet: number; rate: number; fee: number } {
     this.ensureLoaded()
@@ -1483,8 +1483,8 @@ class BankingStoreManager {
     AuditService.logEvent({
       eventType: "transaction_created",
       userId: params.userId || "user",
-      userEmail: params.userEmail || "user@teosbank.eg",
-      userRole: params.userRole || "individual",
+      piUsername: params.piUsername || "@pioneer",
+      userRole: params.userRole || "user",
       resourceId: txn.id,
       resourceType: "fx_swap",
       action: txn.description,
@@ -1967,7 +1967,7 @@ class BankingStoreManager {
     return { valid: true, checkedCount: entries.length }
   }
 
-  approveTransaction(transactionId: string, approverRole: string, approverEmail = "admin@teosbank.eg"): void {
+  approveTransaction(transactionId: string, approverRole: string, approverHandle = "@teos_admin"): void {
     this.ensureLoaded()
     const target = this.state.transactions.find((t) => t.id === transactionId)
     if (!target || (target.status !== "pending" && target.status !== "frozen_biometric")) return
@@ -2025,7 +2025,7 @@ class BankingStoreManager {
     AuditService.logEvent({
       eventType: "transaction_approved",
       userId: approverRole,
-      userEmail: approverEmail,
+      piUsername: approverHandle,
       userRole: approverRole,
       resourceId: transactionId,
       resourceType: "transaction",
@@ -2033,7 +2033,7 @@ class BankingStoreManager {
     })
   }
 
-  rejectTransaction(transactionId: string, approverRole: string, approverEmail = "admin@teosbank.eg"): void {
+  rejectTransaction(transactionId: string, approverRole: string, approverHandle = "@teos_admin"): void {
     this.ensureLoaded()
     const target = this.state.transactions.find((t) => t.id === transactionId)
     if (!target || (target.status !== "pending" && target.status !== "frozen_biometric")) return
@@ -2067,7 +2067,7 @@ class BankingStoreManager {
     AuditService.logEvent({
       eventType: "transaction_rejected",
       userId: approverRole,
-      userEmail: approverEmail,
+      piUsername: approverHandle,
       userRole: approverRole,
       resourceId: transactionId,
       resourceType: "transaction",

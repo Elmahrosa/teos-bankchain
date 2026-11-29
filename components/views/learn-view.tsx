@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { AppShell } from "@/components/app-shell"
 import { useAuth } from "@/contexts/auth-context"
 import { bankingStore, useBankingStore, type AcademyCourseProgress } from "@/lib/banking-store"
@@ -50,6 +51,7 @@ const COURSE_QUIZZES: Record<
 
 export function LearnView() {
   const { isAuthenticated } = useAuth()
+  const router = useRouter()
   const state = useBankingStore()
   const { toast } = useToast()
 
@@ -57,6 +59,14 @@ export function LearnView() {
   const [selectedOption, setSelectedOption] = useState<number | null>(null)
 
   const handleSubmitQuiz = () => {
+    if (!isAuthenticated) {
+      toast({
+        title: "Pi Login Required",
+        description: "Connect your Pi Wallet to claim Pi learning rewards and mint your NFT certificate.",
+      })
+      router.push("/login")
+      return
+    }
     if (!activeCourse || selectedOption === null) return
     const quiz = COURSE_QUIZZES[activeCourse.slug]
     const passed = selectedOption === quiz.correctIndex

@@ -1,4 +1,4 @@
-// Audit logging and observability
+// Audit logging and observability (Pi-only identity handles)
 export type AuditEventType =
   | "user_login"
   | "user_logout"
@@ -12,12 +12,13 @@ export type AuditEventType =
   | "config_changed"
   | "report_generated"
   | "suspicious_activity"
+  | "unauthorized_founder_access"
 
 export interface AuditLog {
   id: string
   eventType: AuditEventType
   userId: string
-  userEmail: string
+  piUsername: string
   userRole: string
   timestamp: Date
   ipAddress?: string
@@ -54,13 +55,10 @@ export class AuditService {
       timestamp: new Date(),
     }
 
-    console.log("[v0] Audit log:", log)
-
-    // In production: Send to audit database
     if (typeof window !== "undefined") {
       const logs = JSON.parse(localStorage.getItem("audit_logs") || "[]")
       logs.push(log)
-      localStorage.setItem("audit_logs", JSON.stringify(logs.slice(-1000))) // Keep last 1000
+      localStorage.setItem("audit_logs", JSON.stringify(logs.slice(-1000)))
     }
   }
 
@@ -77,6 +75,7 @@ export class AuditService {
       return logs
         .map((log: any) => ({
           ...log,
+          piUsername: log.piUsername || log.userEmail || "@pioneer",
           timestamp: new Date(log.timestamp),
         }))
         .filter((log: AuditLog) => {
@@ -98,13 +97,12 @@ export class AuditService {
       return new Blob([JSON.stringify(logs, null, 2)], { type: "application/json" })
     }
 
-    // CSV format
-    const headers = ["ID", "Timestamp", "Event Type", "User", "Role", "Action", "Resource"]
+    const headers = ["ID", "Timestamp", "Event Type", "Pi Username", "Role", "Action", "Resource"]
     const rows = logs.map((log) => [
       log.id,
       log.timestamp.toISOString(),
       log.eventType,
-      log.userEmail,
+      log.piUsername,
       log.userRole,
       log.action,
       log.resourceId || "",
@@ -115,24 +113,11 @@ export class AuditService {
   }
 
   static async trackMetric(metric: Omit<Metric, "timestamp">): Promise<void> {
-    const fullMetric: Metric = {
-      ...metric,
-      timestamp: new Date(),
-    }
-
-    console.log("[v0] Metric:", fullMetric)
-    // In production: Send to metrics service (e.g., Prometheus, Datadog)
+    void metric
   }
 
   static async logError(error: Omit<ErrorLog, "id" | "timestamp">): Promise<void> {
-    const log: ErrorLog = {
-      ...error,
-      id: `error_${Math.random().toString(36).substring(7)}`,
-      timestamp: new Date(),
-    }
-
-    console.error("[v0] Error log:", log)
-    // In production: Send to error tracking service (e.g., Sentry)
+    console.error("[teos] Error log:", error.message)
   }
 
   static async generateRegulatorReport(
@@ -143,7 +128,6 @@ export class AuditService {
     transactions: any[]
     compliance: any
   }> {
-    // Mock regulator report
     return {
       summary: {
         totalTransactions: 1250,

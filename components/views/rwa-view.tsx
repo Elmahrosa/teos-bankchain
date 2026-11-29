@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { AppShell } from "@/components/app-shell"
 import { useAuth } from "@/contexts/auth-context"
 import { bankingStore, useBankingStore } from "@/lib/banking-store"
@@ -16,6 +17,7 @@ import { useToast } from "@/hooks/use-toast"
 
 export function RwaView() {
   const { isAuthenticated } = useAuth()
+  const router = useRouter()
   const state = useBankingStore()
   const { toast } = useToast()
 
@@ -24,6 +26,14 @@ export function RwaView() {
   const piWallet = state.wallets.find((w) => w.currency === "PI")
 
   const handleBuy = (assetId: string) => {
+    if (!isAuthenticated) {
+      toast({
+        title: "Pi Login Required",
+        description: "Login with Pi Wallet to purchase fractional RWA tokens.",
+      })
+      router.push("/login")
+      return
+    }
     const count = Number.parseInt(buyQty[assetId] || "1", 10)
     if (!Number.isFinite(count) || count <= 0) return
     try {

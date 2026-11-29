@@ -148,7 +148,7 @@ export function WalletsView() {
         toWalletId,
         amount,
         userId: user?.id,
-        userEmail: user?.email,
+        piUsername: user?.piUsername || "pioneer",
         userRole: user?.role,
       })
       toast({
