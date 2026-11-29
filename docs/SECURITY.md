@@ -13,7 +13,7 @@ This document lists the security controls that are actually implemented in this 
 ### Founder access
 
 - Founder login requires a verified Pi session whose uid and username match `FOUNDER_PI_UID` and `FOUNDER_PI_USERNAME`; mismatches are written to `audit_trail` and return 403.
-- PIN login requires exactly six digits checked against `FOUNDER_PIN_HASH`, which must be set in the server environment. If it is missing, login fails closed with a clear error and a one-time startup warning; the runtime "claim PIN" path has been removed.
+- PIN login requires exactly six digits checked against `FOUNDER_PIN_HASH`, which must be a scrypt `salt:derived` hash in the server environment. If it is missing or in another format, login fails closed with a clear error and a one-time startup warning; the runtime "claim PIN" path has been removed.
 - `SESSION_SECRET` is required to issue and verify the founder cookie. Without it the login route returns 500 and the middleware rejects founder cookies.
 - The optional `pi_tx` method requires a `paymentId` and `txid`; when `PI_API_KEY` is set, the route asks the Pi API for the payment and checks the amount and owning uid.
 - `founder_session` is an HMAC-SHA256 signed cookie containing `{ role: "founder", exp }`, verified with constant-time comparison and an expiry/role check. Attributes: `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/`, 8-hour lifetime.
@@ -43,7 +43,7 @@ These are limitations of the current code; they are not implemented controls.
 - If `SESSION_SECRET` is unset, Pi cookies fall back to a per-process ephemeral signing secret and stop verifying after a restart or in another worker. The founder login route does not use that fallback.
 - Sandbox test mode (`NEXT_PUBLIC_PI_SANDBOX=true` with a `sandboxTest` request field) accepts a client-supplied Pi uid/username without calling the Pi API. It must not be enabled in production.
 - When `PI_API_KEY` is unset, the `pi_tx` path skips the remote payment check and accepts any non-empty `paymentId` and `txid`.
-- `FOUNDER_PIN_HASH` also accepts a direct six-character value for backward compatibility; that form stores the PIN itself in the environment instead of a hash.
+- A plain value in `FOUNDER_PIN_HASH` is no longer accepted; deployments must generate a scrypt `salt:derived` hash before enabling PIN login.
 - `lib/quantum-crypto.ts` contains hard-coded fallback key material; a dedicated key-management service is not wired into the application.
 - Role and permission tables in `lib/auth.ts` and `shared/auth/rbac.ts` are used for UI gating. Apart from the founder middleware, they are not enforced as server-side authorization on most routes.
 - `audit_trail` rows currently use fixed `prev_hash` values and generated placeholder `entry_hash` values, so they do not form a tamper-evident chain.

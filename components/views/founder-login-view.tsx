@@ -97,7 +97,6 @@ export function FounderLoginView() {
         body: JSON.stringify({
           method: "pin",
           pin: pin.trim(),
-          claimPin: !pinConfigured,
         }),
       })
 
@@ -224,9 +223,7 @@ export function FounderLoginView() {
                     <TabsContent value="pin" className="pt-3">
                       <form onSubmit={handleUnlockPin} className="space-y-3">
                         <div className="space-y-1.5">
-                          <Label htmlFor="founder-pin">
-                            {pinConfigured ? "Enter 6-Digit Founder PIN" : "Claim First-Run 6-Digit Founder PIN"}
-                          </Label>
+                          <Label htmlFor="founder-pin">Enter 6-Digit Founder PIN</Label>
                           <div className="relative">
                             <KeyRound className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                             <Input
@@ -242,6 +239,11 @@ export function FounderLoginView() {
                               required
                             />
                           </div>
+                          {!pinConfigured && (
+                            <p className="text-xs text-muted-foreground">
+                              Founder PIN access is not configured on this server. Ask an administrator to set FOUNDER_PIN_HASH.
+                            </p>
+                          )}
                         </div>
                         <Button type="submit" className="w-full" disabled={isLoading || pin.length !== 6}>
                           {isLoading ? "Verifying..." : "Unlock Founder Dashboard"}

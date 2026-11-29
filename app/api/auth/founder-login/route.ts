@@ -8,7 +8,7 @@ import { PI_SESSION_COOKIE, verifyPiSessionCookie } from "@/lib/pi-auth-session"
 import {
   isFounderPiIdentity,
   isFounderPinConfigured,
-  verifyOrClaimFounderPin,
+  verifyFounderPin,
 } from "@/lib/pi-profiles"
 import { insertSupabaseRow } from "@/lib/supabase-bridge"
 
@@ -143,8 +143,7 @@ export async function POST(request: NextRequest) {
       }
     } else {
       const pin = typeof body?.pin === "string" ? body.pin.trim() : ""
-      const claimPin = Boolean(body?.claimPin)
-      const check = verifyOrClaimFounderPin(pin, claimPin)
+      const check = verifyFounderPin(pin)
       if (!check.ok) {
         return NextResponse.json({ error: check.error || "Invalid Founder PIN" }, { status: 401 })
       }
