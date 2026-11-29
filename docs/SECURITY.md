@@ -1,454 +1,50 @@
 # TEOS Bankchain Security Documentation
 
-## Overview
+This document lists the security controls that are actually implemented in this repository. This is a description of code, not a certification or a compliance claim. Deployment-level responsibilities are listed under [Known gaps](#known-gaps).
 
-This document outlines the security architecture, threat model, and mitigations for the TEOS Bankchain platform.
+## Implemented controls
 
----
+### Pi identity and sessions
 
-## Security Architecture
+- `POST /api/pi/auth` requires a Pi access token and verifies it with `GET https://api.minepi.com/v2/me` before creating a session. Requests carrying `email`, `password` or `provider: "google"` are rejected.
+- A successful Pi login sets a signed `teos_pi_session` cookie with `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/` and a 24-hour lifetime. The Pi access token is carried in that server-issued cookie, not in `localStorage`.
+- `lib/pi-auth-session.ts` signs the cookie payload with HMAC-SHA256 and verifies the signature with a constant-time byte comparison, then validates the payload shape and expiry.
 
-### Defense in Depth
+### Founder access
 
-TEOS Bankchain implements multiple layers of security:
+- Founder login requires a verified Pi session whose uid and username match `FOUNDER_PI_UID` and `FOUNDER_PI_USERNAME`; mismatches are written to `audit_trail` and return 403.
+- PIN login requires exactly six digits checked against `FOUNDER_PIN_HASH`, which must be set in the server environment. If it is missing, login fails closed with a clear error and a one-time startup warning; the runtime "claim PIN" path has been removed.
+- `SESSION_SECRET` is required to issue and verify the founder cookie. Without it the login route returns 500 and the middleware rejects founder cookies.
+- The optional `pi_tx` method requires a `paymentId` and `txid`; when `PI_API_KEY` is set, the route asks the Pi API for the payment and checks the amount and owning uid.
+- `founder_session` is an HMAC-SHA256 signed cookie containing `{ role: "founder", exp }`, verified with constant-time comparison and an expiry/role check. Attributes: `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/`, 8-hour lifetime.
+- `middleware.ts` checks that cookie before allowing `/founder-dashboard/:path*` (otherwise redirect to `/founder-login`) and the founder-only API prefixes (otherwise 401). The login endpoint itself is deliberately outside that guard.
+- `POST /api/auth/founder-login` applies an in-memory limit of 5 attempts per client IP per 15 minutes and answers `429` with `Retry-After: 900`.
 
-1. **Network Security**
-   - HTTPS only (TLS 1.3)
-   - WAF (Web Application Firewall)
-   - DDoS protection
-   - VPC isolation
+### Backend configuration
 
-2. **Application Security**
-   - Input validation
-   - Output encoding
-   - CSRF protection
-   - Rate limiting
+- `backend/core/config.py` defaults `DEBUG` to `False`. `SECRET_KEY` and `DATABASE_URL` are required environment values with no fallback values; startup aborts with a field-name-only error if either is missing or empty.
+- `backend/main.py` restricts browser origins to the `ALLOWED_ORIGINS` list via `CORSMiddleware`.
 
-3. **Authentication & Authorization**
-   - OIDC + JWT
-   - Role-Based Access Control (RBAC)
-   - Multi-Factor Authentication (MFA)
-   - Biometric authentication
+### Application-level data protections and logging
 
-4. **Data Security**
-   - Encryption at rest (AES-256)
-   - Encryption in transit (TLS 1.3)
-   - Secrets management (Vault/Firebase)
-   - Database encryption
+- `lib/pi-profiles.ts` can hash a PIN with scrypt and a random 16-byte salt; comparison uses a constant-time byte check.
+- `lib/quantum-crypto.ts` provides AES-256-GCM envelope encryption, used by `lib/banking-store.ts` for a stored card-number field.
+- Pi authentication, unauthorized founder attempts and successful founder unlocks write records to the `audit_trail` table via `lib/supabase-bridge.ts`.
+- `next.config.mjs` sets `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `X-XSS-Protection` and `Strict-Transport-Security` response headers for all routes.
 
-5. **Monitoring & Response**
-   - Real-time threat detection
-   - Audit logging
-   - Intrusion detection
-   - Incident response
+## Known gaps
 
----
+These are limitations of the current code; they are not implemented controls.
 
-## Threat Model
-
-### Assets
-
-1. **User Data**
-   - Personal Information (PII)
-   - Financial data
-   - Authentication credentials
-   - Transaction history
-
-2. **System Data**
-   - API keys and secrets
-   - Database credentials
-   - Encryption keys
-   - Audit logs
-
-3. **Business Logic**
-   - Transaction processing
-   - Compliance checks
-   - Settlement flows
-   - FX conversion rates
-
-### Threat Actors
-
-1. **External Attackers**
-   - Sophistication: Low to High
-   - Motivation: Financial gain, data theft
-   - Access: Public internet
-
-2. **Malicious Insiders**
-   - Sophistication: Medium to High
-   - Motivation: Financial gain, sabotage
-   - Access: Internal systems
-
-3. **Nation State**
-   - Sophistication: Very High
-   - Motivation: Espionage, disruption
-   - Access: Advanced persistent threats
-
-### Attack Vectors
-
-#### 1. Authentication Bypass
-
-**Threat**: Attacker gains unauthorized access to user accounts
-
-**Mitigations**:
-- Strong password requirements (min 12 chars, complexity)
-- MFA for privileged accounts (bank admins, compliance)
-- Biometric authentication on mobile
-- Account lockout after 5 failed attempts
-- JWT tokens with short expiration (1 hour)
-- Refresh tokens rotated on use
-
-#### 2. SQL Injection
-
-**Threat**: Attacker manipulates database queries
-
-**Mitigations**:
-- Parameterized queries (prepared statements)
-- ORM usage (SQLAlchemy)
-- Input validation and sanitization
-- WAF rules for SQL injection patterns
-- Principle of least privilege for DB users
-- Regular security scanning
-
-#### 3. Cross-Site Scripting (XSS)
-
-**Threat**: Attacker injects malicious scripts
-
-**Mitigations**:
-- Content Security Policy (CSP)
-- Output encoding
-- XSS-safe templating (React)
-- HTTPOnly cookies
-- Input sanitization
-- WAF XSS protection
-
-#### 4. API Abuse
-
-**Threat**: Attacker overwhelms or exploits APIs
-
-**Mitigations**:
-- Rate limiting (sliding window algorithm)
-- API authentication required
-- Request signing (HMAC-SHA256)
-- Input validation on all endpoints
-- Audit logging of all API calls
-- Anomaly detection
-
-#### 5. Data Breach
-
-**Threat**: Unauthorized access to sensitive data
-
-**Mitigations**:
-- Encryption at rest (AES-256)
-- Encryption in transit (TLS 1.3)
-- Database encryption
-- Secrets in secure vault
-- Access controls (RBAC)
-- Data masking in logs
-- Regular backups (encrypted)
-
-#### 6. Insider Threat
-
-**Threat**: Malicious employee accesses sensitive data
-
-**Mitigations**:
-- RBAC with least privilege
-- Audit logging of all actions
-- Multi-person approval for sensitive operations
-- Background checks for employees
-- Access reviews (quarterly)
-- Monitoring of privileged accounts
-
-#### 7. Denial of Service
-
-**Threat**: Service availability disrupted
-
-**Mitigations**:
-- DDoS protection (Cloudflare)
-- Rate limiting
-- Auto-scaling
-- Health checks and monitoring
-- Circuit breakers
-- Graceful degradation
-
-#### 8. Supply Chain Attack
-
-**Threat**: Compromised dependencies
-
-**Mitigations**:
-- Dependency scanning (Snyk, Dependabot)
-- Automated security updates
-- Lock files for reproducible builds
-- Container scanning (Trivy)
-- Signature verification
-- Private package registry
-
----
-
-## Security Controls
-
-### Authentication
-
-#### Password Requirements
-- Minimum 12 characters
-- Uppercase, lowercase, number, symbol
-- No common passwords (dictionary check)
-- Password history (last 5)
-- Expiration: 90 days
-
-#### MFA Requirements
-- **Required for**: Bank admins, compliance officers, operations
-- **Methods**: TOTP (Google Authenticator), SMS, biometric
-- **Backup codes**: 10 one-time codes provided
-
-#### Session Management
-- Access tokens: 1 hour expiration
-- Refresh tokens: 30 days, rotated on use
-- Automatic logout after 30 minutes inactivity
-- Concurrent session limit: 3 devices
-
-### Authorization
-
-#### Roles & Permissions
-
-| Role | Permissions |
-|------|-------------|
-| Bank Admin | Full access, user management, system configuration |
-| Compliance Officer | View all transactions, sanctions screening, audit logs |
-| Operations | Transaction approval, settlement management |
-| Business | Limited transaction creation, wallet management |
-| Individual | Personal wallets, transaction history |
-| Agent | Cash-in/out operations, limited user onboarding |
-
-#### Approval Tiers
-
-| Amount | Tier 1 | Tier 2 | Tier 3 |
-|--------|--------|--------|--------|
-| < $1,000 | Operations | - | - |
-| $1,000 - $10,000 | Operations | Compliance | - |
-| > $10,000 | Operations | Compliance | Bank Admin |
-
-### Data Protection
-
-#### Encryption
-
-**At Rest**:
-\`\`\`python
-# Database encryption (PostgreSQL)
-ssl_mode = 'require'
-ssl_cert = '/path/to/client-cert.pem'
-ssl_key = '/path/to/client-key.pem'
-ssl_root_cert = '/path/to/ca-cert.pem'
-
-# Application-level encryption
-from cryptography.fernet import Fernet
-cipher = Fernet(encryption_key)
-encrypted = cipher.encrypt(sensitive_data.encode())
-\`\`\`
-
-**In Transit**:
-\`\`\`nginx
-# TLS 1.3 only
-ssl_protocols TLSv1.3;
-ssl_ciphers 'TLS_AES_128_GCM_SHA256:TLS_AES_256_GCM_SHA384';
-ssl_prefer_server_ciphers on;
-\`\`\`
-
-#### Data Retention
-
-| Data Type | Retention Period |
-|-----------|------------------|
-| Transaction records | 7 years (regulatory) |
-| Audit logs | 5 years |
-| User PII | Until account closure + 2 years |
-| Backups | 90 days |
-
-### Network Security
-
-#### Firewall Rules
-
-\`\`\`bash
-# Allow HTTPS only
-iptables -A INPUT -p tcp --dport 443 -j ACCEPT
-
-# Allow PostgreSQL from app servers only
-iptables -A INPUT -p tcp --dport 5432 -s 10.0.1.0/24 -j ACCEPT
-
-# Block all other incoming
-iptables -P INPUT DROP
-\`\`\`
-
-#### VPC Configuration
-
-\`\`\`yaml
-# Network isolation
-vpc:
-  cidr: 10.0.0.0/16
-  subnets:
-    - public:
-        - 10.0.1.0/24  # Load balancers
-    - private:
-        - 10.0.10.0/24  # Application servers
-        - 10.0.20.0/24  # Database servers
-  
-  security_groups:
-    - web:
-        ingress:
-          - port: 443
-            source: 0.0.0.0/0
-    - app:
-        ingress:
-          - port: 8000
-            source: web-sg
-    - db:
-        ingress:
-          - port: 5432
-            source: app-sg
-\`\`\`
-
----
-
-## Compliance
-
-### Regulatory Requirements
-
-#### PCI-DSS (Payment Card Industry)
-- Secure network configuration
-- Protect cardholder data
-- Vulnerability management
-- Access control measures
-- Network monitoring
-- Security policies
-
-#### GDPR (General Data Protection Regulation)
-- Data subject rights
-- Consent management
-- Data breach notification (72 hours)
-- Data portability
-- Right to erasure
-
-#### AML/CFT (Anti-Money Laundering)
-- Customer due diligence
-- Transaction monitoring
-- Suspicious activity reporting
-- Sanctions screening
-- Record keeping (5 years)
-
-### Audit Requirements
-
-#### Internal Audits
-- **Frequency**: Quarterly
-- **Scope**: Access controls, audit logs, compliance checks
-- **Report to**: Compliance Officer, CTO
-
-#### External Audits
-- **Frequency**: Annual
-- **Scope**: Full security assessment, penetration testing
-- **Certification**: SOC 2 Type II
-
----
-
-## Incident Response
-
-### Incident Classification
-
-| Severity | Description | Response Time |
-|----------|-------------|---------------|
-| Critical | Data breach, system compromise | Immediate |
-| High | Service outage, security vulnerability | 1 hour |
-| Medium | Performance issue, minor security issue | 4 hours |
-| Low | Cosmetic bug, feature request | 1 business day |
-
-### Response Procedures
-
-#### Data Breach Response
-
-1. **Containment** (0-1 hour)
-   - Isolate affected systems
-   - Revoke compromised credentials
-   - Block malicious IPs
-
-2. **Investigation** (1-4 hours)
-   - Identify scope of breach
-   - Determine data accessed
-   - Preserve evidence
-
-3. **Notification** (Within 72 hours)
-   - Notify affected users
-   - Regulatory reporting
-   - Public disclosure (if required)
-
-4. **Remediation** (1-2 weeks)
-   - Patch vulnerabilities
-   - Reset credentials
-   - Enhance monitoring
-
-5. **Post-Mortem** (Within 1 week)
-   - Root cause analysis
-   - Action items
-   - Policy updates
-
----
-
-## Security Testing
-
-### Automated Testing
-
-\`\`\`yaml
-# .github/workflows/security.yml
-- name: Dependency scan
-  run: |
-    npm audit
-    pip-audit
-    
-- name: SAST
-  run: |
-    bandit -r backend/
-    semgrep --config=auto
-    
-- name: Container scan
-  run: |
-    trivy image teos-backend:latest
-    
-- name: Secrets scan
-  run: |
-    gitleaks detect
-\`\`\`
-
-### Manual Testing
-
-- **Penetration Testing**: Annual, by third-party firm
-- **Code Review**: All PRs require security review
-- **Architecture Review**: Quarterly, for new features
-
----
-
-## Security Contacts
-
-| Role | Email | PGP Key |
-|------|-------|---------|
-| Security Team | security@teos-bankchain.com | [Link] |
-| Bug Bounty | bugbounty@teos-bankchain.com | [Link] |
-| Incident Response | incident@teos-bankchain.com | [Link] |
-
-### Responsible Disclosure
-
-If you discover a security vulnerability, please:
-
-1. **DO NOT** publicly disclose the issue
-2. Email security@teos-bankchain.com with details
-3. Allow 90 days for remediation
-4. Receive credit in our hall of fame (if desired)
-
-**Bug Bounty Rewards**:
-- Critical: $5,000 - $10,000
-- High: $1,000 - $5,000
-- Medium: $500 - $1,000
-- Low: $100 - $500
-
----
-
-**Version**: 1.0  
-**Effective Date**: December 2025  
-**Last Updated**: December 2025  
-**Classification**: Internal  
-**Next Review**: March 2026
+- No request-filtering middleware, network isolation or platform-level traffic mitigation is configured in this repository. `backend/security/waf.py`, `backend/security/rate_limiter.py` and `backend/security/secrets_manager.py` exist but are not registered in `backend/main.py`; only CORS middleware is active there.
+- The backend has no general rate limit. The 5-attempt limit applies only to `POST /api/auth/founder-login`, is held in one process's memory, resets on restart, is not shared between workers, and trusts `x-forwarded-for` / `x-real-ip` for the client address.
+- Founder unlock is Pi identity plus a PIN (or the optional payment check). There is no separate second-factor enrollment, external identity provider integration, or session revocation list; the `mfaVerified` field in the login response is informational only.
+- HTTPS termination is not enforced in application code. The HSTS header is emitted by Next.js, but its protection depends on the deployment terminating HTTPS correctly. No Content-Security-Policy header is configured.
+- If `SESSION_SECRET` is unset, Pi cookies fall back to a per-process ephemeral signing secret and stop verifying after a restart or in another worker. The founder login route does not use that fallback.
+- Sandbox test mode (`NEXT_PUBLIC_PI_SANDBOX=true` with a `sandboxTest` request field) accepts a client-supplied Pi uid/username without calling the Pi API. It must not be enabled in production.
+- When `PI_API_KEY` is unset, the `pi_tx` path skips the remote payment check and accepts any non-empty `paymentId` and `txid`.
+- `FOUNDER_PIN_HASH` also accepts a direct six-character value for backward compatibility; that form stores the PIN itself in the environment instead of a hash.
+- `lib/quantum-crypto.ts` contains hard-coded fallback key material; a dedicated key-management service is not wired into the application.
+- Role and permission tables in `lib/auth.ts` and `shared/auth/rbac.ts` are used for UI gating. Apart from the founder middleware, they are not enforced as server-side authorization on most routes.
+- `audit_trail` rows currently use fixed `prev_hash` values and generated placeholder `entry_hash` values, so they do not form a tamper-evident chain.
+- This repository has no automated SAST, secret-scanning or container-scanning workflow, and no automated dependency-update pipeline. `npm audit` findings that require major framework upgrades are recorded in `CHANGELOG.md`.

@@ -1,36 +1,46 @@
-from pydantic_settings import BaseSettings
 from typing import List
 
+from pydantic import Field, ValidationError
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
 class Settings(BaseSettings):
-    """Application settings"""
-    
+    """Application settings, loaded from the environment (or a local .env file)."""
+
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
     # Environment
-    DEBUG: bool = True
+    DEBUG: bool = False
     ENVIRONMENT: str = "development"
-    
-    # Database
-    DATABASE_URL: str = "postgresql://user:password@localhost:5432/teos_bankchain"
-    
-    # Security
-    SECRET_KEY: str = "your-secret-key-change-in-production"
+
+    # Database and signing key are required: no fallback values are provided.
+    DATABASE_URL: str = Field(..., min_length=1)
+    SECRET_KEY: str = Field(..., min_length=1)
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
-    
+
     # API Keys
     PI_API_KEY: str = ""
     FX_API_KEY: str = ""
-    
+
     # CORS
     ALLOWED_ORIGINS: List[str] = [
         "http://localhost:3000",
-        "https://teos-bankchain.vercel.app"
+        "https://teos-bankchain.vercel.app",
     ]
-    
+
     # Firebase
     FIREBASE_PROJECT_ID: str = ""
     FIREBASE_CREDENTIALS_PATH: str = "./firebase-credentials.json"
-    
-    class Config:
-        env_file = ".env"
 
-settings = Settings()
+
+try:
+    settings = Settings()
+except ValidationError as exc:
+    # Report field names only; never echo environment values in an error message.
+    fields = sorted({str(error["loc"][0]) for error in exc.errors()})
+    raise RuntimeError(
+        "Backend configuration is incomplete: "
+        + ", ".join(fields)
+        + " must be set in the environment before startup."
+    ) from None
