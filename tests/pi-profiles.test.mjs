@@ -19,9 +19,12 @@ delete process.env.FOUNDER_PIN_HASH
 const startupWarnings = []
 console.warn = (...args) => startupWarnings.push(args.join(" "))
 
-const { hashPinScrypt, isFounderPinConfigured, verifyOrClaimFounderPin } = await import(
-  "../lib/pi-profiles.ts"
-)
+const {
+  hashPinScrypt,
+  isFounderPinConfigured,
+  verifyFounderPin,
+  verifyPinScrypt,
+} = await import("../lib/pi-profiles.ts")
 
 console.warn = originalWarn
 
@@ -37,25 +40,37 @@ describe("founder PIN configuration", () => {
     assert.ok(startupWarnings.some((line) => line.includes("FOUNDER_PIN_HASH")))
     assert.equal(isFounderPinConfigured(), false)
 
-    const result = verifyOrClaimFounderPin("123456", false)
+    const result = verifyFounderPin("123456")
     assert.equal(result.ok, false)
     assert.match(result.error, /not configured/i)
     assert.equal(isFounderPinConfigured(), false)
   })
 
-  it("never allows a PIN to be claimed from a request", () => {
-    delete process.env.FOUNDER_PIN_HASH
-    const result = verifyOrClaimFounderPin("123456", true)
-    assert.equal(result.ok, false)
-    assert.match(result.error, /claims are disabled/i)
+  it("rejects a plain PIN stored in FOUNDER_PIN_HASH", () => {
+    process.env.FOUNDER_PIN_HASH = "123456"
     assert.equal(isFounderPinConfigured(), false)
+
+    const result = verifyFounderPin("123456")
+    assert.equal(result.ok, false)
+    assert.match(result.error, /salt:derived format/i)
+    assert.match(result.error, /plain PIN values are not accepted/i)
+    assert.equal(result.error.includes(process.env.FOUNDER_PIN_HASH), false)
   })
 
-  it("verifies only against the configured value", () => {
+  it("rejects malformed hash values", () => {
+    process.env.FOUNDER_PIN_HASH = "abc:def"
+    assert.equal(isFounderPinConfigured(), false)
+
+    const result = verifyFounderPin("123456")
+    assert.equal(result.ok, false)
+    assert.match(result.error, /salt:derived format/i)
+    assert.equal(verifyPinScrypt("123456", process.env.FOUNDER_PIN_HASH), false)
+  })
+
+  it("accepts only a valid scrypt salt:derived hash", () => {
     process.env.FOUNDER_PIN_HASH = hashPinScrypt("123456")
     assert.equal(isFounderPinConfigured(), true)
-    assert.equal(verifyOrClaimFounderPin("123456", false).ok, true)
-    assert.equal(verifyOrClaimFounderPin("654321", false).ok, false)
-    assert.equal(verifyOrClaimFounderPin("654321", true).ok, false)
+    assert.equal(verifyFounderPin("123456").ok, true)
+    assert.equal(verifyFounderPin("654321").ok, false)
   })
 })

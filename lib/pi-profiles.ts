@@ -12,6 +12,10 @@ export interface PiProfileRecord {
 }
 
 const FOUNDER_PIN_ENV_NAME = "FOUNDER_PIN_HASH"
+// 16-byte hex salt, colon, 32-byte hex scrypt digest.
+const SCRYPT_HASH_PATTERN = /^[0-9a-f]{32}:[0-9a-f]{64}$/i
+
+type FounderPinConfigIssue = "missing" | "invalid-format"
 
 const g = globalThis as typeof globalThis & {
   __teosPiProfiles?: Map<string, PiProfileRecord>
@@ -21,22 +25,33 @@ const g = globalThis as typeof globalThis & {
 const profileStore =
   g.__teosPiProfiles ?? (g.__teosPiProfiles = new Map<string, PiProfileRecord>())
 
-function getConfiguredFounderPinHash(): string | null {
-  const value = process.env[FOUNDER_PIN_ENV_NAME]?.trim()
-  return value || null
+function getFounderPinConfig(): { hash: string; valid: boolean } | null {
+  const hash = process.env[FOUNDER_PIN_ENV_NAME]?.trim()
+  if (!hash) return null
+  return { hash, valid: SCRYPT_HASH_PATTERN.test(hash) }
 }
 
-function warnFounderPinMissingOnce(): void {
+function founderPinConfigIssue(): FounderPinConfigIssue | null {
+  const config = getFounderPinConfig()
+  if (!config) return "missing"
+  return config.valid ? null : "invalid-format"
+}
+
+function warnFounderPinIssueOnce(issue: FounderPinConfigIssue): void {
   if (g.__teosFounderPinWarningLogged) return
   g.__teosFounderPinWarningLogged = true
+  const detail =
+    issue === "missing"
+      ? `${FOUNDER_PIN_ENV_NAME} is not set`
+      : `${FOUNDER_PIN_ENV_NAME} is not a scrypt hash in salt:derived format`
   console.warn(
-    `[founder-access] ${FOUNDER_PIN_ENV_NAME} is not set. Founder PIN access is disabled; ` +
-      "set the variable in the server environment to enable it.",
+    `[founder-access] ${detail}. Founder PIN access is disabled; ` +
+      "set a valid value in the server environment.",
   )
 }
 
-// Startup warning: configuration is required before the PIN path can be used.
-if (!getConfiguredFounderPinHash()) warnFounderPinMissingOnce()
+const startupPinIssue = founderPinConfigIssue()
+if (startupPinIssue) warnFounderPinIssueOnce(startupPinIssue)
 
 function normalizeUsername(username: string): string {
   return username.trim().replace(/^@/, "").toLowerCase()
@@ -59,55 +74,41 @@ export function hashPinScrypt(pin: string, saltHex?: string): string {
 }
 
 export function verifyPinScrypt(pin: string, storedHash: string): boolean {
-  const parts = storedHash.split(":")
-  if (parts.length !== 2) return false
-  const [salt, expectedHex] = parts
+  if (!SCRYPT_HASH_PATTERN.test(storedHash)) return false
+  const [salt, expectedHex] = storedHash.split(":")
   const derived = scryptSync(pin, salt, 32)
   const expected = Buffer.from(expectedHex, "hex")
   return derived.length === expected.length && timingSafeEqual(derived, expected)
 }
 
 export function isFounderPinConfigured(): boolean {
-  const configured = Boolean(getConfiguredFounderPinHash())
-  if (!configured) warnFounderPinMissingOnce()
-  return configured
+  const issue = founderPinConfigIssue()
+  if (issue) warnFounderPinIssueOnce(issue)
+  return issue === null
 }
 
-export function verifyOrClaimFounderPin(
-  pin: string,
-  isClaimRequest: boolean,
-): { ok: boolean; error?: string } {
-  // Claiming at runtime is never allowed: the PIN must be configured in the environment.
-  if (isClaimRequest) {
-    return {
-      ok: false,
-      error: `Founder PIN claims are disabled. Configure ${FOUNDER_PIN_ENV_NAME} in the server environment.`,
-    }
-  }
-
+export function verifyFounderPin(pin: string): { ok: boolean; error?: string } {
   if (!/^\d{6}$/.test(pin)) {
     return { ok: false, error: "Founder PIN must be exactly 6 digits." }
   }
 
-  const envHash = getConfiguredFounderPinHash()
-  if (!envHash) {
-    warnFounderPinMissingOnce()
+  const config = getFounderPinConfig()
+  if (!config) {
+    warnFounderPinIssueOnce("missing")
     return {
       ok: false,
-      error: `Founder PIN is not configured. Set ${FOUNDER_PIN_ENV_NAME} in the server environment.`,
+      error: `Founder PIN is not configured. Set ${FOUNDER_PIN_ENV_NAME} to a scrypt salt:derived hash in the server environment.`,
+    }
+  }
+  if (!config.valid) {
+    warnFounderPinIssueOnce("invalid-format")
+    return {
+      ok: false,
+      error: `${FOUNDER_PIN_ENV_NAME} must be a scrypt hash in salt:derived format (hex salt:hex digest); plain PIN values are not accepted.`,
     }
   }
 
-  // Prefer the scrypt salt:derived format; the direct-value path is kept for
-  // existing deployments that store the six-character value server-side.
-  if (envHash.includes(":")) {
-    return verifyPinScrypt(pin, envHash)
-      ? { ok: true }
-      : { ok: false, error: "Invalid Founder 6-digit PIN." }
-  }
-  const a = Buffer.from(pin)
-  const b = Buffer.from(envHash)
-  return a.length === b.length && timingSafeEqual(a, b)
+  return verifyPinScrypt(pin, config.hash)
     ? { ok: true }
     : { ok: false, error: "Invalid Founder 6-digit PIN." }
 }

@@ -24,37 +24,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Remaining `npm audit` findings (3 total: 1 moderate, 2 high), all requiring breaking major upgrades that `npm audit fix` does not apply:
   - `postcss` `<=8.5.22` (high, bundled under `next`) and the resulting `next` advisory `9.3.4-canary.0 - 16.3.0-preview.10` (moderate). Fix requires `next@16.4.6`, a breaking change.
   - `zod` `<4.6.6` (high, direct dependency `3.25.67`). Fix requires `zod@4.6.7`, a breaking change.
+- `app/api/auth/founder-login/route.ts` and `components/views/founder-login-view.tsx`: removed all `claimPin` handling. The API now only verifies a submitted PIN, and the login view no longer offers a first-run claim.
+- `lib/pi-profiles.ts`: `FOUNDER_PIN_HASH` must be a scrypt hash in `salt:derived` format. Plain PINs and malformed values are rejected with a clear error, and `isFounderPinConfigured()` is true only for a valid hash. Added tests for missing, plain, malformed and valid values.
+- `docs/FOUNDER_ACCESS.md` and `docs/SECURITY.md`: documented the strict hash format and the in-memory, per-process rate limit (`attemptsByIp`: 5 attempts per IP per 15 minutes, no persistence or sharing between workers).
+- Corrected historical release notes below so they describe only code that exists in this repository.
 
 ## [1.0.0] - 2025-12-02
 
-### Added
-- Production-ready authentication system with MFA support
-- Real KYC/AML integration with document verification
-- Virtual and physical card issuance system
-- Real payment processing (bank transfers, card transactions)
-- Pi Network wallet integration with KYC verification
-- Founder Dashboard with business analytics
-- Client Dashboard for end-users
-- Compliance dashboard with audit trails
-- AI chat assistant with multi-language support (English/Arabic)
-- Support ticket system with SLA tracking
-- Terms of Service and Privacy Policy
-- Comprehensive documentation
+Corrected: entries describing capabilities that are not implemented were removed. The items below describe code present in the current tree.
 
-### Security
-- End-to-end encryption for sensitive data
-- Multi-factor authentication (TOTP, biometric)
-- Session management with timeout
-- HTTPS enforcement
-- Sanctions screening integration
-- Audit logging for all critical operations
-
-### Compliance
-- KYC/AML workflows
-- ISO-20022 transaction standards
-- GDPR and regional data protection compliance
-- Regulatory reporting capabilities
-- Transparent audit trails
+### Present in the current tree
+- Dashboard views for founders, clients, compliance, administration and end users.
+- Gemini-backed AI assistant API routes with English, Arabic and Indonesian prompts, plus the chat UI.
+- In-memory support ticket API and in-memory demo transaction/settlement store.
+- Terms of Service and Privacy Policy pages and documentation under `docs/`.
+- Pi sign-in endpoint that verifies a Pi access token and issues a signed httpOnly session cookie.
+- Signed Pi session cookie with HMAC-SHA256 verification and a 24-hour expiry.
+- `audit_trail` writes for Pi login, unauthorized founder attempts and founder unlocks.
+- AES-256-GCM envelope encryption helper used for a stored card-number field in the demo store.
 
 ## [0.9.0] - 2025-11-30
 
@@ -63,8 +50,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Basic dashboard layouts
 - Demo authentication
 
-### Removed
-- Demo mode completely removed in v1.0.0
+### Note
+- The demo login and the in-memory demo data store still exist in the current tree.
 
 ---
 
