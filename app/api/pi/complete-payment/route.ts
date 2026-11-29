@@ -57,8 +57,6 @@ export async function POST(request: NextRequest) {
       event_type: "incomplete_payment_reconciled",
       resource_id: paymentId,
       action_summary: `Incomplete Pi payment ${paymentId} ${action}`,
-      prev_hash: "0".repeat(64),
-      entry_hash: `${Date.now().toString(16)}_${paymentId}`.padEnd(64, "0").slice(0, 64),
     })
 
     return NextResponse.json({

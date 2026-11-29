@@ -7,8 +7,13 @@ import { describe, it } from "node:test"
 // import; Next.js resolves the extensionless path normally.
 registerHooks({
   resolve(specifier, context, nextResolve) {
-    if (specifier === "./lib/founder-session" && context.parentURL?.endsWith("/middleware.ts")) {
-      return nextResolve(new URL("./lib/founder-session.ts", context.parentURL).href, context)
+    if (context.parentURL?.endsWith("/middleware.ts")) {
+      if (specifier === "./lib/founder-session") {
+        return nextResolve(new URL("./lib/founder-session.ts", context.parentURL).href, context)
+      }
+      if (specifier === "./lib/pi-auth-session") {
+        return nextResolve(new URL("./lib/pi-auth-session.ts", context.parentURL).href, context)
+      }
     }
     return nextResolve(specifier, context)
   },
@@ -41,8 +46,10 @@ describe("founder dashboard middleware", () => {
 
   it("rejects a cookie with a tampered signature", async () => {
     const valid = await createFounderSessionCookie(process.env.SESSION_SECRET, Date.now() + 3_600_000)
-    const lastCharacter = valid.at(-1) === "A" ? "B" : "A"
-    const tampered = valid.slice(0, -1) + lastCharacter
+    const separator = valid.lastIndexOf(".")
+    const signature = valid.slice(separator + 1)
+    const flipped = (signature[0] === "A" ? "B" : "A") + signature.slice(1)
+    const tampered = `${valid.slice(0, separator + 1)}${flipped}`
     const response = await middleware(requestFor("/founder-dashboard", tampered))
     assert.equal(response.status, 307)
   })

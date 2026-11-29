@@ -43,7 +43,7 @@ class Transaction(Base):
     from_address = Column(String)
     to_address = Column(String)
     reference = Column(String)
-    metadata = Column(String)  # JSON string
+    metadata_json = Column("metadata", String)  # JSON string; 'metadata' is reserved by SQLAlchemy
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     

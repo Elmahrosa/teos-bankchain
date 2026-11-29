@@ -1,4 +1,5 @@
-from fastapi import Request, HTTPException
+from fastapi import Request
+from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 import re
 from typing import List, Pattern
@@ -44,21 +45,21 @@ class WAFMiddleware(BaseHTTPMiddleware):
         # Check user agent
         user_agent = request.headers.get("user-agent", "")
         if self._is_blocked_user_agent(user_agent):
-            raise HTTPException(status_code=403, detail="Forbidden")
+            return JSONResponse(status_code=403, content={"detail": "Forbidden"})
         
         # Check for SQL injection in query parameters
         for param, value in request.query_params.items():
             if self._contains_sql_injection(str(value)):
-                raise HTTPException(status_code=400, detail="Invalid request")
-        
+                return JSONResponse(status_code=400, content={"detail": "Invalid request"})
+
         # Check for XSS in query parameters
         for param, value in request.query_params.items():
             if self._contains_xss(str(value)):
-                raise HTTPException(status_code=400, detail="Invalid request")
-        
+                return JSONResponse(status_code=400, content={"detail": "Invalid request"})
+
         # Check for path traversal
         if self._contains_path_traversal(request.url.path):
-            raise HTTPException(status_code=400, detail="Invalid request")
+            return JSONResponse(status_code=400, content={"detail": "Invalid request"})
         
         # Check request body if present
         if request.method in ["POST", "PUT", "PATCH"]:

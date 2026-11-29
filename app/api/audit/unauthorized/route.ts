@@ -19,8 +19,6 @@ export async function POST(request: NextRequest) {
     event_type: "unauthorized_founder_access",
     resource_id: path,
     action_summary: `Non-founder @${piSession?.username || "guest"} redirected from ${path} to /client-dashboard`,
-    prev_hash: "0".repeat(64),
-    entry_hash: `${Date.now().toString(16)}_redir`.padEnd(64, "0").slice(0, 64),
   })
 
   return NextResponse.json({ logged: true })

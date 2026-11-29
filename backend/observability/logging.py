@@ -26,7 +26,7 @@ class CustomJsonFormatter(jsonlogger.JsonFormatter):
     
     def get_environment(self) -> str:
         import os
-        return os.getenv('ENVIRONMENT', 'development')
+        return os.getenv('ENVIRONMENT', 'production')
 
 
 def setup_logging():

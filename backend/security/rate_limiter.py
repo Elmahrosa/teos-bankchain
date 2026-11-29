@@ -1,8 +1,9 @@
-from fastapi import Request, HTTPException
+from fastapi import Request
+from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from collections import defaultdict
-from typing import Dict, Tuple
+from typing import Any, Dict, Tuple
 import asyncio
 
 class RateLimiter:
@@ -18,13 +19,13 @@ class RateLimiter:
         key: str,
         max_requests: int,
         window_seconds: int
-    ) -> Tuple[bool, Dict[str, any]]:
+    ) -> Tuple[bool, Dict[str, Any]]:
         """
         Check if request is allowed within rate limit
         Returns (is_allowed, metadata)
         """
         async with self._lock:
-            now = datetime.utcnow()
+            now = datetime.now(timezone.utc)
             window_start = now - timedelta(seconds=window_seconds)
             
             # Clean old entries
@@ -92,9 +93,9 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         is_allowed, metadata = await self.limiter.is_allowed(key, max_requests, window)
         
         if not is_allowed:
-            raise HTTPException(
+            return JSONResponse(
                 status_code=429,
-                detail="Rate limit exceeded",
+                content={"detail": "Rate limit exceeded"},
                 headers={
                     "X-RateLimit-Limit": str(metadata["limit"]),
                     "X-RateLimit-Remaining": str(metadata["remaining"]),

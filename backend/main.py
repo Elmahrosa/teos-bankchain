@@ -6,6 +6,8 @@ import uvicorn
 from backend.api import ledger, compliance, payments, websocket
 from backend.core.config import settings
 from backend.core.database import init_db
+from backend.security.waf import WAFMiddleware
+from backend.security.rate_limiter import RateLimitMiddleware, rate_limiter
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -19,6 +21,11 @@ app = FastAPI(
     version="1.0.0",
     lifespan=lifespan
 )
+
+# Request filtering and per-process in-memory rate limiting. CORS is added
+# last so that its headers are also present on rejected responses.
+app.add_middleware(WAFMiddleware)
+app.add_middleware(RateLimitMiddleware, limiter=rate_limiter)
 
 # CORS configuration
 app.add_middleware(
