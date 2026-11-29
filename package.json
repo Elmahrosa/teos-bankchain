@@ -12,7 +12,7 @@
   "author": "TEOS Egypt <ayman@teosegypt.com>",
   "scripts": {
     "build": "next build",
-    "dev": "next dev",
+    "dev": "next dev -p 3000 -H 0.0.0.0",
     "lint": "next lint",
     "start": "next start",
     "test": "node --test tests",
@@ -47,7 +47,6 @@
     "@radix-ui/react-toggle": "^1.2.1",
     "@radix-ui/react-toggle-group": "^1.2.1",
     "@radix-ui/react-tooltip": "^1.1.6",
-    "@vercel/analytics": "1.3.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.0.4",
