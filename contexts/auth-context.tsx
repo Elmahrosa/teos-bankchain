@@ -2,25 +2,24 @@
 
 import type React from "react"
 import { createContext, useContext, useState, useEffect } from "react"
-import { AuthService, type User, type AuthToken } from "@/lib/auth"
+import { AuthService, type User, type AuthToken, type UserRole } from "@/lib/auth"
 import { AuditService } from "@/lib/audit"
+
+interface LoginOptions {
+  useBiometric?: boolean
+  usePiBrowser?: boolean
+  mfaCode?: string
+  piAccessToken?: string
+  piUid?: string
+  demoRole?: UserRole
+}
 
 interface AuthContextType {
   user: User | null
   token: AuthToken | null
   isAuthenticated: boolean
   isLoading: boolean
-  login: (
-    email: string,
-    password: string,
-    options?: {
-      useBiometric?: boolean
-      usePiBrowser?: boolean
-      mfaCode?: string
-      piAccessToken?: string
-      piUid?: string
-    },
-  ) => Promise<{ requiresMFA?: boolean } | undefined>
+  login: (email: string, password: string, options?: LoginOptions) => Promise<{ requiresMFA?: boolean } | undefined>
   logout: () => Promise<void>
   hasPermission: (permission: string) => boolean
 }
@@ -45,17 +44,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setIsLoading(false)
   }, [])
 
-  const login = async (
-    email: string,
-    password: string,
-    options?: {
-      useBiometric?: boolean
-      usePiBrowser?: boolean
-      mfaCode?: string
-      piAccessToken?: string
-      piUid?: string
-    },
-  ) => {
+  const login = async (email: string, password: string, options?: LoginOptions) => {
     const result = await AuthService.login(email, password, options)
 
     // If MFA is required, return early without saving auth

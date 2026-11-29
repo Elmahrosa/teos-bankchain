@@ -1,0 +1,8 @@
+{
+  "name": "TEOS BankChain",
+  "description": "Next-generation digital banking layer built on Pi Network delivering KYC/AML compliance, ISO-20022 settlement, multi-currency wallets, and AI-powered risk intelligence for Egypt and the MENA region.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

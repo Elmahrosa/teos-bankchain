@@ -18,7 +18,7 @@ export class APIClient {
 
   constructor(config: APIConfig) {
     this.config = {
-      baseURL: config.baseURL || process.env.NEXT_PUBLIC_API_URL || "https://api.teosbank.eg",
+      baseURL: config.baseURL || process.env.NEXT_PUBLIC_API_URL || "",
       apiKey: config.apiKey || process.env.NEXT_PUBLIC_API_KEY,
       timeout: config.timeout || 30000,
     }
@@ -47,7 +47,7 @@ export class APIClient {
     return hashHex
   }
 
-  // Make secure API request with HTTPS enforcement
+  // Make secure API request with HTTPS enforcement for external origins
   private async request<T>(
     method: string,
     path: string,
@@ -59,8 +59,8 @@ export class APIClient {
   ): Promise<T> {
     const url = `${this.config.baseURL}${path}`
 
-    // Enforce HTTPS in production
-    if (process.env.NODE_ENV === "production" && !url.startsWith("https://")) {
+    // Enforce HTTPS in production for external absolute URLs (allow same-origin relative /api routes)
+    if (process.env.NODE_ENV === "production" && url.startsWith("http://")) {
       throw new Error("HTTPS is required for API calls in production")
     }
 

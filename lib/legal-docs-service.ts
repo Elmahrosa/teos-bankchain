@@ -24,57 +24,34 @@ export interface ChangelogEntry {
 export class LegalDocsService {
   // Fetch all legal documents
   static async getAllDocuments(): Promise<LegalDocument[]> {
-    try {
-      const response = await apiClient.get("/api/legal/documents")
-      return response.data
-    } catch (error) {
-      console.error("[v0] Failed to fetch legal documents:", error)
-      return this.getMockDocuments()
-    }
+    return this.getMockDocuments()
   }
 
   // Get document by type
   static async getDocument(type: string): Promise<LegalDocument | null> {
-    try {
-      const response = await apiClient.get(`/api/legal/documents/${type}`)
-      return response.data
-    } catch (error) {
-      console.error("[v0] Failed to fetch document:", error)
-      const docs = this.getMockDocuments()
-      return docs.find((doc) => doc.type === type) || null
-    }
+    const docs = this.getMockDocuments()
+    return docs.find((doc) => doc.type === type || doc.id === type) || null
   }
 
-  // Export document as PDF
+  // Export document as PDF/Text bundle
   static async exportToPDF(documentId: string): Promise<Blob> {
-    try {
-      const response = await apiClient.get(`/api/legal/documents/${documentId}/export/pdf`, {
-        responseType: "blob",
-      })
-      return response.data
-    } catch (error) {
-      console.error("[v0] Failed to export PDF:", error)
-      // Return mock PDF blob
-      return new Blob(["Mock PDF content"], { type: "application/pdf" })
-    }
+    const doc = await this.getDocument(documentId)
+    const content = doc
+      ? `${doc.title} (v${doc.version})\nUpdated: ${doc.lastUpdated}\nStatus: ${doc.status}\n\nChangelog:\n${doc.changelog
+          .map((c) => `- v${c.version} (${c.date}): ${c.changes.join("; ")}`)
+          .join("\n")}`
+      : `TEOS BankChain Legal Document: ${documentId}`
+    return new Blob([content], { type: "application/pdf" })
   }
 
   // Export document as CSV (for regulators)
   static async exportToCSV(documentId: string): Promise<Blob> {
-    try {
-      const response = await apiClient.get(`/api/legal/documents/${documentId}/export/csv`, {
-        responseType: "blob",
-      })
-      return response.data
-    } catch (error) {
-      console.error("[v0] Failed to export CSV:", error)
-      const doc = await this.getDocument(documentId)
-      if (doc) {
-        const csvContent = this.generateCSV(doc)
-        return new Blob([csvContent], { type: "text/csv" })
-      }
-      return new Blob([""], { type: "text/csv" })
+    const doc = await this.getDocument(documentId)
+    if (doc) {
+      const csvContent = this.generateCSV(doc)
+      return new Blob([csvContent], { type: "text/csv" })
     }
+    return new Blob([""], { type: "text/csv" })
   }
 
   // Generate CSV content for regulatory export
@@ -114,30 +91,22 @@ export class LegalDocsService {
     userRole: string
     urgency: "low" | "medium" | "high" | "critical"
   }): Promise<any> {
-    try {
-      const response = await apiClient.post("/api/support/tickets", {
-        category: "Legal & Compliance",
-        priority:
-          issue.urgency === "critical"
-            ? "P0"
-            : issue.urgency === "high"
-              ? "P1"
-              : issue.urgency === "medium"
-                ? "P2"
-                : "P3",
+    const response = await fetch("/api/v1/support/tickets", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: issue.userRole,
+        email: "legal@teosegypt.com",
+        category: "compliance",
+        priority: issue.urgency,
         subject: `Legal Document Issue: ${issue.documentType}`,
         description: issue.issue,
-        metadata: {
-          documentType: issue.documentType,
-          userRole: issue.userRole,
-          escalationType: "legal",
-        },
-      })
-      return response.data
-    } catch (error) {
-      console.error("[v0] Failed to create legal ticket:", error)
-      throw error
+      }),
+    })
+    if (!response.ok) {
+      throw new Error("Failed to create legal support ticket")
     }
+    return response.json()
   }
 
   // Mock data for development

@@ -126,7 +126,8 @@ export class AuthService {
   }
 
   static hasPermission(user: User | null, permission: string): boolean {
-    return user?.permissions?.includes(permission) ?? false
+    if (!user?.permissions) return false
+    return user.permissions.includes("*") || user.permissions.includes(permission)
   }
 
   static isTokenValid(token: AuthToken | null): boolean {
@@ -143,21 +144,25 @@ export class AuthService {
       mfaCode?: string
       piAccessToken?: string
       piUid?: string
+      demoRole?: UserRole
     },
   ): Promise<{ token: AuthToken; user: User; requiresMFA?: boolean }> {
+    const selectedRole: UserRole = options?.demoRole || "individual"
+
     if (options?.piAccessToken && options?.piUid) {
       console.log("[v0] Processing Pi Network authentication")
 
-      // Create user from Pi credentials
+      const roleToUse: UserRole = options.demoRole || "individual"
       const piUser: User = {
         id: options.piUid,
-        email: `${email}@pi.network`,
-        name: email, // Pi username
-        role: "individual",
-        permissions: ROLE_PERMISSIONS.individual,
-        walletId: options.piUid,
-        walletIds: [options.piUid],
-        primaryWalletId: options.piUid,
+        email: email.includes("@") ? email : `${email}@pi.network`,
+        name: email === "demo_user" ? `Demo ${roleToUse.replace("_", " ")}` : email,
+        role: roleToUse,
+        permissions: ROLE_PERMISSIONS[roleToUse],
+        approvalTier: APPROVAL_TIERS[roleToUse],
+        walletId: "wallet_egp_001",
+        walletIds: ["wallet_egp_001", "wallet_usd_001", "wallet_sar_001", "wallet_pi_001"],
+        primaryWalletId: "wallet_egp_001",
       }
 
       const piToken: AuthToken = {
@@ -190,8 +195,12 @@ export class AuthService {
         id: "demo-" + Date.now(),
         email,
         name: email.split("@")[0],
-        role: "individual",
-        permissions: ROLE_PERMISSIONS.individual,
+        role: selectedRole,
+        permissions: ROLE_PERMISSIONS[selectedRole],
+        approvalTier: APPROVAL_TIERS[selectedRole],
+        walletId: "wallet_egp_001",
+        walletIds: ["wallet_egp_001", "wallet_usd_001", "wallet_sar_001", "wallet_pi_001"],
+        primaryWalletId: "wallet_egp_001",
       }
 
       const mockToken: AuthToken = {

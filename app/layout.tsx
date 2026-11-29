@@ -1,16 +1,31 @@
 import type React from "react"
 import type { Metadata } from "next"
-import { GeistSans } from "geist/font/sans"
-import { GeistMono } from "geist/font/mono"
+import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google"
 import { AuthProvider } from "@/contexts/auth-context"
+import { ThemeProvider } from "@/components/theme-provider"
+import { Toaster } from "@/components/ui/toaster"
 import { AIChatAssistant } from "@/components/ai-chat-assistant"
 import "./globals.css"
 
+const jakarta = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-jakarta",
+  display: "swap",
+})
+
+const jetbrains = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-jetbrains",
+  display: "swap",
+})
+
 export const metadata: Metadata = {
-  title: "TEOS BankChain - Pi Network Banking",
-  description: "Secure digital banking powered by Pi Network. KYC/AML compliant for MENA region.",
+  title: "TEOS BankChain — Pi Network Digital Banking",
+  description:
+    "Secure digital banking powered by Pi Network with KYC/AML compliance, ISO-20022 settlement, and AI risk intelligence for Egypt & MENA.",
   manifest: "/manifest.json",
-    generator: 'v0.app'
 }
 
 export default function RootLayout({
@@ -19,9 +34,9 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning className={`${jakarta.variable} ${jetbrains.variable}`}>
       <head>
-        <script src="https://sdk.minepi.com/pi-sdk.js"></script>
+        <script src="https://sdk.minepi.com/pi-sdk.js" async />
         <script
           dangerouslySetInnerHTML={{
             __html: `
@@ -31,23 +46,19 @@ try {
     Pi.init({ version: "2.0", sandbox: true });
     window.PI_READY = true;
   }
-} catch(e) { console.log("Pi init failed", e); }
+} catch(e) {}
             `,
           }}
         />
-        <style>{`
-html {
-  font-family: ${GeistSans.style.fontFamily};
-  --font-sans: ${GeistSans.variable};
-  --font-mono: ${GeistMono.variable};
-}
-        `}</style>
       </head>
-      <body>
-        <AuthProvider>
-          {children}
-          <AIChatAssistant />
-        </AuthProvider>
+      <body className="font-sans antialiased bg-background text-foreground">
+        <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+          <AuthProvider>
+            {children}
+            <AIChatAssistant />
+            <Toaster />
+          </AuthProvider>
+        </ThemeProvider>
       </body>
     </html>
   )
