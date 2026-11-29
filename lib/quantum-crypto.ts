@@ -84,20 +84,28 @@ async function deriveAesKey(passphrase: string): Promise<CryptoKey> {
   return globalThis.crypto.subtle.importKey("raw", digest, { name: "AES-GCM" }, false, ["encrypt", "decrypt"])
 }
 
-function resolveSecretMaterial(explicitSecret?: string): string {
-  if (explicitSecret) return explicitSecret
-  if (typeof process !== "undefined" && process.env?.ENCRYPTION_MASTER_KEY) {
-    return process.env.ENCRYPTION_MASTER_KEY
+const ENCRYPTION_KEY_ENV = "ENCRYPTION_MASTER_KEY"
+
+// There is deliberately no in-code or generated fallback. If the key is not
+// configured in the server environment, field encryption must not run.
+function resolveSecretMaterial(): string {
+  if (typeof process === "undefined") {
+    throw new Error(
+      `[quantum-crypto] ${ENCRYPTION_KEY_ENV} is required for field encryption; browser-side encryption is disabled.`,
+    )
   }
-  return "TEOS-ML-KEM-768-RUNTIME-DEV-EPHEMERAL"
+  const secret = process.env[ENCRYPTION_KEY_ENV]?.trim()
+  if (!secret) {
+    throw new Error(
+      `[quantum-crypto] ${ENCRYPTION_KEY_ENV} is not set; field encryption is disabled (fail closed).`,
+    )
+  }
+  return secret
 }
 
-export async function encryptQuantumField(
-  plaintext: string,
-  secretMaterial?: string,
-): Promise<QuantumEncryptedEnvelope> {
+export async function encryptQuantumField(plaintext: string): Promise<QuantumEncryptedEnvelope> {
   const iv = globalThis.crypto.getRandomValues(new Uint8Array(12))
-  const key = await deriveAesKey(resolveSecretMaterial(secretMaterial))
+  const key = await deriveAesKey(resolveSecretMaterial())
   const encrypted = await globalThis.crypto.subtle.encrypt(
     { name: "AES-GCM", iv },
     key,
@@ -114,13 +122,10 @@ export async function encryptQuantumField(
   }
 }
 
-export async function decryptQuantumField(
-  envelope: QuantumEncryptedEnvelope,
-  secretMaterial?: string,
-): Promise<string> {
+export async function decryptQuantumField(envelope: QuantumEncryptedEnvelope): Promise<string> {
   const iv = base64ToBytes(envelope.iv)
   const ciphertext = base64ToBytes(envelope.ciphertext)
-  const key = await deriveAesKey(resolveSecretMaterial(secretMaterial))
+  const key = await deriveAesKey(resolveSecretMaterial())
   const decrypted = await globalThis.crypto.subtle.decrypt(
     { name: "AES-GCM", iv },
     key,

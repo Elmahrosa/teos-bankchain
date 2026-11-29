@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased] - 2026-11-29
 
+### hardening-3
+
+- `lib/quantum-crypto.ts`: removed the hard-coded fallback key and the optional explicit-secret parameters. `ENCRYPTION_MASTER_KEY` is now mandatory on the server; encryption and decryption throw with a clear error when it is absent. Added `tests/quantum-crypto.test.mjs`.
+- `lib/pi-auth-session.ts`: removed the ephemeral fallback signing secret. Issuing a Pi cookie throws when `SESSION_SECRET` is missing, and verification rejects every cookie. Added `tests/pi-auth-session.test.mjs`.
+- `middleware.ts`: sensitive API paths (AI, audit, settlement, ledger, compliance, support tickets and Pi pay/swap/complete-payment) now require a founder session or a verified Pi session. Added `tests/api-auth.test.mjs` and the full route-by-route matrix in `docs/API_AUTH_COVERAGE.md`.
+- `app/api/pi/auth/route.ts`: the unverified sandbox identity shortcut is rejected in production builds.
+- `backend/api/websocket.py`: `/ws/notifications` now requires a JWT in the `token` query parameter and delivers notifications only to sockets authenticated for that user.
+- Removed `NEXT_PUBLIC_API_KEY` from `.env.example` and `lib/api-client.ts`. Added `app/api/backend/[...path]/route.ts`: an authenticated server proxy that injects server-only `BACKEND_API_URL` / `BACKEND_API_KEY`.
+- `backend/main.py`: registered `WAFMiddleware` and `RateLimitMiddleware` alongside CORS; both now return JSON responses instead of raising exceptions from middleware.
+- `backend/core/config.py`: `ENVIRONMENT` defaults to `production`; `ALLOWED_ORIGINS` defaults to an empty list with no localhost entry. `backend/observability/logging.py` uses the same production default.
+- Upgraded `next` to `16.4.6` and `zod` to `4.6.7`; updated `bun.lock`. Fixed Next 16 build breaks: removed the unsupported `eslint` config key, declared `turbopack: {}`, removed UTF-8 BOMs from `tsconfig.json` and `teos-manifest.json`, and accepted Next's tsconfig updates (`jsx: react-jsx`, generated types include). `npm audit` now reports 0 vulnerabilities.
+- `docs/SECURITY.md`: updated implemented controls and known gaps to match this code. `npm test` passes 20/20; `npm run build` passes.
+- Known limitations left unchanged: React 18 and the `middleware.ts` file convention are deprecated in Next 16; `lib/banking-store.ts` still calls field encryption from browser code, so that demo card path fails closed until moved behind a server route; `backend/api/support.py` remains unregistered dead code; the backend import check could not be completed locally because `python-jose` is not installed in this environment.
+
+### Earlier hardening
+
 - `app/founder-login/page.tsx`: removed all reads of `data.token` / `data.user` and all `localStorage` writes; the page now only redirects to `data.redirectUrl`, and the username placeholder no longer reveals a founder username.
 - Added `lib/founder-session.ts`: shared HMAC-SHA256 signing/verification of the `founder_session` cookie using Web Crypto, with constant-time signature comparison, role check, and expiry check.
 - Added `middleware.ts`: verifies the signed cookie server-side and guards `/founder-dashboard` (redirect to `/founder-login`) and all founder-only API route prefixes (401). The public founder-login endpoint is not guarded.

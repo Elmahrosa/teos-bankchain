@@ -7,8 +7,13 @@ import { describe, it } from "node:test"
 // import; Next.js resolves the extensionless path normally.
 registerHooks({
   resolve(specifier, context, nextResolve) {
-    if (specifier === "./lib/founder-session" && context.parentURL?.endsWith("/middleware.ts")) {
-      return nextResolve(new URL("./lib/founder-session.ts", context.parentURL).href, context)
+    if (context.parentURL?.endsWith("/middleware.ts")) {
+      if (specifier === "./lib/founder-session") {
+        return nextResolve(new URL("./lib/founder-session.ts", context.parentURL).href, context)
+      }
+      if (specifier === "./lib/pi-auth-session") {
+        return nextResolve(new URL("./lib/pi-auth-session.ts", context.parentURL).href, context)
+      }
     }
     return nextResolve(specifier, context)
   },

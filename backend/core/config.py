@@ -9,9 +9,9 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    # Environment
+    # Environment: fail safe to production behaviour if the variable is absent.
     DEBUG: bool = False
-    ENVIRONMENT: str = "development"
+    ENVIRONMENT: str = "production"
 
     # Database and signing key are required: no fallback values are provided.
     DATABASE_URL: str = Field(..., min_length=1)
@@ -23,11 +23,8 @@ class Settings(BaseSettings):
     PI_API_KEY: str = ""
     FX_API_KEY: str = ""
 
-    # CORS
-    ALLOWED_ORIGINS: List[str] = [
-        "http://localhost:3000",
-        "https://teos-bankchain.vercel.app",
-    ]
+    # CORS: no permissive local default; deployments must list explicit origins.
+    ALLOWED_ORIGINS: List[str] = Field(default_factory=list)
 
     # Firebase
     FIREBASE_PROJECT_ID: str = ""

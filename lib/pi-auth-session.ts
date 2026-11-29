@@ -25,18 +25,20 @@ export interface PiSessionPayload {
 const encoder = new TextEncoder()
 const decoder = new TextDecoder()
 
-function getFallbackRuntimeSecret(): string {
-  const g = globalThis as typeof globalThis & { __teosPiEphemeralSecret?: string }
-  if (!g.__teosPiEphemeralSecret) {
-    const bytes = new Uint8Array(32)
-    crypto.getRandomValues(bytes)
-    g.__teosPiEphemeralSecret = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("")
-  }
-  return g.__teosPiEphemeralSecret
+// There is no generated/ephemeral fallback secret. Without SESSION_SECRET no
+// Pi session cookie can be issued or accepted.
+function getConfiguredSigningSecret(): string | null {
+  return process.env.SESSION_SECRET?.trim() || null
 }
 
-function getSigningSecret(): string {
-  return process.env.SESSION_SECRET || getFallbackRuntimeSecret()
+function requireSigningSecret(): string {
+  const secret = getConfiguredSigningSecret()
+  if (!secret) {
+    throw new Error(
+      "[pi-auth-session] SESSION_SECRET is not configured; Pi session cookies are disabled (fail closed).",
+    )
+  }
+  return secret
 }
 
 function toBase64Url(bytes: Uint8Array): string {
@@ -82,12 +84,13 @@ export async function createPiSessionCookie(session: Omit<PiSessionPayload, "exp
     exp: Date.now() + PI_SESSION_MAX_AGE * 1000,
   }
   const encoded = toBase64Url(encoder.encode(JSON.stringify(full)))
-  const sig = await signPayload(getSigningSecret(), encoded)
+  const sig = await signPayload(requireSigningSecret(), encoded)
   return `${encoded}.${toBase64Url(sig)}`
 }
 
 export async function verifyPiSessionCookie(cookie: string | undefined): Promise<PiSessionPayload | null> {
-  if (!cookie) return null
+  const secret = getConfiguredSigningSecret()
+  if (!cookie || !secret) return null
   const sep = cookie.indexOf(".")
   if (sep <= 0 || sep !== cookie.lastIndexOf(".")) return null
 
@@ -96,7 +99,7 @@ export async function verifyPiSessionCookie(cookie: string | undefined): Promise
   const providedSig = fromBase64Url(sigPart)
   if (!providedSig || providedSig.length !== 32) return null
 
-  const expectedSig = await signPayload(getSigningSecret(), payload)
+  const expectedSig = await signPayload(secret, payload)
   if (!constantTimeEqual(expectedSig, providedSig)) return null
 
   const bytes = fromBase64Url(payload)

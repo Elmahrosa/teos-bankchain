@@ -1,7 +1,6 @@
 // Secure API client for FastAPI backend integration
 export interface APIConfig {
   baseURL: string
-  apiKey?: string
   timeout?: number
 }
 
@@ -18,8 +17,8 @@ export class APIClient {
 
   constructor(config: APIConfig) {
     this.config = {
-      baseURL: config.baseURL || process.env.NEXT_PUBLIC_API_URL || "",
-      apiKey: config.apiKey || process.env.NEXT_PUBLIC_API_KEY,
+      // Default to the authenticated server proxy; API keys are never sent from the browser.
+      baseURL: config.baseURL || process.env.NEXT_PUBLIC_API_URL || "/api/backend",
       timeout: config.timeout || 30000,
     }
   }
@@ -30,21 +29,6 @@ export class APIClient {
       this.instance = new APIClient(config || { baseURL: "" })
     }
     return this.instance
-  }
-
-  // Generate request signature for security
-  private async signRequest(method: string, path: string, body?: any, timestamp?: number): Promise<string> {
-    const ts = timestamp || Date.now()
-    const payload = `${method}:${path}:${ts}:${body ? JSON.stringify(body) : ""}`
-
-    // In production, use proper HMAC signing with secret key
-    const encoder = new TextEncoder()
-    const data = encoder.encode(payload + (this.config.apiKey || ""))
-    const hashBuffer = await crypto.subtle.digest("SHA-256", data)
-    const hashArray = Array.from(new Uint8Array(hashBuffer))
-    const hashHex = hashArray.map((b) => b.toString(16).padStart(2, "0")).join("")
-
-    return hashHex
   }
 
   // Make secure API request with HTTPS enforcement for external origins
@@ -64,14 +48,8 @@ export class APIClient {
       throw new Error("HTTPS is required for API calls in production")
     }
 
-    const timestamp = Date.now()
-    const signature = await this.signRequest(method, path, options?.body, timestamp)
-
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
-      "X-API-Key": this.config.apiKey || "",
-      "X-Request-Timestamp": timestamp.toString(),
-      "X-Request-Signature": signature,
       ...options?.headers,
     }
 

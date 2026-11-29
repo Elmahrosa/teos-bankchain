@@ -34,7 +34,11 @@ export async function POST(request: NextRequest) {
     let kycStatus: "verified" | "pending" | "unverified" = "verified"
 
     // Verify Access Token with Pi Platform API: GET https://api.minepi.com/v2/me
-    const isSandboxMode = process.env.NEXT_PUBLIC_PI_SANDBOX === "true" && Boolean(body?.sandboxTest)
+    // Client-triggerable unverified identity is never allowed in a production build.
+    const isSandboxMode =
+      process.env.NODE_ENV !== "production" &&
+      process.env.NEXT_PUBLIC_PI_SANDBOX === "true" &&
+      Boolean(body?.sandboxTest)
     if (!isSandboxMode) {
       const meResponse = await fetch(`${PI_API_URL}/v2/me`, {
         headers: {
