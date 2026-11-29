@@ -15,6 +15,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `app/founder-dashboard/page.tsx`: removed client-side `localStorage`/RBAC access gating so access depends only on the server-verified cookie.
 - Rewrote `docs/FOUNDER_ACCESS.md` to describe the implemented flow and removed the founder username from it.
 - Added `tests/founder-access.test.mjs` and an `npm test` script covering missing, malformed, tampered, expired, and valid cookies on `/founder-dashboard` plus 401 for a guarded API route.
+- `lib/pi-profiles.ts`: removed the runtime PIN-claim path. `isFounderPinConfigured()` now depends only on `FOUNDER_PIN_HASH`; when it is absent, PIN verification fails closed with a clear error and one startup warning is logged (no values printed).
+- `.env.example`: documented `FOUNDER_PIN_HASH` by name only, with a note that no value should be committed.
+- Rewrote `docs/FOUNDER_ACCESS.md` to cover only the implemented Pi identity + PIN flow, signed httpOnly cookies, middleware guard, in-memory rate limit and their limits.
+- `backend/core/config.py`: `DEBUG` now defaults to `False`; `SECRET_KEY` and `DATABASE_URL` are required environment values with no insecure defaults, and startup aborts with field names only if they are missing or empty.
+- Rewrote `docs/SECURITY.md` to remove unimplemented claims and list only implemented controls plus known gaps.
+- Ran `npm audit` and `npm audit fix` (without `--force`). Safe in-range transitive updates were applied; no tracked manifest changes were needed.
+- Remaining `npm audit` findings (3 total: 1 moderate, 2 high), all requiring breaking major upgrades that `npm audit fix` does not apply:
+  - `postcss` `<=8.5.22` (high, bundled under `next`) and the resulting `next` advisory `9.3.4-canary.0 - 16.3.0-preview.10` (moderate). Fix requires `next@16.4.6`, a breaking change.
+  - `zod` `<4.6.6` (high, direct dependency `3.25.67`). Fix requires `zod@4.6.7`, a breaking change.
 
 ## [1.0.0] - 2025-12-02
 

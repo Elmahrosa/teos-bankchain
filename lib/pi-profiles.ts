@@ -11,13 +11,32 @@ export interface PiProfileRecord {
   created_at: string
 }
 
+const FOUNDER_PIN_ENV_NAME = "FOUNDER_PIN_HASH"
+
 const g = globalThis as typeof globalThis & {
   __teosPiProfiles?: Map<string, PiProfileRecord>
-  __teosClaimedFounderPinHash?: string
+  __teosFounderPinWarningLogged?: boolean
 }
 
 const profileStore =
   g.__teosPiProfiles ?? (g.__teosPiProfiles = new Map<string, PiProfileRecord>())
+
+function getConfiguredFounderPinHash(): string | null {
+  const value = process.env[FOUNDER_PIN_ENV_NAME]?.trim()
+  return value || null
+}
+
+function warnFounderPinMissingOnce(): void {
+  if (g.__teosFounderPinWarningLogged) return
+  g.__teosFounderPinWarningLogged = true
+  console.warn(
+    `[founder-access] ${FOUNDER_PIN_ENV_NAME} is not set. Founder PIN access is disabled; ` +
+      "set the variable in the server environment to enable it.",
+  )
+}
+
+// Startup warning: configuration is required before the PIN path can be used.
+if (!getConfiguredFounderPinHash()) warnFounderPinMissingOnce()
 
 function normalizeUsername(username: string): string {
   return username.trim().replace(/^@/, "").toLowerCase()
@@ -49,48 +68,48 @@ export function verifyPinScrypt(pin: string, storedHash: string): boolean {
 }
 
 export function isFounderPinConfigured(): boolean {
-  return Boolean(process.env.FOUNDER_PIN_HASH || g.__teosClaimedFounderPinHash)
+  const configured = Boolean(getConfiguredFounderPinHash())
+  if (!configured) warnFounderPinMissingOnce()
+  return configured
 }
 
-export function verifyOrClaimFounderPin(pin: string, isClaimRequest: boolean): {
-  ok: boolean
-  error?: string
-  claimedNow?: boolean
-} {
+export function verifyOrClaimFounderPin(
+  pin: string,
+  isClaimRequest: boolean,
+): { ok: boolean; error?: string } {
+  // Claiming at runtime is never allowed: the PIN must be configured in the environment.
+  if (isClaimRequest) {
+    return {
+      ok: false,
+      error: `Founder PIN claims are disabled. Configure ${FOUNDER_PIN_ENV_NAME} in the server environment.`,
+    }
+  }
+
   if (!/^\d{6}$/.test(pin)) {
     return { ok: false, error: "Founder PIN must be exactly 6 digits." }
   }
 
-  const envHash = process.env.FOUNDER_PIN_HASH?.trim()
-  if (envHash) {
-    // Support either scrypt salt:hex format or direct 64-hex / plain verified server-side hash
-    if (envHash.includes(":")) {
-      return verifyPinScrypt(pin, envHash)
-        ? { ok: true }
-        : { ok: false, error: "Invalid Founder 6-digit PIN." }
-    }
-    const a = Buffer.from(pin)
-    const b = Buffer.from(envHash)
-    return a.length === b.length && timingSafeEqual(a, b)
-      ? { ok: true }
-      : { ok: false, error: "Invalid Founder 6-digit PIN." }
-  }
-
-  if (g.__teosClaimedFounderPinHash) {
-    return verifyPinScrypt(pin, g.__teosClaimedFounderPinHash)
-      ? { ok: true }
-      : { ok: false, error: "Invalid Founder 6-digit PIN." }
-  }
-
-  if (!isClaimRequest) {
+  const envHash = getConfiguredFounderPinHash()
+  if (!envHash) {
+    warnFounderPinMissingOnce()
     return {
       ok: false,
-      error: "Founder PIN not yet claimed. Enter a new 6-digit PIN to claim Founder 2FA.",
+      error: `Founder PIN is not configured. Set ${FOUNDER_PIN_ENV_NAME} in the server environment.`,
     }
   }
 
-  g.__teosClaimedFounderPinHash = hashPinScrypt(pin)
-  return { ok: true, claimedNow: true }
+  // Prefer the scrypt salt:derived format; the direct-value path is kept for
+  // existing deployments that store the six-character value server-side.
+  if (envHash.includes(":")) {
+    return verifyPinScrypt(pin, envHash)
+      ? { ok: true }
+      : { ok: false, error: "Invalid Founder 6-digit PIN." }
+  }
+  const a = Buffer.from(pin)
+  const b = Buffer.from(envHash)
+  return a.length === b.length && timingSafeEqual(a, b)
+    ? { ok: true }
+    : { ok: false, error: "Invalid Founder 6-digit PIN." }
 }
 
 async function fetchProfileFromSupabase(piUid: string): Promise<PiProfileRecord | null> {
