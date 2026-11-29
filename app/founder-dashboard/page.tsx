@@ -1,15 +1,12 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { useRouter } from "next/navigation"
-import { useAuth } from "@/contexts/auth-context"
 import { Header } from "@/components/header"
 import { BottomNav } from "@/components/bottom-nav"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { RBACService } from "@/shared/auth/rbac"
 import { DashboardExportService } from "@/lib/dashboard-export"
 import { NotificationService } from "@/lib/notifications"
 import {
@@ -27,8 +24,8 @@ import {
 } from "lucide-react"
 
 export default function FounderDashboardPage() {
-  const { isAuthenticated, isLoading, user } = useAuth()
-  const router = useRouter()
+  // Access is enforced server-side by middleware via the signed founder_session
+  // cookie; this page does not derive founder status from localStorage.
   const [language, setLanguage] = useState<"en" | "ar">("en")
   const [notifications, setNotifications] = useState(NotificationService.getNotifications())
   const [unreadCount, setUnreadCount] = useState(NotificationService.getUnreadCount())
@@ -43,18 +40,6 @@ export default function FounderDashboardPage() {
     compliance: 99.8,
     uptime: 99.99,
   })
-
-  useEffect(() => {
-    if (!isLoading && !isAuthenticated) {
-      router.push("/login")
-    }
-  }, [isAuthenticated, isLoading, router])
-
-  useEffect(() => {
-    if (user && !RBACService.canAccessAdminDashboard(user.role)) {
-      router.push("/client-dashboard")
-    }
-  }, [user, router])
 
   useEffect(() => {
     const unsubscribe = NotificationService.subscribe((notifs) => {
@@ -76,11 +61,6 @@ export default function FounderDashboardPage() {
   }, [])
 
   const handleExportCSV = () => {
-    if (!user || !RBACService.hasPermission(user.role, "analytics", "read")) {
-      alert("You don't have permission to export data")
-      return
-    }
-
     const exportData = [
       { metric: "Total Users", value: metrics.totalUsers, growth: `${metrics.growth}%` },
       { metric: "Transaction Volume", value: metrics.transactionVolume, growth: "+18.2%" },
@@ -93,11 +73,6 @@ export default function FounderDashboardPage() {
   }
 
   const handleExportJSON = () => {
-    if (!user || !RBACService.hasPermission(user.role, "analytics", "read")) {
-      alert("You don't have permission to export data")
-      return
-    }
-
     const exportData = {
       metrics,
       timestamp: new Date().toISOString(),
@@ -141,17 +116,6 @@ export default function FounderDashboardPage() {
   }
 
   const t = content[language]
-
-  if (isLoading || !isAuthenticated) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="text-center space-y-4">
-          <div className="animate-spin w-8 h-8 border-4 border-primary border-t-transparent rounded-full mx-auto" />
-          <p className="text-sm text-muted-foreground">Loading...</p>
-        </div>
-      </div>
-    )
-  }
 
   return (
     <div className="min-h-screen bg-background pb-20" dir={language === "ar" ? "rtl" : "ltr"}>
