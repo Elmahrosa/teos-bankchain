@@ -1,5 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server"
-import { Type } from "@google/genai"
+import { ThinkingLevel, Type } from "@google/genai"
 import { getGeminiClient, DEFAULT_GEMINI_MODEL } from "@/lib/gemini"
 
 interface ChatTurn {
@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
 
 Strict Ecosystem & Compliance Rules:
 - Authentication is Pi Network Auth Only (no Google Auth, no Email/Password).
-- Foreign Real-World Assets (RWA) ONLY: Napa Valley Premium Vineyard Estate (USA), Upper Egypt Certified Gold Bullion Vault (Egypt), Nile Delta Solar Clean Microgrid (Egypt), and Dubai Marina Luxury Real Estate Fund (UAE). Never reference any Indonesian regional RWA.
+- Foreign Real-World Assets (RWA) ONLY: Napa Valley Premium Vineyard Estate (rwa_vineyard_01, USA), Upper Egypt Certified Gold Bullion Vault (rwa_gold_02, Egypt), Nile Delta Solar Clean Microgrid (rwa_solar_03, Egypt), and Dubai Marina Luxury Real Estate Fund (rwa_dubai_04, UAE). Never reference any Indonesian regional RWA.
 - Always preserve OMNI PI humanitarian impact rails.
 
 Full V10 Capabilities & Live Routes:
@@ -42,8 +42,12 @@ Full V10 Capabilities & Live Routes:
 - Global Financial System V10: TEOS Global IPO Coin (/ipo), TEOS DAO Governance (/dao), Pi Launchpad (/launchpad), Central Bank CBDC (/central-bank), Metaverse Virtual Bank (/metaverse), Global Charity Bank (/charity-bank), OMNI PI Impact (/impact), TEOS PRO (/pro).
 - Security & Transparency: TEOS Shield & Login History (/security), Proof of Reserves (/proof-of-reserves), Pi ATM Map (/atm-map), Reports & Tax (/reports), Leaderboard (/leaderboard).
 
-Voice & Chat Action Extraction:
-- If the user asks to send/transfer Pi (e.g. "Send 10 Pi to @cairo_pioneer", "Kirim 5 Pi ke @cairo_pioneer", "ابعت 5 Pi إلى @cairo_pioneer"), populate voiceIntentType="transfer_pi", voiceIntentAmountPi, and voiceIntentRecipient.
+Multi-Action Transactional Command Extraction:
+- Transfer Pi ("Send 10 Pi to @cairo_pioneer"): voiceIntentType="transfer_pi", voiceIntentAmountPi=10, voiceIntentRecipient="@cairo_pioneer".
+- Stake Pi ("Stake 50 Pi" / "Stake 100 Pi for 1 year"): voiceIntentType="stake_pi", voiceIntentAmountPi=50, voiceIntentTargetId="flexible"|"lock90"|"lock365" (default "lock90").
+- Buy Foreign RWA ("Buy 3 Dubai RWA" / "Buy 2 Gold tokens"): voiceIntentType="buy_rwa", voiceIntentAmountPi=3 (token count), voiceIntentTargetId="rwa_vineyard_01"|"rwa_gold_02"|"rwa_solar_03"|"rwa_dubai_04".
+- Swap Pi ("Swap 10 Pi to USDT"): voiceIntentType="swap_pi", voiceIntentAmountPi=10, voiceIntentTargetId="USDT"|"BTC"|"ETH"|"USD"|"EUR".
+- Otherwise set voiceIntentType="none".
 - Live user snapshot: ${JSON.stringify(userContext)}
 
 Language requirement:
@@ -62,6 +66,7 @@ Language requirement:
       model: DEFAULT_GEMINI_MODEL,
       contents,
       config: {
+        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
         systemInstruction,
         responseMimeType: "application/json",
         responseSchema: {
@@ -71,11 +76,12 @@ Language requirement:
             suggestedRoute: { type: Type.STRING },
             suggestedActionLabel: { type: Type.STRING },
             escalateToSupport: { type: Type.BOOLEAN },
-            voiceIntentType: { type: Type.STRING },
+            voiceIntentType: { type: Type.STRING, enum: ["none", "transfer_pi", "stake_pi", "buy_rwa", "swap_pi"] },
             voiceIntentAmountPi: { type: Type.NUMBER },
             voiceIntentRecipient: { type: Type.STRING },
+            voiceIntentTargetId: { type: Type.STRING },
           },
-          required: ["reply", "escalateToSupport"],
+          required: ["reply", "escalateToSupport", "voiceIntentType"],
         },
       },
     })
@@ -86,26 +92,51 @@ Language requirement:
     }
 
     const parsed = JSON.parse(rawText)
+    let voiceAction: Record<string, unknown> | null = null
+    const amt = Number(parsed.voiceIntentAmountPi)
+
+    if (parsed.voiceIntentType === "transfer_pi" && amt > 0 && parsed.voiceIntentRecipient) {
+      voiceAction = {
+        type: "transfer_pi",
+        amountPi: amt,
+        recipient: String(parsed.voiceIntentRecipient),
+      }
+    } else if (parsed.voiceIntentType === "stake_pi" && amt > 0) {
+      voiceAction = {
+        type: "stake_pi",
+        amountPi: amt,
+        targetId: parsed.voiceIntentTargetId || "lock90",
+      }
+    } else if (parsed.voiceIntentType === "buy_rwa" && amt > 0) {
+      voiceAction = {
+        type: "buy_rwa",
+        amountPi: Math.max(1, Math.round(amt)),
+        targetId: parsed.voiceIntentTargetId || "rwa_solar_03",
+      }
+    } else if (parsed.voiceIntentType === "swap_pi" && amt > 0) {
+      voiceAction = {
+        type: "swap_pi",
+        amountPi: amt,
+        targetId: parsed.voiceIntentTargetId || "USDT",
+      }
+    }
+
     return NextResponse.json({
       reply: parsed.reply,
       suggestedRoute: parsed.suggestedRoute || null,
       suggestedActionLabel: parsed.suggestedActionLabel || null,
       escalateToSupport: Boolean(parsed.escalateToSupport),
-      voiceAction:
-        parsed.voiceIntentType === "transfer_pi" &&
-        Number(parsed.voiceIntentAmountPi) > 0 &&
-        parsed.voiceIntentRecipient
-          ? {
-              type: "transfer_pi",
-              amountPi: Number(parsed.voiceIntentAmountPi),
-              recipient: String(parsed.voiceIntentRecipient),
-            }
-          : null,
+      voiceAction,
     })
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("[AI Chat Error]", error)
-    const message = error?.message || "Failed to generate AI response."
-    const status = message.includes("GEMINI_API_KEY") ? 503 : 500
+    const err = error as { message?: string; status?: number }
+    const message = err?.message || "Failed to generate AI response."
+    const status = message.includes("GEMINI_API_KEY")
+      ? 503
+      : typeof err?.status === "number" && err.status >= 400
+        ? err.status
+        : 500
     return NextResponse.json({ error: message }, { status })
   }
 }

@@ -37,6 +37,12 @@ import { useToast } from "@/hooks/use-toast"
 type LangCode = "en" | "id" | "ar"
 type BrainTab = "chat" | "budget" | "predictor" | "autosave"
 
+type VoiceAction =
+  | { type: "transfer_pi"; amountPi: number; recipient: string }
+  | { type: "stake_pi"; amountPi: number; targetId: "flexible" | "lock90" | "lock365" }
+  | { type: "buy_rwa"; amountPi: number; targetId: string }
+  | { type: "swap_pi"; amountPi: number; targetId: string }
+
 interface Message {
   id: string
   role: "user" | "assistant" | "system"
@@ -45,7 +51,7 @@ interface Message {
   language?: LangCode
   suggestedRoute?: string | null
   suggestedActionLabel?: string | null
-  voiceAction?: { type: "transfer_pi"; amountPi: number; recipient: string } | null
+  voiceAction?: VoiceAction | null
   showBalanceChart?: boolean
   isError?: boolean
 }
@@ -53,10 +59,10 @@ interface Message {
 const QUICK_CHIPS: Record<LangCode, Array<{ label: string; prompt: string }>> = {
   en: [
     { label: "Send Pi", prompt: "Send 10 Pi to @cairo_pioneer" },
-    { label: "Check RWA", prompt: "Show my foreign RWA portfolio and yield" },
+    { label: "Stake 50 Pi", prompt: "Stake 50 Pi" },
+    { label: "Buy Dubai RWA", prompt: "Buy 3 Dubai RWA" },
+    { label: "Swap 10 Pi", prompt: "Swap 10 Pi to USDT" },
     { label: "My Balance", prompt: "How much Pi do I have?" },
-    { label: "Find Cheap Flight", prompt: "Find a cheap flight from Cairo to Dubai" },
-    { label: "Start AI Bot", prompt: "How do I start an AI trading bot?" },
   ],
   id: [
     { label: "Kirim Pi", prompt: "Kirim 10 Pi ke @cairo_pioneer" },
@@ -232,44 +238,135 @@ export function AIChatAssistant() {
     toast({ title: "Receipt Parsed by TEOS AI", description: "Coffee receipt (3 Pi) analyzed and logged to budget." })
   }
 
-  const executeVoicePiTransfer = (amountPi: number, recipient: string) => {
+  const executeVoiceAction = (action: VoiceAction) => {
     try {
-      const txn = bankingStore.submitTransaction({
-        type: "transfer",
-        amount: amountPi,
-        currency: "PI",
-        description: `TEOS AI Banker Transfer → ${recipient}`,
-        counterparty: recipient,
-        rail: "pi_network",
-        userId: user?.id,
-        piUsername: user?.piUsername || "demo_user",
-        userRole: user?.role,
-      })
-      toast({
-        title: isDemoMode ? "Demo Transaction Successful" : "Pi Transfer Confirmed",
-        description: `${amountPi} π sent to ${recipient} (${txn.reference})`,
-      })
-    } catch (err: any) {
-      toast({ title: "Transfer Failed", description: err.message, variant: "destructive" })
+      if (action.type === "transfer_pi") {
+        const txn = bankingStore.submitTransaction({
+          type: "transfer",
+          amount: action.amountPi,
+          currency: "PI",
+          description: `TEOS AI Banker Transfer → ${action.recipient}`,
+          counterparty: action.recipient,
+          rail: "pi_network",
+          userId: user?.id,
+          piUsername: user?.piUsername || "demo_user",
+          userRole: user?.role,
+        })
+        toast({
+          title: isDemoMode ? "Demo Transaction Successful" : "Pi Transfer Confirmed",
+          description: `${action.amountPi} π sent to ${action.recipient} (${txn.reference})`,
+        })
+      } else if (action.type === "stake_pi") {
+        const stake = bankingStore.createStake(action.targetId, action.amountPi)
+        toast({
+          title: isDemoMode ? "Demo Staking Activated" : "Pi Staking Confirmed",
+          description: `Staked ${stake.amountPi} π in ${stake.poolName} at ${stake.apyPct}% APY (+${stake.estimatedAnnualPi} π/yr).`,
+        })
+      } else if (action.type === "buy_rwa") {
+        const updated = bankingStore.buyRwaTokens(action.targetId, action.amountPi)
+        toast({
+          title: isDemoMode ? "Demo Foreign RWA Acquired" : "Foreign RWA Purchased",
+          description: `Added ${action.amountPi} tokens of ${updated.title} (${updated.annualYieldPct}% APY).`,
+        })
+      } else if (action.type === "swap_pi") {
+        const swap = bankingStore.executeExchangeSwap("PI", action.targetId, action.amountPi)
+        toast({
+          title: isDemoMode ? "Demo Instant Swap Executed" : "Pi Exchange Swap Confirmed",
+          description: `Swapped ${swap.fromAmount} PI → ${swap.toAmount} ${swap.toSymbol}.`,
+        })
+      }
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? err.message : "Action could not be completed."
+      toast({ title: "Execution Failed", description: errMsg, variant: "destructive" })
     }
   }
 
-  const parseLocalVoiceTransfer = (text: string): { type: "transfer_pi"; amountPi: number; recipient: string } | null => {
-    const match = text.match(
+  const parseLocalVoiceCommand = (text: string): VoiceAction | null => {
+    const transferMatch = text.match(
       /(?:send|kirim|ابعت|transfer)\s+(\d+(?:\.\d+)?)\s*(?:pi|π)\s+(?:to|ke|إلى|لـ|ل)\s+([a-zA-Z0-9_@.\u0600-\u06FF-]+)/i,
     )
-    if (!match) return null
-    return { type: "transfer_pi", amountPi: Number.parseFloat(match[1]), recipient: match[2] }
+    if (transferMatch) {
+      return {
+        type: "transfer_pi",
+        amountPi: Number.parseFloat(transferMatch[1]),
+        recipient: transferMatch[2],
+      }
+    }
+
+    const stakeMatch = text.match(/(?:stake|lock)\s+(\d+(?:\.\d+)?)\s*(?:pi|π)/i)
+    if (stakeMatch) {
+      const lower = text.toLowerCase()
+      const targetId =
+        lower.includes("365") || lower.includes("1 year") || lower.includes("founder")
+          ? "lock365"
+          : lower.includes("flex")
+            ? "flexible"
+            : "lock90"
+      return {
+        type: "stake_pi",
+        amountPi: Number.parseFloat(stakeMatch[1]),
+        targetId,
+      }
+    }
+
+    const rwaMatch = text.match(/buy\s+(\d+)\s+([a-zA-Z\s]+?)\s*(?:rwa|tokens?|token)/i)
+    if (rwaMatch) {
+      const count = Math.max(1, Number.parseInt(rwaMatch[1], 10))
+      const tag = rwaMatch[2].toLowerCase()
+      const targetId = tag.includes("dubai")
+        ? "rwa_dubai_04"
+        : tag.includes("gold") || tag.includes("egypt")
+          ? "rwa_gold_02"
+          : tag.includes("napa") || tag.includes("vineyard")
+            ? "rwa_vineyard_01"
+            : "rwa_solar_03"
+      return { type: "buy_rwa", amountPi: count, targetId }
+    }
+
+    const swapMatch = text.match(/swap\s+(\d+(?:\.\d+)?)\s*(?:pi|π)\s+(?:to|for|into)\s+(usdt|btc|eth|usd|eur)/i)
+    if (swapMatch) {
+      return {
+        type: "swap_pi",
+        amountPi: Number.parseFloat(swapMatch[1]),
+        targetId: swapMatch[2].toUpperCase(),
+      }
+    }
+
+    return null
+  }
+
+  const formatActionConfirmLabel = (action: VoiceAction) => {
+    if (action.type === "transfer_pi") return `Confirm Send ${action.amountPi} π → ${action.recipient}`
+    if (action.type === "stake_pi") {
+      const apy = action.targetId === "lock365" ? "22%" : action.targetId === "lock90" ? "12%" : "6%"
+      return `Confirm Stake ${action.amountPi} π (${apy} APY)`
+    }
+    if (action.type === "buy_rwa") {
+      const asset = bankingState.rwaAssets.find((a) => a.id === action.targetId)
+      return `Confirm Buy ${action.amountPi} ${asset?.title.split(" ").slice(0, 2).join(" ") || "Foreign RWA"}`
+    }
+    return `Confirm Swap ${action.amountPi} π → ${action.targetId}`
   }
 
   const buildLocalReply = (text: string): Message | null => {
     const lower = text.toLowerCase()
-    const voiceIntent = parseLocalVoiceTransfer(text)
+    const voiceIntent = parseLocalVoiceCommand(text)
     if (voiceIntent) {
+      let summary = `Ready to send ${voiceIntent.amountPi} Pi.`
+      if (voiceIntent.type === "transfer_pi") {
+        summary = `Ready to send ${voiceIntent.amountPi} Pi to ${voiceIntent.recipient}. Tap below to execute ${isDemoMode ? "in Demo Mode" : "via Pi Wallet"}.`
+      } else if (voiceIntent.type === "stake_pi") {
+        summary = `Ready to stake ${voiceIntent.amountPi} Pi in ${voiceIntent.targetId === "lock365" ? "365-Day Founder Lock (22% APY)" : voiceIntent.targetId === "flexible" ? "Flexible Pool (6% APY)" : "90-Day Lock Vault (12% APY)"}.`
+      } else if (voiceIntent.type === "buy_rwa") {
+        const asset = bankingState.rwaAssets.find((a) => a.id === voiceIntent.targetId)
+        summary = `Ready to purchase ${voiceIntent.amountPi} verified Foreign RWA tokens in ${asset?.title || voiceIntent.targetId} (${asset?.annualYieldPct || 10}% APY).`
+      } else if (voiceIntent.type === "swap_pi") {
+        summary = `Ready to execute instant liquidity swap: ${voiceIntent.amountPi} PI → ${voiceIntent.targetId} at 0.1% fee.`
+      }
       return {
         id: `a_${Date.now()}`,
         role: "assistant",
-        content: `Ready to send ${voiceIntent.amountPi} Pi to ${voiceIntent.recipient}. Tap [Confirm Send] below to execute ${isDemoMode ? "in Demo Mode" : "via Pi Wallet"}.`,
+        content: summary,
         timestamp: new Date(),
         language,
         voiceAction: voiceIntent,
@@ -428,7 +525,7 @@ export function AIChatAssistant() {
         language,
         suggestedRoute: data.suggestedRoute,
         suggestedActionLabel: data.suggestedActionLabel,
-        voiceAction: data.voiceAction || parseLocalVoiceTransfer(messageText),
+        voiceAction: data.voiceAction || parseLocalVoiceCommand(messageText),
       }
       setMessages((prev) => [...prev, assistantMessage])
       speakText(data.reply)
@@ -569,10 +666,10 @@ export function AIChatAssistant() {
                           <Button
                             size="sm"
                             className="mt-2 min-h-10 text-xs w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
-                            onClick={() => executeVoicePiTransfer(message.voiceAction!.amountPi, message.voiceAction!.recipient)}
+                            onClick={() => executeVoiceAction(message.voiceAction!)}
                           >
                             <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" />
-                            Confirm Send {message.voiceAction.amountPi} π → {message.voiceAction.recipient}
+                            {formatActionConfirmLabel(message.voiceAction)}
                           </Button>
                         )}
                         {message.suggestedRoute && (

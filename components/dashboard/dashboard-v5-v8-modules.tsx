@@ -28,9 +28,30 @@ import {
   PiggyBank,
   Sparkles,
   TrendingUp,
+  Loader2,
+  SlidersHorizontal,
+  CheckCircle2,
+  AlertCircle,
 } from "lucide-react"
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { useToast } from "@/hooks/use-toast"
+
+interface CopilotAction {
+  actionType: "stake_pi" | "buy_rwa" | "buy_gold" | "stake_teos"
+  label: string
+  amountPi: number
+  targetId: string
+  rationale: string
+  expectedGainLabel: string
+}
+
+interface CopilotAuditResult {
+  wealthGrade: string
+  summaryHeadline: string
+  projectedAnnualYieldPi: number
+  projected12MoNetWorthPi: number
+  actions: CopilotAction[]
+}
 
 export function DashboardV5ToV8Modules({
   onOpenSend,
@@ -53,10 +74,174 @@ export function DashboardV5ToV8Modules({
   const [requestAmt, setRequestAmt] = useState("15")
   const [showConfetti, setShowConfetti] = useState(false)
 
+  // Autonomous Gemini Wealth Copilot & Auto-Pilot Rebalancer
+  const [copilotLoading, setCopilotLoading] = useState(false)
+  const [copilotError, setCopilotError] = useState<string | null>(null)
+  const [copilotAudit, setCopilotAudit] = useState<CopilotAuditResult | null>(null)
+  const [rebalanceAmountPi, setRebalanceAmountPi] = useState("30")
+  const [rebalanceProfile, setRebalanceProfile] = useState<"conservative" | "balanced" | "growth">("balanced")
+
   const piBal = state.wallets.find((w) => w.currency === "PI")?.availableBalance ?? 1250.8
   const usdRate = state.v3?.preferencesV10?.piUsdRate || 20.5
   const usdVal = piBal * usdRate
   const idrVal = piBal * 314159
+
+  const rwaValuePi = state.rwaAssets.reduce((s, a) => s + a.userTokensOwned * a.pricePerTokenPi, 0)
+  const rwaAnnualYieldPi = state.rwaAssets.reduce(
+    (s, a) => s + (a.userTokensOwned * a.pricePerTokenPi * a.annualYieldPct) / 100,
+    0,
+  )
+  const activeStakes = (state.v3?.stakingPositions || []).filter((s) => s.status === "active")
+  const stakingTotalPi = activeStakes.reduce((s, st) => s + st.amountPi, 0)
+  const stakingAnnualYieldPi = activeStakes.reduce((s, st) => s + st.estimatedAnnualPi, 0)
+  const goldValuePi = (state.v3?.goldVault?.gramsOwned || 0) * (state.v3?.goldVault?.pricePerGramPi || 68)
+  const stocksValuePi = (state.v3?.stockHoldings || []).reduce((sum, h) => {
+    const px = state.v3?.stocks?.find((st) => st.symbol === h.symbol)?.pricePi || h.avgBuyPi
+    return sum + h.shares * px
+  }, 0)
+  const realEstateValuePi = (state.v3?.realEstateProperties || []).reduce(
+    (sum, p) => sum + p.fractionalTokensOwned * p.fractionalTokenPi + (p.ownedFull ? p.fullPricePi : 0),
+    0,
+  )
+  const totalPortfolioPi = Math.round(piBal + rwaValuePi + stakingTotalPi + goldValuePi + stocksValuePi + realEstateValuePi)
+  const totalPassiveYieldPi = Number((rwaAnnualYieldPi + stakingAnnualYieldPi).toFixed(2))
+  const topUnderAllocatedRwa =
+    [...state.rwaAssets].sort((a, b) => a.userTokensOwned - b.userTokensOwned || b.annualYieldPct - a.annualYieldPct)[0] ||
+    state.rwaAssets[0]
+
+  const triggerCelebration = () => {
+    setShowConfetti(true)
+    setTimeout(() => setShowConfetti(false), 2600)
+  }
+
+  const executeCopilotAction = (action: CopilotAction) => {
+    try {
+      if (action.actionType === "stake_pi") {
+        const pool =
+          action.targetId === "flexible" || action.targetId === "lock365" ? action.targetId : "lock90"
+        const stk = bankingStore.createStake(pool, Math.max(1, Math.round(action.amountPi)))
+        toast({
+          title: isDemoMode ? "Demo Copilot Execution Complete" : "Staking Activated",
+          description: `Staked ${stk.amountPi} π in ${stk.poolName} (${stk.apyPct}% APY).`,
+        })
+      } else if (action.actionType === "buy_rwa") {
+        const tokens = Math.max(1, Math.round(action.amountPi))
+        const asset = bankingStore.buyRwaTokens(action.targetId, tokens)
+        toast({
+          title: isDemoMode ? "Demo Foreign RWA Acquired" : "Foreign RWA Purchased",
+          description: `Added ${tokens} tokens of ${asset.title} (${asset.annualYieldPct}% APY).`,
+        })
+      } else if (action.actionType === "buy_gold") {
+        const grams = Math.max(0.25, Number((action.amountPi / (state.v3?.goldVault?.pricePerGramPi || 68)).toFixed(2)))
+        bankingStore.buyGoldGrams(grams)
+        toast({
+          title: isDemoMode ? "Demo Gold Vault Updated" : "Physical Gold Purchased",
+          description: `Added ${grams}g certified 24K gold in Aswan Vault.`,
+        })
+      } else if (action.actionType === "stake_teos") {
+        const coins = Math.max(10, Math.round(action.amountPi))
+        bankingStore.stakeTeosCoins(coins)
+        toast({
+          title: isDemoMode ? "Demo TEOS Coins Staked" : "TEOS Coins Staked (20% APY)",
+          description: `Staked ${coins.toLocaleString()} TEOS Coins.`,
+        })
+      }
+      triggerCelebration()
+    } catch (err: unknown) {
+      toast({
+        title: "Execution Blocked",
+        description: err instanceof Error ? err.message : "Insufficient balance for action.",
+        variant: "destructive",
+      })
+    }
+  }
+
+  const runDeepGeminiAudit = async () => {
+    setCopilotLoading(true)
+    setCopilotError(null)
+    try {
+      const res = await fetch("/api/ai/copilot", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          portfolio: {
+            cashPi: Number(piBal.toFixed(2)),
+            rwaValuePi: Number(rwaValuePi.toFixed(2)),
+            rwaBreakdown: state.rwaAssets.map((a) => ({
+              id: a.id,
+              title: a.title,
+              yieldPct: a.annualYieldPct,
+              ownedTokens: a.userTokensOwned,
+            })),
+            stakingPi: Number(stakingTotalPi.toFixed(2)),
+            goldGrams: state.v3?.goldVault?.gramsOwned || 0,
+            goldValuePi: Number(goldValuePi.toFixed(2)),
+            stocksValuePi: Number(stocksValuePi.toFixed(2)),
+            realEstateValuePi: Number(realEstateValuePi.toFixed(2)),
+            teosCoins: state.v3?.ipoState?.userTeosCoins || 0,
+            stakedTeosCoins: state.v3?.ipoState?.stakedTeosCoins || 0,
+            piScore: state.v3?.piScore?.score || 850,
+          },
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        throw new Error(data.error || "Unable to complete Gemini portfolio audit.")
+      }
+      setCopilotAudit(data)
+      toast({
+        title: `Gemini Wealth Audit Ready (Grade ${data.wealthGrade})`,
+        description: data.summaryHeadline,
+      })
+    } catch (err: unknown) {
+      setCopilotError(err instanceof Error ? err.message : "Failed to reach Gemini Wealth Copilot.")
+    } finally {
+      setCopilotLoading(false)
+    }
+  }
+
+  const executeAutoPilotSplit = () => {
+    const total = Number.parseFloat(rebalanceAmountPi) || 0
+    if (total < 10) {
+      toast({ title: "Minimum 10 π required", description: "Enter at least 10 π to auto-rebalance.", variant: "destructive" })
+      return
+    }
+    if (piBal < total) {
+      toast({ title: "Insufficient Cash Pi", description: `Available cash balance is ${piBal.toLocaleString()} π.`, variant: "destructive" })
+      return
+    }
+
+    const weights =
+      rebalanceProfile === "conservative"
+        ? { stake: 0.7, rwa: 0.2, gold: 0.1 }
+        : rebalanceProfile === "growth"
+          ? { stake: 0.2, rwa: 0.5, gold: 0.3 }
+          : { stake: 0.4, rwa: 0.4, gold: 0.2 }
+
+    const stakePi = Math.max(1, Math.round(total * weights.stake))
+    const rwaTokens = Math.max(1, Math.round(total * weights.rwa))
+    const goldPi = Math.max(1, total - stakePi - rwaTokens)
+    const goldPrice = state.v3?.goldVault?.pricePerGramPi || 68
+    const goldGrams = Math.max(0.02, Number((goldPi / goldPrice).toFixed(2)))
+
+    try {
+      bankingStore.createStake(rebalanceProfile === "growth" ? "lock365" : "lock90", stakePi)
+      const targetRwaId = topUnderAllocatedRwa?.id || "rwa_solar_03"
+      bankingStore.buyRwaTokens(targetRwaId, rwaTokens)
+      bankingStore.buyGoldGrams(goldGrams)
+      triggerCelebration()
+      toast({
+        title: isDemoMode ? "Demo Auto-Pilot Rebalance Complete" : "Auto-Pilot Split Executed",
+        description: `Allocated ${stakePi} π to Staking, ${rwaTokens} Foreign RWA tokens (${topUnderAllocatedRwa?.title.split(" ")[0] || "Nile"}), and ${goldGrams}g Gold.`,
+      })
+    } catch (err: unknown) {
+      toast({
+        title: "Rebalance Interrupted",
+        description: err instanceof Error ? err.message : "Could not complete split.",
+        variant: "destructive",
+      })
+    }
+  }
 
   const unifiedTxList = [
     ...state.transactions.map((tx) => ({
@@ -188,32 +373,183 @@ export function DashboardV5ToV8Modules({
         </Button>
       </div>
 
-      {/* V7 AI Banker 3 Smart Insights */}
+      {/* V7 AI Banker Live Personalized Smart Insights + 1-Click Execution */}
       <Card className="border-amber-500/30 bg-amber-500/5">
-        <CardHeader className="pb-2">
-          <CardTitle className="text-base flex items-center gap-2">
-            <Bot className="w-5 h-5 text-[#593B8B]" />
-            TEOS AI - Your Pi Banker Smart Insights
-          </CardTitle>
+        <CardHeader className="pb-2 flex flex-row flex-wrap items-center justify-between gap-2">
+          <div>
+            <CardTitle className="text-base flex items-center gap-2">
+              <Bot className="w-5 h-5 text-[#593B8B]" />
+              TEOS AI — Live Personalized Wealth Insights
+            </CardTitle>
+            <CardDescription className="text-xs">
+              Real-time analysis of your {totalPortfolioPi.toLocaleString()} π net worth ({totalPassiveYieldPi} π/yr passive yield)
+            </CardDescription>
+          </div>
+          <Button
+            size="sm"
+            onClick={runDeepGeminiAudit}
+            disabled={copilotLoading}
+            className="bg-[#593B8B] hover:bg-[#492e75] text-white text-xs font-semibold gap-1.5"
+          >
+            {copilotLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 text-amber-300" />}
+            Run Deep Gemini Portfolio Audit
+          </Button>
         </CardHeader>
-        <CardContent className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-          <div className="rounded-lg border bg-card p-3 space-y-1">
-            <Badge variant="secondary" className="text-[10px]">Spending Alert</Badge>
-            <p className="font-medium leading-relaxed">
-              &ldquo;You spent 45 Pi on Shopping this week, 20% more than last week.&rdquo;
-            </p>
+        <CardContent className="space-y-4 text-xs">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div className="rounded-lg border bg-card p-3.5 flex flex-col justify-between gap-2.5">
+              <div className="space-y-1">
+                <Badge className="bg-[#593B8B] text-white text-[10px]">Idle Cash Optimizer</Badge>
+                <p className="font-medium leading-relaxed">
+                  You hold <span className="font-bold tabular-nums">{piBal.toLocaleString()} π</span> liquid cash. Moving 50 π to a 90-Day Lock Vault (12% APY) adds <span className="font-semibold text-emerald-600">+6 π/yr</span>.
+                </p>
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-8 text-xs font-semibold border-[#593B8B]/40 text-[#593B8B] dark:text-[#c4a7f7]"
+                onClick={() =>
+                  executeCopilotAction({
+                    actionType: "stake_pi",
+                    label: "Stake 50 Pi",
+                    amountPi: 50,
+                    targetId: "lock90",
+                    rationale: "Idle cash optimization",
+                    expectedGainLabel: "+6 π/yr",
+                  })
+                }
+              >
+                Stake 50 π @ 12% APY
+              </Button>
+            </div>
+
+            <div className="rounded-lg border bg-card p-3.5 flex flex-col justify-between gap-2.5">
+              <div className="space-y-1">
+                <Badge className="bg-emerald-600 text-white text-[10px]">Foreign RWA Diversification</Badge>
+                <p className="font-medium leading-relaxed">
+                  {topUnderAllocatedRwa?.title} ({topUnderAllocatedRwa?.location}) yields <span className="font-semibold text-emerald-600">{topUnderAllocatedRwa?.annualYieldPct}% APY</span> and you hold {topUnderAllocatedRwa?.userTokensOwned} tokens.
+                </p>
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-8 text-xs font-semibold border-emerald-600/40 text-emerald-700 dark:text-emerald-300"
+                onClick={() =>
+                  executeCopilotAction({
+                    actionType: "buy_rwa",
+                    label: "Buy 2 RWA Tokens",
+                    amountPi: 2,
+                    targetId: topUnderAllocatedRwa?.id || "rwa_dubai_04",
+                    rationale: "Foreign RWA diversification",
+                    expectedGainLabel: `${topUnderAllocatedRwa?.annualYieldPct}% APY`,
+                  })
+                }
+              >
+                Buy 2 Tokens (2 π)
+              </Button>
+            </div>
+
+            <div className="rounded-lg border bg-card p-3.5 flex flex-col justify-between gap-2.5">
+              <div className="space-y-1">
+                <Badge variant="secondary" className="text-[10px]">Passive Yield Projector</Badge>
+                <p className="font-medium leading-relaxed">
+                  Your Foreign RWA + Active Staking generate <span className="font-bold tabular-nums text-[#593B8B] dark:text-amber-300">{totalPassiveYieldPi} π/yr</span>. Stake TEOS Coins for an extra 20% APY boost.
+                </p>
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-8 text-xs font-semibold"
+                onClick={() => router.push("/ipo")}
+              >
+                Open TEOS Global IPO (20% APY)
+              </Button>
+            </div>
           </div>
-          <div className="rounded-lg border bg-card p-3 space-y-1">
-            <Badge className="bg-emerald-600 text-white text-[10px]">RWA Opportunity</Badge>
-            <p className="font-medium leading-relaxed">
-              &ldquo;Your Upper Egypt RWA Gold is up 8%. Consider buying 2 more tokens.&rdquo;
-            </p>
-          </div>
-          <div className="rounded-lg border bg-card p-3 space-y-1">
-            <Badge className="bg-[#593B8B] text-white text-[10px]">Yield Boost</Badge>
-            <p className="font-medium leading-relaxed">
-              &ldquo;You have 200 Pi idle. Stake it for 12% APY to earn 24 Pi/year.&rdquo;
-            </p>
+
+          {copilotError && (
+            <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2.5 flex items-center gap-2 text-destructive">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{copilotError}</span>
+            </div>
+          )}
+
+          {copilotAudit && (
+            <div className="rounded-xl border border-[#593B8B]/40 bg-card p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Badge className="bg-amber-400 text-[#0B1A3A] font-bold">Grade {copilotAudit.wealthGrade}</Badge>
+                  <span className="font-semibold text-sm">{copilotAudit.summaryHeadline}</span>
+                </div>
+                <div className="text-xs font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
+                  +{copilotAudit.projectedAnnualYieldPi.toLocaleString()} π/yr · 12m Est: {copilotAudit.projected12MoNetWorthPi.toLocaleString()} π
+                </div>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                {copilotAudit.actions.map((act, idx) => (
+                  <div key={idx} className="rounded-lg border bg-muted/30 p-3 flex flex-col justify-between gap-2">
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="font-semibold">{act.label}</span>
+                        <Badge variant="outline" className="text-[10px] text-emerald-600 border-emerald-500/40">
+                          {act.expectedGainLabel}
+                        </Badge>
+                      </div>
+                      <p className="text-muted-foreground leading-snug">{act.rationale}</p>
+                    </div>
+                    <Button
+                      size="sm"
+                      className="h-8 text-xs bg-[#593B8B] hover:bg-[#492e75] text-white font-semibold"
+                      onClick={() => executeCopilotAction(act)}
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
+                      Execute ({act.amountPi} {act.actionType === "stake_teos" ? "TEOS" : act.actionType === "buy_rwa" ? "Tokens" : "π"})
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* 1-Click Auto-Pilot Portfolio Rebalancer */}
+          <div className="rounded-xl border bg-card p-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <p className="font-semibold flex items-center gap-1.5 text-sm">
+                <SlidersHorizontal className="w-4 h-4 text-[#593B8B]" />
+                1-Click Auto-Pilot Portfolio Rebalancer
+              </p>
+              <p className="text-muted-foreground">
+                Atomically split Cash Pi across Pi Staking, Verified Foreign RWA, and Physical Gold Vault 2.0.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {(["conservative", "balanced", "growth"] as const).map((prof) => (
+                <Button
+                  key={prof}
+                  size="sm"
+                  variant={rebalanceProfile === prof ? "default" : "outline"}
+                  className={`h-8 text-xs capitalize ${rebalanceProfile === prof ? "bg-[#0B1A3A] text-white" : ""}`}
+                  onClick={() => setRebalanceProfile(prof)}
+                >
+                  {prof === "conservative" ? "Conservative 70/20/10" : prof === "balanced" ? "Balanced 40/40/20" : "Growth 20/50/30"}
+                </Button>
+              ))}
+              <Input
+                type="number"
+                min="10"
+                value={rebalanceAmountPi}
+                onChange={(e) => setRebalanceAmountPi(e.target.value)}
+                className="w-20 h-8 text-xs tabular-nums"
+                aria-label="Auto-Pilot Pi Amount"
+              />
+              <Button
+                size="sm"
+                className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+                onClick={executeAutoPilotSplit}
+              >
+                Auto-Pilot Split ({rebalanceAmountPi} π)
+              </Button>
+            </div>
           </div>
         </CardContent>
       </Card>
@@ -222,8 +558,10 @@ export function DashboardV5ToV8Modules({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <Card className="lg:col-span-5">
           <CardHeader>
-            <CardTitle className="text-base">My Assets Allocation (Chart.js)</CardTitle>
-            <CardDescription className="text-xs">45% Foreign RWA · 30% Staking · 15% Vault · 10% Cash Pi</CardDescription>
+            <CardTitle className="text-base">Live Assets Allocation (Chart.js)</CardTitle>
+            <CardDescription className="text-xs tabular-nums">
+              Total Portfolio: {totalPortfolioPi.toLocaleString()} π · Cash {Math.round(piBal).toLocaleString()} π · Staked {Math.round(stakingTotalPi).toLocaleString()} π · RWA {Math.round(rwaValuePi).toLocaleString()} π
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <AssetsChartJsPie />
