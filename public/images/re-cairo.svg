@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500">
+  <defs>
+    <linearGradient id="g_re-cairo" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B1A3A"/>
+      <stop offset="100%" stop-color="#134E4A"/>
+    </linearGradient>
+    <radialGradient id="r_re-cairo" cx="50%" cy="42%" r="55%">
+      <stop offset="0%" stop-color="#FBBF24" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#FBBF24" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#g_re-cairo)"/>
+  <rect width="800" height="500" fill="url(#r_re-cairo)"/>
+  <g stroke="#FBBF24" stroke-opacity="0.16" stroke-width="1" fill="none">
+    <line x1="0" y1="125" x2="800" y2="125"/>
+    <line x1="0" y1="375" x2="800" y2="375"/>
+    <line x1="200" y1="0" x2="200" y2="500"/>
+    <line x1="600" y1="0" x2="600" y2="500"/>
+  </g>
+  <rect x="230" y="140" width="90" height="190" fill="#1E293B" stroke="#FBBF24" stroke-width="2"/>
+   <rect x="340" y="95" width="120" height="235" fill="#172554" stroke="#FBBF24" stroke-width="2.5"/>
+   <rect x="480" y="155" width="90" height="175" fill="#1E293B" stroke="#FBBF24" stroke-width="2"/>
+   <path d="M120 345 Q280 328 400 345 T680 345" fill="none" stroke="#38BDF8" stroke-width="3"/>
+  <text x="48" y="428" fill="#F8FAFC" font-family="system-ui, -apple-system, sans-serif" font-size="24" font-weight="700" letter-spacing="-0.3">Cairo Nile View Apartment · Zamalek</text>
+  <text x="48" y="458" fill="#FBBF24" font-family="ui-monospace, monospace" font-size="14" font-weight="600" letter-spacing="1.2">TEOS REAL ESTATE · EGYPT</text>
+</svg>

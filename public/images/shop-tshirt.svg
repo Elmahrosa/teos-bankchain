@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500">
+  <defs>
+    <linearGradient id="g_shop-tshirt" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B1A3A"/>
+      <stop offset="100%" stop-color="#2E1065"/>
+    </linearGradient>
+    <radialGradient id="r_shop-tshirt" cx="50%" cy="42%" r="55%">
+      <stop offset="0%" stop-color="#FBBF24" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#FBBF24" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#g_shop-tshirt)"/>
+  <rect width="800" height="500" fill="url(#r_shop-tshirt)"/>
+  <g stroke="#FBBF24" stroke-opacity="0.16" stroke-width="1" fill="none">
+    <line x1="0" y1="125" x2="800" y2="125"/>
+    <line x1="0" y1="375" x2="800" y2="375"/>
+    <line x1="200" y1="0" x2="200" y2="500"/>
+    <line x1="600" y1="0" x2="600" y2="500"/>
+  </g>
+  <path d="M295 100 L350 90 Q400 120 450 90 L505 100 L565 155 L525 200 L490 175 L490 330 L310 330 L310 175 L275 200 L235 155 Z" fill="#172554" stroke="#FBBF24" stroke-width="2.5"/>
+   <circle cx="400" cy="215" r="32" fill="#593B8B" stroke="#FBBF24" stroke-width="2"/>
+   <text x="400" y="226" text-anchor="middle" fill="#FBBF24" font-family="serif" font-size="32" font-weight="700">&#x03C0;</text>
+  <text x="48" y="428" fill="#F8FAFC" font-family="system-ui, -apple-system, sans-serif" font-size="24" font-weight="700" letter-spacing="-0.3">TEOS Sovereign Merch Tee</text>
+  <text x="48" y="458" fill="#FBBF24" font-family="ui-monospace, monospace" font-size="14" font-weight="600" letter-spacing="1.2">TEOS SHOP · PI ESCROW</text>
+</svg>

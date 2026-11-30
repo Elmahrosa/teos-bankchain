@@ -40,7 +40,7 @@ export function FounderV4V10Controls() {
   const [rwaLocation, setRwaLocation] = useState("")
   const [rwaCategory, setRwaCategory] = useState("Renewable Energy")
   const [rwaYield, setRwaYield] = useState("10.8")
-  const [rwaImage, setRwaImage] = useState("https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=800&q=80")
+  const [rwaImage, setRwaImage] = useState("/images/metaverse-bank-lobby.jpg")
 
   const [airdropAmount, setAirdropAmount] = useState("100")
 

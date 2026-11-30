@@ -53,10 +53,10 @@ export function MetaverseView() {
         <Card className="overflow-hidden border-[#593B8B]/30">
           <div className="relative h-72 sm:h-80 w-full bg-slate-950 overflow-hidden">
             <img
-              src="https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=1400&q=80"
+              src="/images/metaverse-bank-lobby.jpg"
               alt="TEOS Metaverse Bank Lobby"
               referrerPolicy="no-referrer"
-              className="w-full h-full object-cover opacity-75"
+              className="w-full h-full object-cover opacity-80"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-[#0B1A3A] via-[#0B1A3A]/50 to-transparent p-6 flex flex-col justify-between text-white">
               <div className="flex flex-wrap items-center justify-between gap-2">

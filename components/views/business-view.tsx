@@ -62,7 +62,7 @@ export function BusinessView() {
   const [showConfetti, setShowConfetti] = useState(false)
   const [prodName, setProdName] = useState("")
   const [prodPrice, setProdPrice] = useState("15")
-  const [prodImage, setProdImage] = useState("https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=800&q=80")
+  const [prodImage, setProdImage] = useState("/images/shop-merchant-default.svg")
   const [payoutHistory, setPayoutHistory] = useState([
     { id: "po_1", amountPi: 100, destination: "@myshop Pi Wallet", timeLabel: "2h ago", status: "Completed" },
     { id: "po_2", amountPi: 145, destination: "@myshop Pi Wallet", timeLabel: "2d ago", status: "Completed" },

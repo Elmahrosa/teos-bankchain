@@ -1054,6 +1054,8 @@ class BankingStoreManager {
             parsed.rwaAssets.some(
               (a: any) =>
                 !a.imageUrl ||
+                String(a.imageUrl).includes("unsplash.com") ||
+                String(a.imageUrl).includes("picsum.photos") ||
                 String(a.slug || "").toLowerCase().includes("luragung") ||
                 String(a.title || "").toLowerCase().includes("luragung") ||
                 String(a.location || "").toLowerCase().includes("indonesia"),
@@ -1063,6 +1065,21 @@ class BankingStoreManager {
           v3: {
             ...base.v3,
             ...(parsed.v3 || {}),
+            shopProducts:
+              Array.isArray(parsed.v3?.shopProducts) &&
+              !parsed.v3.shopProducts.some((p: any) => String(p.imageUrl || "").includes("unsplash.com"))
+                ? parsed.v3.shopProducts
+                : base.v3.shopProducts,
+            nfts:
+              Array.isArray(parsed.v3?.nfts) &&
+              !parsed.v3.nfts.some((n: any) => String(n.imageUrl || "").includes("unsplash.com"))
+                ? parsed.v3.nfts
+                : base.v3.nfts,
+            realEstateProperties:
+              Array.isArray(parsed.v3?.realEstateProperties) &&
+              !parsed.v3.realEstateProperties.some((r: any) => String(r.imageUrl || "").includes("unsplash.com"))
+                ? parsed.v3.realEstateProperties
+                : base.v3.realEstateProperties,
             goldVault: { ...base.v3.goldVault, ...(parsed.v3?.goldVault || {}) },
             piScore: { ...base.v3.piScore, ...(parsed.v3?.piScore || {}) },
             metaverse: { ...base.v3.metaverse, ...(parsed.v3?.metaverse || {}) },
@@ -2977,8 +2994,8 @@ class BankingStoreManager {
       pricePi: Math.max(0.1, Number(pricePi) || 5),
       rating: 4.9,
       category: "Merchant Store",
-      imageUrl: imageUrl.trim() || "https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=800&q=80",
-      fallbackUrl: "https://picsum.photos/seed/merchantitem/600/400",
+      imageUrl: imageUrl.trim() || "/images/shop-merchant-default.svg",
+      fallbackUrl: "/images/shop-merchant-default.svg",
       merchant: this.state.businessSuite.merchantPiUsername || "@myshop",
       stock: 50,
     }
@@ -4105,8 +4122,8 @@ class BankingStoreManager {
       pricePerTokenPi: 1,
       annualYieldPct: asset.annualYieldPct || 10.5,
       imagePromptTag: "foreign-rwa",
-      imageUrl: asset.imageUrl || "https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=800&q=80",
-      fallbackUrl: "https://picsum.photos/seed/rwa-new/800/400",
+      imageUrl: asset.imageUrl || "/images/metaverse-bank-lobby.jpg",
+      fallbackUrl: "/images/metaverse-bank-lobby.jpg",
       alt: asset.title,
     }
     this.state = {

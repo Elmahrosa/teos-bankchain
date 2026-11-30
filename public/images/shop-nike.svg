@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500">
+  <defs>
+    <linearGradient id="g_shop-nike" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1A1033"/>
+      <stop offset="100%" stop-color="#0B1A3A"/>
+    </linearGradient>
+    <radialGradient id="r_shop-nike" cx="50%" cy="42%" r="55%">
+      <stop offset="0%" stop-color="#A78BFA" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#A78BFA" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#g_shop-nike)"/>
+  <rect width="800" height="500" fill="url(#r_shop-nike)"/>
+  <g stroke="#A78BFA" stroke-opacity="0.16" stroke-width="1" fill="none">
+    <line x1="0" y1="125" x2="800" y2="125"/>
+    <line x1="0" y1="375" x2="800" y2="375"/>
+    <line x1="200" y1="0" x2="200" y2="500"/>
+    <line x1="600" y1="0" x2="600" y2="500"/>
+  </g>
+  <path d="M210 250 Q280 180 390 210 Q480 230 575 190 Q595 255 565 290 L225 290 Q195 280 210 250 Z" fill="#593B8B" stroke="#FBBF24" stroke-width="3"/>
+   <path d="M225 290 L565 290 L555 312 L235 312 Z" fill="#F8FAFC"/>
+   <path d="M320 245 Q390 275 490 230" fill="none" stroke="#FBBF24" stroke-width="5" stroke-linecap="round"/>
+  <text x="48" y="428" fill="#F8FAFC" font-family="system-ui, -apple-system, sans-serif" font-size="24" font-weight="700" letter-spacing="-0.3">Nike Air Runners · Pro Edition</text>
+  <text x="48" y="458" fill="#A78BFA" font-family="ui-monospace, monospace" font-size="14" font-weight="600" letter-spacing="1.2">TEOS SHOP · PI ESCROW</text>
+</svg>

@@ -271,15 +271,23 @@ export function Header({ founderMode = false }: { founderMode?: boolean }) {
             <span className="text-sm font-bold tracking-tight text-foreground">TEOS</span>
           </Link>
 
-          {/* Global Search Input */}
+          {/* Global Search Input + Cmd+K Trigger */}
           <form onSubmit={handleGlobalSearch} className="hidden md:flex items-center relative w-56 xl:w-72">
             <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-2.5 pointer-events-none" />
             <Input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search RWA, Shop, Stocks, IPO..."
-              className="h-9 pl-8 text-xs bg-muted/50"
+              className="h-9 pl-8 pr-12 text-xs bg-muted/50"
             />
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new Event("teos-open-command-palette"))}
+              className="absolute right-1.5 px-1.5 py-0.5 rounded border border-border bg-background text-[10px] font-mono text-muted-foreground hover:text-foreground"
+              title="Open Quick Command (Ctrl+K)"
+            >
+              ⌘K
+            </button>
           </form>
 
           {/* Quick Swap Widget */}

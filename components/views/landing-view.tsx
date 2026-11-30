@@ -342,6 +342,60 @@ export function LandingView() {
           </div>
         </section>
 
+        {/* Featured Foreign Real-World Assets (Zero Indonesian RWA) */}
+        <section className="border-t border-border bg-card/50">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h2 className="text-xl sm:text-2xl font-bold tracking-tight">
+                  Verified Foreign Real-World Assets (1 Token = 1 π)
+                </h2>
+                <p className="text-sm text-muted-foreground">
+                  Fractional ownership across USA vineyards, Upper Egypt certified gold, Nile Delta clean solar &amp; Dubai Marina real estate
+                </p>
+              </div>
+              <Button asChild className="bg-[#593B8B] hover:bg-[#492e75] text-white min-h-10">
+                <Link href="/rwa">
+                  Explore RWA Marketplace <ArrowRight className="w-4 h-4 ml-1.5" />
+                </Link>
+              </Button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              {state.rwaAssets.slice(0, 4).map((asset) => {
+                const pct = Math.round((asset.soldTokens / asset.totalTokens) * 100)
+                return (
+                  <Link key={asset.id} href="/rwa" className="group">
+                    <Card className="overflow-hidden h-full flex flex-col border-border transition-colors group-hover:border-[#593B8B]/60">
+                      <div className="relative h-44 w-full bg-[#0B1A3A] overflow-hidden">
+                        <img
+                          src={asset.imageUrl || asset.fallbackUrl}
+                          alt={asset.title}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
+                        <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between text-xs text-white">
+                          <span className="font-semibold">{asset.category}</span>
+                          <span className="font-bold text-emerald-300 tabular-nums">{asset.annualYieldPct}% APY</span>
+                        </div>
+                      </div>
+                      <CardHeader className="pb-2">
+                        <CardTitle className="text-sm font-bold leading-snug line-clamp-1">{asset.title}</CardTitle>
+                        <CardDescription className="text-xs">{asset.location}</CardDescription>
+                      </CardHeader>
+                      <CardContent className="pt-0 mt-auto text-xs flex items-center justify-between text-muted-foreground tabular-nums">
+                        <span>{pct}% funded</span>
+                        <span className="font-semibold text-[#593B8B] dark:text-[#c4a7f7]">Buy 1 π →</span>
+                      </CardContent>
+                    </Card>
+                  </Link>
+                )
+              })}
+            </div>
+          </div>
+        </section>
+
         {/* Super App Modules Directory (Foreign RWA Only) */}
         <section className="border-t border-border bg-muted/30">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-6">

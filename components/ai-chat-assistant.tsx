@@ -144,6 +144,39 @@ export function AIChatAssistant() {
     return { ownedTokens, valuePi }
   }, [bankingState.rwaAssets])
 
+  const liveBudgetData = useMemo(() => {
+    const shopPi = Math.round(bankingState.v3.shopOrders.reduce((s, o) => s + o.totalPi, 0))
+    const travelPi = Math.round(bankingState.v3.travelBookings.reduce((s, b) => s + b.totalPi, 0))
+    const stocksPi = Math.round(
+      bankingState.v3.stockHoldings.reduce((s, h) => {
+        const px = bankingState.v3.stocks.find((st) => st.symbol === h.symbol)?.pricePi || h.avgBuyPi
+        return s + h.shares * px
+      }, 0),
+    )
+    const stakingPi = Math.round(bankingState.v3.stakingPositions.reduce((s, st) => s + st.amountPi, 0))
+    const rwaPi = Math.round(rwaSummary.valuePi)
+    return [
+      { category: "Shop", spentPi: shopPi || 10 },
+      { category: "Travel", spentPi: travelPi || 35 },
+      { category: "Stocks", spentPi: stocksPi || 120 },
+      { category: "Staking", spentPi: stakingPi || 150 },
+      { category: "RWA", spentPi: rwaPi || 10 },
+    ]
+  }, [
+    bankingState.v3.shopOrders,
+    bankingState.v3.travelBookings,
+    bankingState.v3.stockHoldings,
+    bankingState.v3.stocks,
+    bankingState.v3.stakingPositions,
+    rwaSummary.valuePi,
+  ])
+
+  useEffect(() => {
+    const onOpen = () => setIsOpen(true)
+    window.addEventListener("teos-open-ai-banker", onOpen)
+    return () => window.removeEventListener("teos-open-ai-banker", onOpen)
+  }, [])
+
   const speakText = (text: string) => {
     if (!voiceSpeakReply || typeof window === "undefined" || !("speechSynthesis" in window)) return
     const utter = new SpeechSynthesisUtterance(text)
@@ -276,6 +309,59 @@ export function AIChatAssistant() {
         language,
         suggestedRoute: "/travel",
         suggestedActionLabel: "Open TEOS Travel",
+      }
+    }
+    if (lower.includes("score") || lower.includes("credit") || lower.includes("pi score")) {
+      const score = bankingState.v3.piScore
+      return {
+        id: `a_${Date.now()}`,
+        role: "assistant",
+        content: `Your TEOS Pi Score is ${score.score}/1000 (${score.tier}). Maintain active staking and on-time loan repayments to unlock up to 5,000 Pi Business Loans.`,
+        timestamp: new Date(),
+        language,
+        suggestedRoute: "/loans",
+        suggestedActionLabel: "View Pi Loans & Score",
+      }
+    }
+    if (lower.includes("ipo") || lower.includes("teos coin")) {
+      const ipo = bankingState.v3.ipoState
+      return {
+        id: `a_${Date.now()}`,
+        role: "assistant",
+        content: `You hold ${ipo.userTeosCoins.toLocaleString()} TEOS Coins (${ipo.stakedTeosCoins.toLocaleString()} staked at 20% APY). Price: 1 Pi = 10 TEOS Coins.`,
+        timestamp: new Date(),
+        language,
+        suggestedRoute: "/ipo",
+        suggestedActionLabel: "Open TEOS Global IPO",
+      }
+    }
+    if (lower.includes("gold") || lower.includes("vault")) {
+      const gv = bankingState.v3.goldVault
+      return {
+        id: `a_${Date.now()}`,
+        role: "assistant",
+        content: `Your Gold Vault 2.0 holds ${gv.gramsOwned}g of certified physical 24K gold in ${gv.vaultLocation} (~${Math.round(gv.gramsOwned * gv.pricePerGramPi).toLocaleString()} π).`,
+        timestamp: new Date(),
+        language,
+        suggestedRoute: "/vault",
+        suggestedActionLabel: "Open Gold Vault 2.0",
+      }
+    }
+    if (lower.includes("stock") || lower.includes("aapl") || lower.includes("nvda")) {
+      const totalVal = Math.round(
+        bankingState.v3.stockHoldings.reduce((s, h) => {
+          const px = bankingState.v3.stocks.find((st) => st.symbol === h.symbol)?.pricePi || h.avgBuyPi
+          return s + h.shares * px
+        }, 0),
+      )
+      return {
+        id: `a_${Date.now()}`,
+        role: "assistant",
+        content: `Your Global Stock Portfolio is valued at ${totalVal.toLocaleString()} π across ${bankingState.v3.stockHoldings.length} equities (NVDA, AAPL & more).`,
+        timestamp: new Date(),
+        language,
+        suggestedRoute: "/stocks",
+        suggestedActionLabel: "Open TEOS Stocks",
       }
     }
     if (lower.includes("bot") || lower.includes("trading")) {
@@ -470,7 +556,7 @@ export function AIChatAssistant() {
                         {message.showBalanceChart && (
                           <div className="h-28 w-full mt-2 bg-muted/40 rounded-lg p-1.5">
                             <ResponsiveContainer width="100%" height="100%">
-                              <BarChart data={BUDGET_DATA}>
+                              <BarChart data={liveBudgetData}>
                                 <XAxis dataKey="category" tick={{ fontSize: 9 }} />
                                 <YAxis tick={{ fontSize: 9 }} width={24} />
                                 <Bar dataKey="spentPi" fill="#593B8B" radius={[4, 4, 0, 0]} />
@@ -602,24 +688,28 @@ export function AIChatAssistant() {
             <div className="flex-1 overflow-y-auto p-4 space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h4 className="text-sm font-semibold">30-Day Pi Spending</h4>
-                  <p className="text-xs text-muted-foreground">149 π across 5 categories</p>
+                  <h4 className="text-sm font-semibold">Live Pi Portfolio &amp; Activity</h4>
+                  <p className="text-xs text-muted-foreground">
+                    {liveBudgetData.reduce((s, d) => s + d.spentPi, 0).toLocaleString()} π across {liveBudgetData.length} verticals
+                  </p>
                 </div>
-                <Badge className="bg-[#593B8B] text-white">AI Budget</Badge>
+                <Badge className="bg-[#593B8B] text-white">Live Budget</Badge>
               </div>
               <div className="h-44 w-full">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={BUDGET_DATA}>
+                  <BarChart data={liveBudgetData}>
                     <XAxis dataKey="category" tick={{ fontSize: 11 }} />
                     <YAxis tick={{ fontSize: 11 }} width={32} />
-                    <Tooltip formatter={(v: number) => [`${v} π`, "Spent"]} />
+                    <Tooltip formatter={(v: number) => [`${v} π`, "Allocated"]} />
                     <Bar dataKey="spentPi" fill="#593B8B" radius={[6, 6, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
               <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs space-y-1">
                 <p className="font-semibold">AI Banker Smart Insight</p>
-                <p>You spent 45 Pi on Shopping this week, 20% more than last week. Route spare Pi into Staking (12% APY).</p>
+                <p>
+                  You hold {rwaSummary.ownedTokens} Foreign RWA tokens and {bankingState.v3.ipoState.userTeosCoins.toLocaleString()} TEOS Coins. Route idle Pi into Staking (12–22% APY) to maximize compounding yield.
+                </p>
               </div>
             </div>
           )}

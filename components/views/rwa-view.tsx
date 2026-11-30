@@ -91,8 +91,8 @@ export function RwaView() {
           const fundedPct = Math.round((asset.soldTokens / asset.totalTokens) * 100)
           const remaining = asset.totalTokens - asset.soldTokens
           const imgSrc = fallbackImages[asset.id]
-            ? asset.fallbackUrl || "https://picsum.photos/seed/rwa-asset/800/400"
-            : asset.imageUrl || asset.fallbackUrl || "https://picsum.photos/seed/rwa-asset/800/400"
+            ? asset.fallbackUrl || "/images/rwa-napa-vineyard.jpg"
+            : asset.imageUrl || asset.fallbackUrl || "/images/rwa-napa-vineyard.jpg"
 
           return (
             <Card key={asset.id} className="overflow-hidden flex flex-col justify-between border-border shadow-sm">
