@@ -45,6 +45,8 @@ export function RemittanceView() {
   const [receipt, setReceipt] = useState<GlobalRemittanceRecord | null>(null)
   const [showConfetti, setShowConfetti] = useState(false)
   const [historyFilter, setHistoryFilter] = useState<string>("all")
+  const [statusFilter, setStatusFilter] = useState<string>("all")
+  const [deliveryMethod, setDeliveryMethod] = useState<"Instant Bank" | "Cash Pickup">("Instant Bank")
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
@@ -63,9 +65,12 @@ export function RemittanceView() {
   const convertedLocal = parsedPi * liveRate
 
   const filteredHistory = useMemo(() => {
-    if (historyFilter === "all") return state.remittancesV2
-    return state.remittancesV2.filter((r) => r.country === historyFilter)
-  }, [state.remittancesV2, historyFilter])
+    return state.remittancesV2.filter((r) => {
+      const countryOk = historyFilter === "all" || r.country === historyFilter
+      const statusOk = statusFilter === "all" || r.status === statusFilter
+      return countryOk && statusOk
+    })
+  }, [state.remittancesV2, historyFilter, statusFilter])
 
   const handleSendRemittance = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -123,12 +128,13 @@ export function RemittanceView() {
       <div className="space-y-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-2xl font-bold tracking-tight">TEOS Global Remittance</h1>
               <Badge className="bg-emerald-600 text-white">Settled in &lt; 2.4s</Badge>
+              <Badge className="bg-amber-500 text-slate-950 font-semibold">First Remittance FREE (0 Pi Fee)</Badge>
             </div>
             <p className="text-sm text-muted-foreground">
-              Send Pi from Indonesia to Egypt, Nigeria, Philippines, or Vietnam — instant local payout with $0.01 fee.
+              Send Pi to Egypt, UAE, USA, Indonesia, Nigeria, Philippines, or Vietnam — Cash Pickup or Instant Bank.
             </p>
           </div>
           <div className="rounded-lg border bg-card px-3 py-2 text-xs">
@@ -182,6 +188,23 @@ export function RemittanceView() {
                       onChange={(e) => setReceiver(e.target.value)}
                       required
                     />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Delivery Method</Label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {(["Instant Bank", "Cash Pickup"] as const).map((mode) => (
+                      <Button
+                        key={mode}
+                        type="button"
+                        variant={deliveryMethod === mode ? "default" : "outline"}
+                        className={deliveryMethod === mode ? "bg-[#593B8B] text-white" : ""}
+                        onClick={() => setDeliveryMethod(mode)}
+                      >
+                        {mode}
+                      </Button>
+                    ))}
                   </div>
                 </div>
 
@@ -316,8 +339,18 @@ export function RemittanceView() {
                 <CardTitle className="text-base">Remittance History</CardTitle>
                 <CardDescription>Filter instant cross-border Pi settlements by destination country</CardDescription>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Filter className="w-4 h-4 text-muted-foreground" />
+                <Select value={statusFilter} onValueChange={setStatusFilter}>
+                  <SelectTrigger className="w-36 h-9">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Statuses</SelectItem>
+                    <SelectItem value="completed">Delivered</SelectItem>
+                    <SelectItem value="pending">Pending</SelectItem>
+                  </SelectContent>
+                </Select>
                 <Select value={historyFilter} onValueChange={setHistoryFilter}>
                   <SelectTrigger className="w-44 h-9">
                     <SelectValue />

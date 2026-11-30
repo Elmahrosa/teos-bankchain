@@ -56,6 +56,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { SmartVaultSection } from "@/components/dashboard/smart-vault-section"
 import { VirtualCardV2Section } from "@/components/dashboard/virtual-card-v2-section"
 import { SocialBankingSection } from "@/components/dashboard/social-banking-section"
+import { DashboardV5ToV8Modules } from "@/components/dashboard/dashboard-v5-v8-modules"
 import { useToast } from "@/hooks/use-toast"
 
 export function ClientDashboardView() {
@@ -187,7 +188,7 @@ export function ClientDashboardView() {
       setAiAdvice({
         headline: "Pi Yield & Cross-Border Liquidity Optimization",
         spendingSummary: `Your consolidated net worth spans ${totals.EGP.toLocaleString()} EGP across ${state.wallets.length} active vaults.`,
-        savingsProjectionPi: `+${(piBalance * 0.114).toFixed(1)} π projected annual yield by allocating 10% into Luragung RWA / Pi Pool.`,
+        savingsProjectionPi: `+${(piBalance * 0.114).toFixed(1)} π projected annual yield by allocating 10% into Napa Valley / Upper Egypt Gold RWA.`,
         actionTip: "Use EGP→Pi→SAR corridor for MENA remittances to save ~94% vs SWIFT wire fees.",
         source: "local",
       })
@@ -555,6 +556,9 @@ export function ClientDashboardView() {
             </Button>
           </div>
         </div>
+
+        {/* V5-V8 Global Dashboard 2.0 Showcase */}
+        <DashboardV5ToV8Modules onOpenSend={() => setTransferOpen(true)} />
 
         {/* Hero Balance + Tokenized Virtual Card */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">

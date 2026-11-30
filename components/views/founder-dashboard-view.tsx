@@ -8,6 +8,7 @@ import { bankingStore, convertToEGP, useBankingStore } from "@/lib/banking-store
 import { analyzeTreasuryPools } from "@/lib/engines/treasury-ai"
 import { DashboardExportService } from "@/lib/dashboard-export"
 import { FounderV2Command } from "@/components/dashboard/founder-v2-command"
+import { FounderV4V10Controls } from "@/components/dashboard/founder-v4-v10-controls"
 import {
   Users,
   DollarSign,
@@ -695,6 +696,9 @@ export function FounderDashboardView() {
 
         {/* V2 Founder Global Map, AI Insight, Announcements & Emergency Controls */}
         <FounderV2Command />
+
+        {/* V4-V10 Ultimate Founder Controls */}
+        <FounderV4V10Controls />
 
         {/* Gemini AI Risk & Strategy Analyst */}
         <AIComplianceAnalyst

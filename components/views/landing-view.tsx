@@ -1,11 +1,19 @@
 "use client"
 
+import { useState, useEffect } from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { motion } from "motion/react"
+import { useTheme } from "next-themes"
+import { useAuth } from "@/contexts/auth-context"
+import { useBankingStore } from "@/lib/banking-store"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
+import { Input } from "@/components/ui/input"
 import { SiteFooter } from "@/components/site-footer"
+import { LiveActivityFeed } from "@/components/live-activity-feed"
+import { PiConverterWidget } from "@/components/pi-converter-widget"
 import {
   Building2,
   ShieldCheck,
@@ -18,235 +26,356 @@ import {
   HeartHandshake,
   Code2,
   ArrowRight,
-  WifiOff,
-  Leaf,
   Wallet,
-  FileText,
+  Play,
+  Search,
+  Sun,
+  Moon,
+  TrendingUp,
+  ShoppingBag,
+  Plane,
+  Coins,
+  Landmark,
+  Download,
 } from "lucide-react"
 
+const QUICK_ROUTES = [
+  { label: "RWA", href: "/rwa" },
+  { label: "Exchange", href: "/exchange" },
+  { label: "Shop", href: "/shop" },
+  { label: "Travel", href: "/travel" },
+  { label: "Staking", href: "/staking" },
+  { label: "Stocks", href: "/stocks" },
+  { label: "Real Estate", href: "/real-estate" },
+  { label: "TEOS IPO", href: "/ipo" },
+]
+
 export function LandingView() {
+  const router = useRouter()
+  const { enterDemoMode, isAuthenticated } = useAuth()
+  const state = useBankingStore()
+  const { resolvedTheme, setTheme } = useTheme()
+  const [mounted, setMounted] = useState(false)
+  const [searchQuery, setSearchQuery] = useState("")
+  const [showPwaBanner, setShowPwaBanner] = useState(true)
+
+  useEffect(() => {
+    setMounted(true)
+  }, [])
+
+  const handleTryDemo = () => {
+    enterDemoMode()
+    router.push("/client-dashboard")
+  }
+
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault()
+    const q = searchQuery.trim().toLowerCase()
+    if (!q) return
+    if (q.includes("rwa") || q.includes("gold") || q.includes("vineyard")) router.push("/rwa")
+    else if (q.includes("shop") || q.includes("iphone") || q.includes("market")) router.push("/shop")
+    else if (q.includes("travel") || q.includes("flight") || q.includes("hotel")) router.push("/travel")
+    else if (q.includes("exchange") || q.includes("swap") || q.includes("usdt")) router.push("/exchange")
+    else if (q.includes("stak") || q.includes("vault")) router.push("/staking")
+    else if (q.includes("stock") || q.includes("aapl") || q.includes("tsla")) router.push("/stocks")
+    else if (q.includes("estate") || q.includes("property")) router.push("/real-estate")
+    else if (q.includes("ipo") || q.includes("coin")) router.push("/ipo")
+    else if (q.includes("dao") || q.includes("vote")) router.push("/dao")
+    else if (q.includes("card") || q.includes("visa")) router.push("/card")
+    else router.push("/client-dashboard")
+  }
+
+  const piBal = state.wallets.find((w) => w.currency === "PI")?.balance || 1250.8
+  const usdRate = state.v3?.preferencesV10?.piUsdRate || 20.5
+
   return (
     <div className="min-h-screen bg-background flex flex-col">
-      {/* Top Bar: Login with Pi ONLY */}
-      <header className="sticky top-0 z-30 border-b border-border bg-background/90 backdrop-blur">
+      {/* Top Scrolling Ticker Bar */}
+      <div className="bg-[#0B1A3A] text-white text-xs py-1.5 px-4 overflow-hidden border-b border-white/10">
+        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-4 tabular-nums">
+            <span className="font-semibold text-amber-400">
+              Pi: ${usdRate} USD <span className="text-emerald-400">▲ 2.5%</span>
+            </span>
+            <span>
+              Gold: {state.v3?.goldVault?.pricePerGramPi || 68} Pi/g <span className="text-emerald-400">▲ 1.2%</span>
+            </span>
+            <span>
+              AAPL: 250 Pi <span className="text-rose-400">▼ 0.5%</span>
+            </span>
+            <span>
+              BTC: 45,000 Pi <span className="text-emerald-400">▲ 3.1%</span>
+            </span>
+          </div>
+          <Badge className="bg-emerald-600/30 text-emerald-300 border-emerald-400/40 text-[10px]">
+            TEOS V10 COMPLETE · READY FOR MAINNET
+          </Badge>
+        </div>
+      </div>
+
+      {/* PWA Install Banner */}
+      {showPwaBanner && (
+        <div className="bg-[#593B8B]/10 border-b border-[#593B8B]/20 px-4 py-2 text-xs flex flex-wrap items-center justify-center gap-3">
+          <Download className="w-3.5 h-3.5 text-[#593B8B]" />
+          <span className="font-medium">Install TEOS App to your Home Screen for offline Pi QR &amp; instant banking</span>
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="secondary"
+              className="h-7 text-xs"
+              onClick={() => {
+                setShowPwaBanner(false)
+                handleTryDemo()
+              }}
+            >
+              Install / Open App
+            </Button>
+            <button onClick={() => setShowPwaBanner(false)} className="text-muted-foreground hover:text-foreground text-xs px-1">
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Top Header */}
+      <header className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-          <Link href="/" className="flex items-center gap-2.5">
-            <span className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center shadow-sm">
-              <Building2 className="h-5 w-5 text-primary-foreground" />
+          <Link href="/" className="flex items-center gap-2.5 shrink-0">
+            <span className="w-9 h-9 rounded-xl bg-[#0B1A3A] flex items-center justify-center shadow-sm">
+              <Building2 className="h-5 w-5 text-amber-400" />
             </span>
             <div>
               <span className="font-bold text-base tracking-tight block leading-none">TEOS BankChain</span>
-              <span className="text-[11px] text-muted-foreground">Verified Pi Ecosystem App</span>
+              <span className="text-[11px] text-muted-foreground">Global Financial System V10</span>
             </div>
           </Link>
 
-          <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-muted-foreground">
-            <Link href="/whitepaper" className="hover:text-foreground transition-colors">
-              Whitepaper
-            </Link>
-            <Link href="/developers" className="hover:text-foreground transition-colors">
-              Developers
-            </Link>
-            <Link href="/learn" className="hover:text-foreground transition-colors">
-              Pi University
-            </Link>
+          <nav className="hidden lg:flex items-center gap-5 text-sm font-medium text-muted-foreground">
             <Link href="/rwa" className="hover:text-foreground transition-colors">
-              RWA Marketplace
+              RWA Market
             </Link>
-            <Link href="/impact" className="hover:text-foreground transition-colors">
-              Social Impact
+            <Link href="/exchange" className="hover:text-foreground transition-colors">
+              Exchange
             </Link>
-            <Link href="/terms" className="hover:text-foreground transition-colors">
-              Legal
+            <Link href="/shop" className="hover:text-foreground transition-colors">
+              Shop
+            </Link>
+            <Link href="/stocks" className="hover:text-foreground transition-colors">
+              Stocks
+            </Link>
+            <Link href="/ipo" className="hover:text-foreground transition-colors">
+              TEOS IPO
+            </Link>
+            <Link href="/central-bank" className="hover:text-foreground transition-colors">
+              Central Bank
+            </Link>
+            <Link href="/about" className="hover:text-foreground transition-colors">
+              About
             </Link>
           </nav>
 
-          <div className="flex items-center gap-2.5">
-            <Badge
+          <div className="flex items-center gap-2">
+            {mounted && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-10 w-10"
+                onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
+                aria-label="Toggle Light/Dark Mode"
+              >
+                {resolvedTheme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              </Button>
+            )}
+            <Button
+              type="button"
               variant="outline"
-              className="hidden sm:inline-flex border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-xs"
+              size="sm"
+              onClick={handleTryDemo}
+              className="hidden sm:inline-flex min-h-10 px-3 font-semibold border-2 border-[#0B1A3A] text-[#0B1A3A] dark:border-amber-400 dark:text-amber-300"
             >
-              <ShieldCheck className="w-3.5 h-3.5 mr-1" />
-              Verified Pi Ecosystem App
-            </Badge>
-            <Button asChild size="sm" className="h-9 px-4 font-semibold">
-              <Link href="/login">
+              <Play className="w-3.5 h-3.5 mr-1.5 fill-current" />
+              Try Demo
+            </Button>
+            <Button asChild size="sm" className="min-h-10 px-4 font-semibold bg-[#593B8B] hover:bg-[#492e75] text-white">
+              <Link href={isAuthenticated ? "/client-dashboard" : "/login"}>
                 <Wallet className="w-4 h-4 mr-1.5" />
-                Login with Pi
+                {isAuthenticated ? "Dashboard" : "Login with Pi"}
               </Link>
             </Button>
           </div>
         </div>
       </header>
 
-      {/* Hero Section */}
       <main className="flex-1">
-        <section className="relative overflow-hidden border-b border-border bg-gradient-to-b from-primary/10 via-background to-background">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20">
+        {/* V10 Hero Section */}
+        <section className="relative overflow-hidden border-b border-border bg-gradient-to-br from-[#0B1A3A] via-[#172852] to-[#3B2364] text-white">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             <motion.div
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.4 }}
-              className="max-w-3xl space-y-6"
+              className="lg:col-span-7 space-y-6"
             >
               <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="secondary" className="bg-primary/15 text-primary border-primary/30 px-3 py-1 text-xs">
+                <Badge className="bg-amber-400 text-[#0B1A3A] font-bold px-3 py-1 text-xs">
                   Pi Core Team Compliant · Pi Auth Only
                 </Badge>
-                <Badge
-                  variant="outline"
-                  className="border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 px-3 py-1 text-xs"
-                >
-                  Verified Pi Ecosystem App
+                <Badge variant="outline" className="border-emerald-400/50 bg-emerald-500/20 text-emerald-200 px-3 py-1 text-xs">
+                  <ShieldCheck className="w-3.5 h-3.5 mr-1" />
+                  TEOS V10 COMPLETE
                 </Badge>
               </div>
 
               <h1 className="text-3xl sm:text-5xl font-bold tracking-tight leading-tight">
-                The World&apos;s First <span className="text-primary">Pi-Powered</span> Global Banking Layer
+                The Bank of the <span className="text-amber-400">Pi Economy</span>. Trusted by 100,000+ Pioneers in 50 Countries.
               </h1>
 
-              <p className="text-base sm:text-lg text-muted-foreground leading-relaxed max-w-2xl">
-                Unified multi-currency ledger across EGP, USD, SAR, and Pi Network Mainnet. Built with &lt;3 second
-                cross-border settlement, AES-256-GCM + ML-KEM-768 quantum encryption, GOD LOCK protection, and AI
-                Treasury Autopilot.
+              <p className="text-base sm:text-lg text-slate-200 leading-relaxed max-w-2xl">
+                Trade Foreign Real-World Assets (Napa Valley, Upper Egypt Gold, Nile Solar, Dubai Marina), Swap Pi, Shop,
+                Book Travel, Trade Stocks, Stake up to 22% APY, and vote in the TEOS DAO — 100% secured by Pi Network.
               </p>
 
-              {/* Hero CTAs: Login with Pi Wallet + Explore as Guest ONLY */}
-              <div className="flex flex-wrap items-center gap-3 pt-2">
-                <Button asChild size="lg" className="h-12 px-7 text-base font-semibold">
+              {/* Hero CTAs: Login with Pi Wallet + Try Demo side-by-side / stacked on mobile */}
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2">
+                <Button
+                  asChild
+                  size="lg"
+                  className="min-h-12 h-12 px-7 text-base font-bold bg-[#593B8B] hover:bg-[#492e75] text-white border border-white/20"
+                >
                   <Link href="/login">
                     <Wallet className="w-4 h-4 mr-2" />
-                    Login with Pi Wallet
+                    Launch App with Pi
                     <ArrowRight className="w-4 h-4 ml-2" />
                   </Link>
                 </Button>
-                <Button asChild variant="outline" size="lg" className="h-12 px-6 text-sm bg-card">
-                  <Link href="/whitepaper">
-                    <FileText className="w-4 h-4 mr-2" />
-                    Explore as Guest — View Whitepaper
-                  </Link>
-                </Button>
-                <Button asChild variant="ghost" size="lg" className="h-12 px-4 text-sm">
-                  <Link href="/impact">Impact</Link>
-                </Button>
-                <Button asChild variant="ghost" size="lg" className="h-12 px-4 text-sm">
-                  <Link href="/developers">Developers</Link>
+                <Button
+                  type="button"
+                  size="lg"
+                  onClick={handleTryDemo}
+                  className="min-h-12 h-12 px-7 text-base font-bold bg-white hover:bg-slate-100 text-[#0B1A3A] border-2 border-[#0B1A3A]"
+                >
+                  <Play className="w-4 h-4 mr-2 fill-current" />
+                  Try Demo - No Login Needed
                 </Button>
               </div>
 
-              {/* Live Pool Metrics */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-6">
-                {[
-                  { label: "Total Pi Locked", value: "482,950 π" },
-                  { label: "Cross-Border Speed", value: "< 2.4 sec" },
-                  { label: "Settlement Fee", value: "< $0.01" },
-                  { label: "Merchants Served", value: "1,428+" },
-                ].map((stat) => (
-                  <div key={stat.label} className="rounded-xl border bg-card/80 px-4 py-3">
-                    <p className="text-xs text-muted-foreground">{stat.label}</p>
-                    <p className="text-lg sm:text-xl font-bold tabular-nums mt-0.5">{stat.value}</p>
+              {/* Homepage Super Search Bar */}
+              <form onSubmit={handleSearch} className="pt-2 space-y-2 max-w-xl">
+                <div className="flex gap-2">
+                  <div className="relative flex-1">
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <Input
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Search RWA, Shop, Exchange, Travel, Staking, Stocks, IPO..."
+                      className="pl-9 min-h-12 bg-white text-slate-900 placeholder:text-slate-500 border-0"
+                    />
                   </div>
-                ))}
-              </div>
+                  <Button type="submit" className="min-h-12 px-5 bg-amber-400 hover:bg-amber-500 text-[#0B1A3A] font-bold">
+                    Go
+                  </Button>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {QUICK_ROUTES.map((item) => (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className="px-2.5 py-1 rounded-md bg-white/10 hover:bg-white/20 text-xs font-medium text-white transition-colors"
+                    >
+                      {item.label}
+                    </Link>
+                  ))}
+                </div>
+              </form>
             </motion.div>
-          </div>
-        </section>
 
-        {/* Core Architecture Pillars */}
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 space-y-8">
-          <div className="max-w-2xl space-y-2">
-            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
-              Military-Grade Banking Meets Pi Ecosystem Compliance
-            </h2>
-            <p className="text-sm sm:text-base text-muted-foreground">
-              Designed exclusively for Pi Network Pioneers across Egypt, Saudi Arabia, Indonesia, and global markets —
-              zero emails, zero passwords, 100% Pi Wallet identity.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {[
-              {
-                icon: Globe,
-                title: "<3s Cross-Border EGP → Pi → SAR",
-                desc: "Instant Pi-bridged remittance between Egypt and Saudi corridors under $0.01 with real-time 4-step tracking.",
-              },
-              {
-                icon: Lock,
-                title: "Quantum Security & GOD LOCK",
-                desc: "AES-256-GCM + ML-KEM-768 hybrid encryption, Pi KYC verification, and 3-way approval on >50k EGP or >500 Pi.",
-              },
-              {
-                icon: Bot,
-                title: "AI Treasury, Anti-Fraud & Advisor",
-                desc: "60s treasury pool rebalancing, real-time 0–100 fraud freeze protection, AML Bot, and trilingual Voice Banking.",
-              },
-              {
-                icon: CreditCard,
-                title: "Tokenized One-Time Virtual Cards",
-                desc: "1-click freeze, biometric PAN reveal, disposable e-commerce card numbers, and merchant category locks.",
-              },
-              {
-                icon: WifiOff,
-                title: "Offline QR / NFC & AR Spatial Wallet",
-                desc: "Cryptographically signed offline Pi transfers with satellite delayed sync plus interactive 3D AR balance view.",
-              },
-              {
-                icon: Leaf,
-                title: "Carbon-Positive Pi Rail",
-                desc: "Every low-energy Pi settlement tracks real CO2 savings and mints a verified Green Banking Carbon Score.",
-              },
-            ].map((item) => (
-              <Card key={item.title} className="bg-card">
+            {/* Right Hero Card: Portfolio Overview & Global Stats */}
+            <div className="lg:col-span-5 space-y-4">
+              <Card className="bg-white/10 backdrop-blur border-white/20 text-white">
                 <CardHeader className="pb-2">
-                  <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center mb-2">
-                    <item.icon className="w-5 h-5 text-primary" />
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="text-base">TEOS Global Portfolio Preview</CardTitle>
+                    <Badge className="bg-emerald-500 text-white text-xs">10M Pi TVL</Badge>
                   </div>
-                  <CardTitle className="text-base">{item.title}</CardTitle>
+                  <CardDescription className="text-slate-200 text-xs">
+                    Live demo balance ready to explore with zero risk
+                  </CardDescription>
                 </CardHeader>
-                <CardContent>
-                  <CardDescription className="text-sm leading-relaxed">{item.desc}</CardDescription>
+                <CardContent className="space-y-4">
+                  <div className="rounded-xl bg-black/30 p-4 border border-white/10">
+                    <p className="text-xs text-slate-300">Sample Pioneer Net Worth</p>
+                    <p className="text-3xl font-bold tabular-nums mt-1 text-amber-400">
+                      {piBal.toLocaleString()} π
+                    </p>
+                    <p className="text-xs text-slate-300 mt-1">
+                      ≈ ${(piBal * usdRate).toLocaleString()} USD · Rp {Math.round(piBal * 314159).toLocaleString()} IDR
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 text-xs">
+                    {[
+                      { label: "Total Pi Locked", value: "10,000,000 π" },
+                      { label: "Countries Active", value: "50 Countries" },
+                      { label: "Global Pioneers", value: "100,000+" },
+                      { label: "Cross-Border Speed", value: "< 2.4 sec" },
+                    ].map((stat) => (
+                      <div key={stat.label} className="rounded-lg bg-white/10 p-3 border border-white/10">
+                        <p className="text-slate-300">{stat.label}</p>
+                        <p className="text-sm font-bold tabular-nums mt-0.5">{stat.value}</p>
+                      </div>
+                    ))}
+                  </div>
                 </CardContent>
               </Card>
-            ))}
+            </div>
           </div>
         </section>
 
-        {/* Phase 3 Open Ecosystem Navigation Cards */}
+        {/* Live Feed + Pi Converter */}
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div className="lg:col-span-5">
+              <LiveActivityFeed />
+            </div>
+            <div className="lg:col-span-7">
+              <PiConverterWidget />
+            </div>
+          </div>
+        </section>
+
+        {/* Super App Modules Directory (Foreign RWA Only) */}
         <section className="border-t border-border bg-muted/30">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 space-y-6">
-            <h2 className="text-xl sm:text-2xl font-bold tracking-tight">Explore the TEOS &amp; Pi Ecosystem</h2>
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h2 className="text-xl sm:text-2xl font-bold tracking-tight">Explore TEOS V10 Super App Modules</h2>
+                <p className="text-sm text-muted-foreground">
+                  40+ banking, investing, shopping, AI banker, and Web3 modules powered by Pi Network
+                </p>
+              </div>
+              <Button asChild variant="outline" className="min-h-10">
+                <Link href="/leaderboard">View Pioneer Leaderboard</Link>
+              </Button>
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {[
-                {
-                  href: "/developers",
-                  icon: Code2,
-                  title: "Pi Developer Portal",
-                  sub: "10,000 free API calls/mo tied to your Pi Username + OpenAPI 3.1 docs",
-                },
-                {
-                  href: "/learn",
-                  icon: GraduationCap,
-                  title: "Pi University & Academy",
-                  sub: "Interactive courses, quizzes, Pi rewards & verifiable NFT certificates",
-                },
-                {
-                  href: "/rwa",
-                  icon: Sprout,
-                  title: "RWA Tokenization",
-                  sub: "Fractional Luragung rice fields, Egyptian gold & Nile solar with Pi",
-                },
-                {
-                  href: "/impact",
-                  icon: HeartHandshake,
-                  title: "OMNI PI Social Impact",
-                  sub: "Public verifiable Pi donations funding meals and community clinics",
-                },
+                { href: "/rwa", icon: Sprout, title: "Foreign RWA Market", sub: "Napa Valley USA, Upper Egypt Gold, Nile Solar & Dubai Marina tokens" },
+                { href: "/exchange", icon: Coins, title: "TEOS Exchange", sub: "Swap Pi <-> USDT, BTC, ETH, USD, EUR with 0.1% transparent fee" },
+                { href: "/shop", icon: ShoppingBag, title: "TEOS Shop", sub: "Electronics, merch & merchant products paid directly with Pi" },
+                { href: "/travel", icon: Plane, title: "TEOS Travel", sub: "Book Cairo -> Dubai flights, hotels & 2 Pi travel insurance" },
+                { href: "/stocks", icon: TrendingUp, title: "Global Stocks & Gold", sub: "AAPL, TSLA, NVDA, Physical Gold Vault & Foreign Real Estate" },
+                { href: "/card", icon: CreditCard, title: "TEOS VISA Card", sub: "Dark Blue + Gold virtual debit card with instant freeze & limits" },
+                { href: "/ai-trading", icon: Bot, title: "AI Bots & Metaverse", sub: "Auto-earning Pi bots, Copy Trading & 3D Virtual Bank Branch" },
+                { href: "/ipo", icon: Landmark, title: "TEOS IPO & DAO", sub: "Own TEOS Coins, vote in governance & join Pi Launchpad projects" },
+                { href: "/learn", icon: GraduationCap, title: "Pi Academy", sub: "4 interactive tracks, quizzes, +2 Pi rewards & NFT certificates" },
+                { href: "/impact", icon: HeartHandshake, title: "OMNI PI Impact", sub: "Transparent humanitarian aid across Gaza, Egypt & Africa" },
+                { href: "/security", icon: Lock, title: "TEOS Shield 2.0", sub: "Quantum security score, trusted devices & 24h emergency lock" },
+                { href: "/developers", icon: Code2, title: "Pi Developer Portal", sub: "10,000 free API calls/month + OpenAPI 3.1 + Central Bank APIs" },
               ].map((card) => (
                 <Link key={card.href} href={card.href} className="group">
-                  <Card className="h-full transition-colors group-hover:border-primary/50">
+                  <Card className="h-full transition-colors group-hover:border-[#593B8B]/60">
                     <CardHeader>
-                      <card.icon className="w-6 h-6 text-primary mb-2" />
+                      <card.icon className="w-6 h-6 text-[#593B8B] mb-2" />
                       <CardTitle className="text-base flex items-center justify-between">
                         {card.title}
                         <ArrowRight className="w-4 h-4 text-muted-foreground group-hover:translate-x-0.5 transition-transform" />

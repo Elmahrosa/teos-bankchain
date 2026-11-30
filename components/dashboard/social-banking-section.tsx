@@ -28,7 +28,7 @@ export function SocialBankingSection() {
   // Split Bill state
   const [splitTitle, setSplitTitle] = useState("Cairo Meetup Dinner")
   const [splitTotal, setSplitTotal] = useState("24")
-  const [splitFriends, setSplitFriends] = useState("@cairo_pioneer, @nadia_pi, @budi_luragung")
+  const [splitFriends, setSplitFriends] = useState("@cairo_pioneer, @nadia_pi, @ahmad_pi")
   const [splitMode, setSplitMode] = useState<"equal" | "custom">("equal")
 
   // Arisan countdown

@@ -54,6 +54,23 @@ export function generateQrMatrix(value: string, size = 21): QrMatrix {
   return { size, cells }
 }
 
+export function renderQrSvgString(value: string, px = 180): string {
+  const { size, cells } = generateQrMatrix(value, 21)
+  const cellSize = px / (size + 2)
+  const rects: string[] = []
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      if (cells[r][c]) {
+        const x = ((c + 1) * cellSize).toFixed(2)
+        const y = ((r + 1) * cellSize).toFixed(2)
+        const w = (cellSize + 0.1).toFixed(2)
+        rects.push(`<rect x="${x}" y="${y}" width="${w}" height="${w}" fill="#0B1A3A" />`)
+      }
+    }
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 ${px} ${px}" role="img" aria-label="TEOS QR Code"><rect width="${px}" height="${px}" fill="#FFFFFF" />${rects.join("")}</svg>`
+}
+
 export function generateMerkleProofForUser(username: string): {
   cleanUsername: string
   included: boolean

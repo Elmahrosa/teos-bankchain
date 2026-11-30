@@ -18,11 +18,12 @@ import {
   Copy,
   Check,
   Crown,
+  Play,
 } from "lucide-react"
 
 function LoginFormContent() {
   const router = useRouter()
-  const { loginWithPi, isAuthenticated, user } = useAuth()
+  const { loginWithPi, enterDemoMode, isAuthenticated, user } = useAuth()
 
   const [inPiBrowser, setInPiBrowser] = useState(false)
   const [error, setError] = useState("")
@@ -62,7 +63,7 @@ function LoginFormContent() {
     try {
       if (!isPiBrowser() || !isPiBrowserEnvironment()) {
         setError(
-          "Pi Browser is required for live Pi Wallet authentication. Open this link inside Pi Browser or tap Open in Pi Browser above.",
+          "Pi Browser is required for live Pi Wallet authentication. Open this link inside Pi Browser or tap Try Demo Mode below.",
         )
         return
       }
@@ -83,6 +84,11 @@ function LoginFormContent() {
     }
   }
 
+  const handleTryDemo = () => {
+    enterDemoMode()
+    router.push("/client-dashboard")
+  }
+
   return (
     <div className="min-h-screen bg-background flex flex-col">
       <div className="flex-1 flex items-center justify-center p-4 sm:p-8">
@@ -92,7 +98,7 @@ function LoginFormContent() {
               <AlertCircle className="h-4 w-4 text-amber-600" />
               <AlertDescription className="space-y-2.5">
                 <p className="text-xs font-medium text-amber-900 dark:text-amber-200">
-                  For best experience, open TEOS in Pi Browser
+                  For live Pi Wallet auth, open TEOS in Pi Browser — or explore instantly using Demo Mode below.
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <Button
@@ -152,12 +158,11 @@ function LoginFormContent() {
                 </Alert>
               )}
 
-              {/* ONE BIG BUTTON ONLY */}
               <Button
                 type="button"
                 onClick={handlePiWalletLogin}
                 disabled={isLoading}
-                className="w-full h-14 text-base font-bold rounded-xl shadow-sm bg-[#593B8B] hover:bg-[#492e75] text-white"
+                className="w-full min-h-14 h-14 text-base font-bold rounded-xl shadow-sm bg-[#593B8B] hover:bg-[#492e75] text-white"
               >
                 <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-400 text-[#3c2364] font-extrabold text-sm mr-3">
                   π
@@ -165,9 +170,28 @@ function LoginFormContent() {
                 {isLoading ? "Connecting Pi Wallet..." : "Login with Pi / Connect Pi Wallet"}
               </Button>
 
+              <div className="flex items-center gap-3">
+                <div className="h-px flex-1 bg-border" />
+                <span className="text-xs font-semibold text-muted-foreground uppercase">OR</span>
+                <div className="h-px flex-1 bg-border" />
+              </div>
+
+              <div className="space-y-2">
+                <Button
+                  type="button"
+                  onClick={handleTryDemo}
+                  className="w-full min-h-12 text-sm font-bold rounded-xl bg-white hover:bg-slate-50 text-[#0B1A3A] border-2 border-[#0B1A3A] dark:bg-slate-900 dark:text-white dark:border-amber-400"
+                >
+                  <Play className="w-4 h-4 mr-2 fill-current" />
+                  Try Demo Mode - Explore TEOS Without Pi
+                </Button>
+                <p className="text-[11px] text-center text-muted-foreground">
+                  Demo Mode uses fake Pi balance (1,250.8 Pi) for testing. No real Pi will be moved.
+                </p>
+              </div>
+
               <p className="text-xs text-center text-muted-foreground leading-relaxed">
-                You must open this app inside Pi Browser. TEOS uses Pi Network Authentication as required by Pi Core
-                Team.
+                TEOS uses Pi Network Authentication as required by Pi Core Team.
               </p>
 
               <div className="border-t pt-4 text-center space-y-2">

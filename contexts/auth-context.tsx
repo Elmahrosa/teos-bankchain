@@ -14,12 +14,37 @@ interface PiAuthInput {
   sandboxTest?: boolean
 }
 
+const DEMO_MODE_KEY = "teos_demo_mode_active"
+
+const DEMO_USER: User = {
+  id: "demo_uid_001",
+  piUid: "demo_uid_001",
+  piUsername: "demo_user",
+  piWalletAddress: "GDEM0TE0S7BANK9CHAIN2PI8NETW0RK4PIONEER99",
+  kycStatus: "verified",
+  role: "user",
+  name: "@demo_user",
+  biometricEnabled: true,
+  permissions: [
+    "view_balance",
+    "deposit",
+    "withdraw",
+    "transfer",
+    "view_transactions",
+    "manage_wallets",
+    "manage_profile",
+  ],
+}
+
 interface AuthContextType {
   user: User | null
   isAuthenticated: boolean
+  isDemoMode: boolean
   isLoading: boolean
   founderUnlocked: boolean
   loginWithPi: (input: PiAuthInput) => Promise<{ user: User; redirectUrl: string; isNew: boolean }>
+  enterDemoMode: () => void
+  exitDemoMode: () => void
   refreshSession: () => Promise<User | null>
   logout: () => Promise<void>
   hasPermission: (permission: string) => boolean
@@ -29,6 +54,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
+  const [isDemoMode, setIsDemoMode] = useState(false)
   const [founderUnlocked, setFounderUnlocked] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
 
@@ -36,23 +62,39 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       AuthService.clearLegacyLocalTokens()
       const res = await fetch("/api/pi/session", { cache: "no-store" })
-      if (!res.ok) {
-        setUser(null)
-        setFounderUnlocked(false)
-        return null
+      if (res.ok) {
+        const data = await res.json()
+        if (data?.authenticated && data?.user) {
+          const hydrated = buildUserFromPiProfile(data.user)
+          setUser(hydrated)
+          setIsDemoMode(false)
+          if (typeof window !== "undefined") {
+            sessionStorage.removeItem(DEMO_MODE_KEY)
+            localStorage.removeItem(DEMO_MODE_KEY)
+          }
+          setFounderUnlocked(Boolean(data.founderUnlocked))
+          return hydrated
+        }
       }
-      const data = await res.json()
-      if (!data?.authenticated || !data?.user) {
-        setUser(null)
-        setFounderUnlocked(false)
-        return null
+
+      if (typeof window !== "undefined") {
+        const demoSaved =
+          sessionStorage.getItem(DEMO_MODE_KEY) === "1" || localStorage.getItem(DEMO_MODE_KEY) === "1"
+        if (demoSaved) {
+          setIsDemoMode(true)
+          setUser(DEMO_USER)
+          setFounderUnlocked(false)
+          return DEMO_USER
+        }
       }
-      const hydrated = buildUserFromPiProfile(data.user)
-      setUser(hydrated)
-      setFounderUnlocked(Boolean(data.founderUnlocked))
-      return hydrated
+
+      setUser(null)
+      setIsDemoMode(false)
+      setFounderUnlocked(false)
+      return null
     } catch {
       setUser(null)
+      setIsDemoMode(false)
       setFounderUnlocked(false)
       return null
     }
@@ -75,6 +117,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     const hydrated = buildUserFromPiProfile(data.user)
+    if (typeof window !== "undefined") {
+      sessionStorage.removeItem(DEMO_MODE_KEY)
+      localStorage.removeItem(DEMO_MODE_KEY)
+    }
+    setIsDemoMode(false)
     setUser(hydrated)
 
     await AuditService.logEvent({
@@ -97,7 +144,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
+  const enterDemoMode = () => {
+    if (typeof window !== "undefined") {
+      sessionStorage.setItem(DEMO_MODE_KEY, "1")
+      localStorage.setItem(DEMO_MODE_KEY, "1")
+    }
+    setIsDemoMode(true)
+    setFounderUnlocked(false)
+    setUser(DEMO_USER)
+  }
+
+  const exitDemoMode = () => {
+    if (typeof window !== "undefined") {
+      sessionStorage.removeItem(DEMO_MODE_KEY)
+      localStorage.removeItem(DEMO_MODE_KEY)
+    }
+    setIsDemoMode(false)
+    setUser(null)
+    setFounderUnlocked(false)
+  }
+
   const logout = async () => {
+    if (isDemoMode) {
+      exitDemoMode()
+      return
+    }
     if (user) {
       await AuditService.logEvent({
         eventType: "user_logout",
@@ -110,6 +181,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     await AuthService.logout()
     setUser(null)
+    setIsDemoMode(false)
     setFounderUnlocked(false)
   }
 
@@ -122,9 +194,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       value={{
         user,
         isAuthenticated: !!user,
+        isDemoMode,
         isLoading,
         founderUnlocked,
         loginWithPi,
+        enterDemoMode,
+        exitDemoMode,
         refreshSession,
         logout,
         hasPermission,
