@@ -3,6 +3,8 @@
 import { useState } from "react"
 import { TeosPageShell } from "@/components/teos-page-shell"
 import { bankingStore, useBankingStore } from "@/lib/banking-store"
+import { useLiveMarket } from "@/hooks/use-live-market"
+import { FinancialDisclaimer } from "@/components/financial-disclaimer"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -12,7 +14,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Landmark, Globe, ShieldCheck, Send } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 
-const COUNTRIES = ["Egypt", "UAE", "USA", "Saudi Arabia", "Indonesia", "Nigeria", "UK", "Singapore"]
+const TARGET_CORRIDORS = ["Egypt", "UAE", "USA", "Saudi Arabia", "Indonesia", "Nigeria", "UK", "Singapore"]
 
 const SOLUTIONS = [
   {
@@ -28,12 +30,13 @@ const SOLUTIONS = [
   {
     title: "Automated Digital VAT & Tax Settlement",
     desc: "Instant programmable tax withholding on verified merchant checkouts.",
-    details: "Configurable regional treasury split contracts routing municipal & national settlements automatically in under 2.4 seconds.",
+    details: "Configurable regional treasury split contracts routing municipal & national settlements automatically.",
   },
 ]
 
 export function CentralBankView() {
   const state = useBankingStore()
+  const { telemetry } = useLiveMarket()
   const { toast } = useToast()
 
   const [country, setCountry] = useState("Egypt")
@@ -57,7 +60,7 @@ export function CentralBankView() {
     <TeosPageShell>
       <div className="space-y-6">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
               <Landmark className="w-6 h-6 text-[#593B8B]" />
               TEOS Central Bank — Sovereign &amp; Institutional Portal
@@ -65,38 +68,49 @@ export function CentralBankView() {
             <Badge className="bg-emerald-600 text-white">ISO-20022 + ZK-KYC</Badge>
           </div>
           <p className="text-sm text-muted-foreground mt-1">
-            Enterprise-grade settlement infrastructure serving 50 countries, 100,000+ Pioneers, and 10,000,000 π TVL.
+            Sovereign settlement architecture with live platform telemetry and institutional partnership onboarding.
           </p>
         </div>
 
-        {/* Global Stats */}
+        {/* Real Platform Telemetry */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <Card>
             <CardContent className="pt-5">
-              <p className="text-xs text-muted-foreground">Partner Corridors</p>
-              <p className="text-3xl font-bold mt-1">50 Countries</p>
+              <p className="text-xs text-muted-foreground">Active Countries (Telemetry)</p>
+              <p className="text-3xl font-bold mt-1 tabular-nums">
+                {telemetry ? `${telemetry.realCountryCount} Active` : "—"}
+              </p>
+              <p className="text-[11px] text-muted-foreground mt-1">Target expansion: 50+ corridors</p>
             </CardContent>
           </Card>
           <Card>
             <CardContent className="pt-5">
-              <p className="text-xs text-muted-foreground">Verified Citizens</p>
-              <p className="text-3xl font-bold mt-1 text-[#593B8B] dark:text-[#c4a7f7]">100,000+ Pioneers</p>
+              <p className="text-xs text-muted-foreground">Registered Pioneers</p>
+              <p className="text-3xl font-bold mt-1 text-[#593B8B] dark:text-[#c4a7f7] tabular-nums">
+                {telemetry ? telemetry.realUserCount.toLocaleString() : "—"}
+              </p>
+              <p className="text-[11px] text-muted-foreground mt-1">
+                {telemetry ? `${telemetry.activeVisitors} live online now` : "Real platform telemetry"}
+              </p>
             </CardContent>
           </Card>
           <Card>
             <CardContent className="pt-5">
-              <p className="text-xs text-muted-foreground">Total Value Locked</p>
-              <p className="text-3xl font-bold mt-1 text-emerald-600">10,000,000 π TVL</p>
+              <p className="text-xs text-muted-foreground">Settled Platform TVL</p>
+              <p className="text-3xl font-bold mt-1 text-emerald-600 tabular-nums">
+                {telemetry ? `${telemetry.realTvlPi.toLocaleString()} π` : "—"}
+              </p>
+              <p className="text-[11px] text-muted-foreground mt-1">Verified real settlement volume</p>
             </CardContent>
           </Card>
         </div>
 
-        {/* Supported Jurisdictions */}
+        {/* Supported Target Jurisdictions */}
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1">
-            <Globe className="w-3.5 h-3.5" /> Active Corridors:
+            <Globe className="w-3.5 h-3.5" /> Priority Settlement Corridors:
           </span>
-          {COUNTRIES.map((c) => (
+          {TARGET_CORRIDORS.map((c) => (
             <Badge key={c} variant="outline" className="text-xs">
               {c}
             </Badge>
@@ -104,7 +118,6 @@ export function CentralBankView() {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          {/* Solutions */}
           <div className="lg:col-span-7 space-y-4">
             {SOLUTIONS.map((sol) => (
               <Card key={sol.title} className="border-[#593B8B]/20">
@@ -116,7 +129,7 @@ export function CentralBankView() {
                   <CardDescription className="text-xs">{sol.desc}</CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <Button size="sm" variant="outline" onClick={() => setLearnMore(sol)}>
+                  <Button size="sm" variant="outline" className="min-h-11" onClick={() => setLearnMore(sol)}>
                     Learn More
                   </Button>
                 </CardContent>
@@ -124,7 +137,6 @@ export function CentralBankView() {
             ))}
           </div>
 
-          {/* Partner Form */}
           <Card className="lg:col-span-5 border-[#593B8B]/30">
             <CardHeader>
               <CardTitle className="text-base">Partner with TEOS</CardTitle>
@@ -134,17 +146,29 @@ export function CentralBankView() {
               <form onSubmit={handleSubmit} className="space-y-3">
                 <div>
                   <Label className="text-xs">Country / Jurisdiction</Label>
-                  <Input value={country} onChange={(e) => setCountry(e.target.value)} required />
+                  <Input className="min-h-11" value={country} onChange={(e) => setCountry(e.target.value)} required />
                 </div>
                 <div>
                   <Label className="text-xs">Institution Name</Label>
-                  <Input placeholder="e.g., Nile Sovereign Monetary Authority" value={institution} onChange={(e) => setInstitution(e.target.value)} required />
+                  <Input
+                    className="min-h-11"
+                    placeholder="e.g., Nile Sovereign Monetary Authority"
+                    value={institution}
+                    onChange={(e) => setInstitution(e.target.value)}
+                    required
+                  />
                 </div>
                 <div>
                   <Label className="text-xs">Official Contact (Pi Handle or Department Desk)</Label>
-                  <Input placeholder="@treasury_director or +20..." value={contact} onChange={(e) => setContact(e.target.value)} required />
+                  <Input
+                    className="min-h-11"
+                    placeholder="@treasury_director or +20..."
+                    value={contact}
+                    onChange={(e) => setContact(e.target.value)}
+                    required
+                  />
                 </div>
-                <Button type="submit" className="w-full bg-[#593B8B] hover:bg-[#492e75] text-white">
+                <Button type="submit" className="w-full min-h-12 bg-[#593B8B] hover:bg-[#492e75] text-white font-semibold">
                   <Send className="w-4 h-4 mr-1.5" /> Request Partnership
                 </Button>
               </form>
@@ -163,6 +187,8 @@ export function CentralBankView() {
             </CardContent>
           </Card>
         </div>
+
+        <FinancialDisclaimer extraText="Institutional CBDC corridors and sovereign partnerships are subject to local regulatory onboarding." />
       </div>
 
       <Dialog open={Boolean(learnMore)} onOpenChange={(o) => !o && setLearnMore(null)}>

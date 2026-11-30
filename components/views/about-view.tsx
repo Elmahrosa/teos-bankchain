@@ -4,58 +4,67 @@ import Link from "next/link"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Building2, Shield, Zap, Globe, Lock, Users, CheckCircle2, ArrowLeft } from "lucide-react"
+import { Shield, Zap, Globe, Users, CheckCircle2, ArrowLeft } from "lucide-react"
 import { SiteFooter } from "@/components/site-footer"
+import { useLiveMarket } from "@/hooks/use-live-market"
 
 const TEAM = [
-  { name: "Dr. Tariq El-Masry", role: "Founder & Chief Architect", focus: "Pi Core Architecture · Cairo & Dubai" },
-  { name: "Elena Vance", role: "Head of Global RWA", focus: "Vineyards, Bullion & Clean Energy Funds" },
+  { name: "Dr. Tariq El-Masry", role: "Chief Architecture Lead", focus: "Pi Core Architecture · Cairo & Dubai" },
+  { name: "Elena Vance", role: "Head of Foreign RWA", focus: "Vineyards, Bullion & Clean Energy Funds" },
   { name: "Marcus Chen", role: "VP Quantum Security", focus: "ML-KEM-768 & GOD LOCK Protection" },
-  { name: "Nadia Mansour", role: "Director of OMNI PI Impact", focus: "Humanitarian Aid & Central Bank Pilots" },
+  { name: "Nadia Mansour", role: "Director of Humanitarian Impact", focus: "Charity Aid & Sovereign Corridors" },
 ]
 
 export function AboutView() {
+  const { telemetry } = useLiveMarket()
+
   return (
     <div className="min-h-screen bg-background flex flex-col">
       <div className="flex-1 container max-w-6xl mx-auto px-4 py-8 space-y-8">
         <div className="flex items-center justify-between">
-          <Button asChild variant="ghost" size="sm">
+          <Button asChild variant="ghost" size="sm" className="min-h-12">
             <Link href="/">
               <ArrowLeft className="h-4 w-4 mr-1.5" />
               Back Home
             </Link>
           </Button>
-          <Button asChild variant="outline" size="sm">
+          <Button asChild variant="outline" size="sm" className="min-h-12">
             <Link href="/central-bank">Central Bank Portal</Link>
           </Button>
         </div>
 
         <div className="text-center space-y-4 py-6">
-          <Badge className="bg-[#593B8B] text-white">TEOS V10 — Global Financial System</Badge>
+          <Badge className="bg-[#593B8B] text-white">TEOS V10 — Pi Network Financial Ecosystem</Badge>
           <h1 className="text-4xl md:text-5xl font-bold text-balance">About TEOS BankChain</h1>
           <p className="text-lg text-muted-foreground text-balance max-w-3xl mx-auto">
-            The Bank of the Pi Economy. Trusted by 100,000+ Pioneers in 50 Countries with 10,000,000 Pi Total Value
-            Locked, 100% Pi Wallet identity, and zero email or Google accounts.
+            Built for the Pi Economy with 100% Pi Wallet authentication, live CoinGecko &amp; Horizon feeds, Foreign
+            Real-World Assets, and zero email or Google accounts.
           </p>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <Card>
             <CardContent className="pt-5 text-center">
-              <p className="text-3xl font-bold text-[#593B8B]">50 Countries</p>
-              <p className="text-xs text-muted-foreground mt-1">Global Remittance &amp; ATM Network</p>
+              <p className="text-3xl font-bold text-[#593B8B] tabular-nums">
+                {telemetry ? `${telemetry.realCountryCount} Countries` : "—"}
+              </p>
+              <p className="text-xs text-muted-foreground mt-1">Active Telemetry Regions</p>
             </CardContent>
           </Card>
           <Card>
             <CardContent className="pt-5 text-center">
-              <p className="text-3xl font-bold text-emerald-600">100,000+</p>
-              <p className="text-xs text-muted-foreground mt-1">Verified Pi Network Pioneers</p>
+              <p className="text-3xl font-bold text-emerald-600 tabular-nums">
+                {telemetry ? telemetry.realUserCount.toLocaleString() : "—"}
+              </p>
+              <p className="text-xs text-muted-foreground mt-1">Registered Pioneers ({telemetry?.activeVisitors ?? 0} live)</p>
             </CardContent>
           </Card>
           <Card>
             <CardContent className="pt-5 text-center">
-              <p className="text-3xl font-bold text-amber-500">10,000,000 π</p>
-              <p className="text-xs text-muted-foreground mt-1">Total Value Locked Across Vaults &amp; RWA</p>
+              <p className="text-3xl font-bold text-amber-500 tabular-nums">
+                {telemetry ? `${telemetry.realTvlPi.toLocaleString()} π` : "—"}
+              </p>
+              <p className="text-xs text-muted-foreground mt-1">Verified Settled Volume</p>
             </CardContent>
           </Card>
         </div>
@@ -63,15 +72,14 @@ export function AboutView() {
         <Card className="border-primary/20">
           <CardHeader>
             <CardTitle className="text-2xl">Our Story &amp; Vision</CardTitle>
-            <CardDescription>Building institutional banking rails natively inside Pi Network</CardDescription>
+            <CardDescription>Owned by KOSASIH · Sovereign Pi Network Financial Rails</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 text-sm leading-relaxed text-muted-foreground">
             <p>
-              TEOS BankChain began with a simple mission: give everyday Pi Network Pioneers a sovereign financial super
-              app without invasive email sign-ups or third-party tracking. From instant cross-border remittances and
-              Dark Blue + Gold virtual debit cards to tokenized Foreign Real-World Assets (Napa Valley Vineyards, Upper
-              Egypt Gold, Nile Delta Solar, Dubai Marina), TEOS V10 unites DeFi yield, global commerce, AI wealth
-              management, and humanitarian transparency.
+              TEOS BankChain gives everyday Pi Network Pioneers a sovereign financial super app without invasive email
+              sign-ups or third-party Google tracking. From live blockchain explorer verification and Foreign Real-World
+              Assets (Napa Valley Vineyards, Upper Egypt Gold, Nile Delta Solar, Dubai Marina) to live CoinGecko/Yahoo
+              market feeds and Gemini AI insights, TEOS puts transparency first.
             </p>
           </CardContent>
         </Card>
@@ -79,7 +87,7 @@ export function AboutView() {
         <div className="space-y-4">
           <h2 className="text-2xl font-bold flex items-center gap-2">
             <Users className="w-5 h-5 text-[#593B8B]" />
-            Core Leadership Team
+            Core Architecture Leads
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {TEAM.map((m) => (
@@ -99,9 +107,9 @@ export function AboutView() {
 
         <div className="grid md:grid-cols-3 gap-5">
           {[
-            { icon: Shield, title: "Quantum & GOD LOCK Security", points: ["ML-KEM-768 PQC", "ZK-KYC privacy", "24h Emergency Freeze"] },
-            { icon: Zap, title: "Instant Pi Utility", points: ["Shop, Travel & Bill Pay", "Pi <-> USDT/BTC/ETH", "AI Trading Bots"] },
-            { icon: Globe, title: "Pi Core Team Compliant", points: ["Pi Auth Only", "Zero Emails / Google", "OpenAPI 3.1"] },
+            { icon: Shield, title: "Quantum & GOD LOCK Security", points: ["ML-KEM-768 PQC", "ZK-KYC privacy", "Founder Kill Switch"] },
+            { icon: Zap, title: "Real-Time Market Feeds", points: ["CoinGecko & Binance", "Yahoo Finance Equities", "Stellar/Pi Explorer"] },
+            { icon: Globe, title: "Pi Core Team Compliant", points: ["Pi Auth Only", "Zero Emails / Google", "100% Withdrawable"] },
           ].map((sec) => (
             <Card key={sec.title}>
               <CardHeader className="pb-2">

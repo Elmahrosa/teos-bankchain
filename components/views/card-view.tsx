@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { TeosPageShell } from "@/components/teos-page-shell"
 import { useAuth } from "@/contexts/auth-context"
+import { FinancialDisclaimer } from "@/components/financial-disclaimer"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -20,17 +21,17 @@ import {
   Sparkles,
   CheckCircle2,
   Cpu,
+  AlertCircle,
 } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 
-const CARD_TXNS = [
-  { id: "ctx_1", merchant: "Netflix Ultra 4K", category: "Streaming", amountPi: 5, time: "Today, 09:12" },
-  { id: "ctx_2", merchant: "Spotify Premium", category: "Music", amountPi: 2, time: "Yesterday" },
-  { id: "ctx_3", merchant: "Amazon Global", category: "Shopping", amountPi: 12, time: "2 days ago" },
+const DEMO_CARD_TXNS = [
+  { id: "ctx_1", merchant: "Demo Streaming Merchant", category: "Streaming", amountPi: 5, time: "Demo Sample" },
+  { id: "ctx_2", merchant: "Demo Travel Merchant", category: "Travel", amountPi: 12, time: "Demo Sample" },
 ]
 
 export function VirtualCardView() {
-  const { user } = useAuth()
+  const { user, isDemoMode } = useAuth()
   const { toast } = useToast()
 
   const [frozen, setFrozen] = useState(false)
@@ -43,32 +44,49 @@ export function VirtualCardView() {
 
   const [cats, setCats] = useState({ Shopping: true, Travel: true, Food: true, Gaming: false })
 
-  const cardNumberFull = "5355 4892 7710 1234"
-  const cardNumberMasked = "5355 **** **** 1234"
+  const cardNumberFull = isDemoMode ? "4000 4892 7710 1234" : "Coming Soon (KYC)"
+  const cardNumberMasked = isDemoMode ? "4000 **** **** 1234" : "**** **** **** ****"
 
   return (
     <TeosPageShell>
       <div className="space-y-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
                 <CreditCard className="w-6 h-6 text-[#593B8B]" />
                 TEOS Virtual Card — Global Pi VISA Debit
               </h1>
-              <Badge className="bg-amber-500 text-slate-950 font-semibold">V9 VISA Ready</Badge>
+              {isDemoMode ? (
+                <Badge className="bg-amber-400 text-[#0B1A3A] font-bold">DEMO - NOT REAL MONEY</Badge>
+              ) : (
+                <Badge className="bg-amber-500 text-slate-950 font-semibold">Partner VISA KYC Pending</Badge>
+              )}
             </div>
             <p className="text-sm text-muted-foreground mt-1">
-              Spend Pi worldwide at millions of VISA terminals with automatic Pi-to-USD/EGP settlement.
+              {isDemoMode
+                ? "Demo preview of TEOS VISA Virtual Card controls & category toggles."
+                : "Global VISA card issuing is currently onboarding regulatory banking partners."}
             </p>
           </div>
           <Badge className={frozen ? "bg-sky-600 text-white" : "bg-emerald-600 text-white"}>
-            {frozen ? "CARD FROZEN" : "ACTIVE & PROTECTED"}
+            {isDemoMode ? (frozen ? "DEMO CARD FROZEN" : "DEMO ACTIVE") : "WAITLIST / COMING SOON"}
           </Badge>
         </div>
 
+        {!isDemoMode && (
+          <div className="rounded-xl border border-[#593B8B]/30 bg-[#593B8B]/5 p-4 text-xs flex items-start gap-2.5">
+            <AlertCircle className="w-4 h-4 text-[#593B8B] shrink-0 mt-0.5" />
+            <div>
+              <p className="font-semibold text-sm">Real TEOS VISA Issuing — Partner KYC Onboarding</p>
+              <p className="text-muted-foreground mt-0.5">
+                Live VISA PAN numbers and Apple Pay provisioning will activate once licensed card-issuing integration completes. Switch to Demo Mode to test card controls.
+              </p>
+            </div>
+          </div>
+        )}
+
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Card Visual + Quick Actions */}
           <div className="lg:col-span-5 space-y-4">
             <div
               className={`relative rounded-2xl p-6 text-white shadow-xl overflow-hidden transition-all ${
@@ -84,7 +102,7 @@ export function VirtualCardView() {
                   </div>
                   <div>
                     <p className="text-xs font-bold tracking-wider text-amber-300">TEOS BANKCHAIN</p>
-                    <p className="text-[10px] text-white/70">GLOBAL PI DEBIT</p>
+                    <p className="text-[10px] text-white/70">{isDemoMode ? "DEMO PI DEBIT" : "GLOBAL PI DEBIT"}</p>
                   </div>
                 </div>
                 <span className="font-extrabold italic tracking-widest text-xl text-amber-300">VISA</span>
@@ -108,11 +126,11 @@ export function VirtualCardView() {
                 </div>
                 <div>
                   <p className="text-white/60 text-[10px]">EXPIRES</p>
-                  <p className="font-mono font-bold">12/29</p>
+                  <p className="font-mono font-bold">{isDemoMode ? "12/29" : "—"}</p>
                 </div>
                 <div>
                   <p className="text-white/60 text-[10px]">CVV</p>
-                  <p className="font-mono font-bold">{showCvv ? "842" : "***"}</p>
+                  <p className="font-mono font-bold">{showCvv && isDemoMode ? "842" : "***"}</p>
                 </div>
               </div>
             </div>
@@ -120,7 +138,7 @@ export function VirtualCardView() {
             <div className="grid grid-cols-2 gap-2.5">
               <Button
                 variant={frozen ? "default" : "outline"}
-                className={frozen ? "bg-sky-600 text-white" : ""}
+                className={`min-h-12 ${frozen ? "bg-sky-600 text-white" : ""}`}
                 onClick={() => {
                   setFrozen((v) => !v)
                   toast({ title: frozen ? "Card Unfrozen" : "Card Frozen Instantly" })
@@ -129,22 +147,25 @@ export function VirtualCardView() {
                 <Snowflake className="w-4 h-4 mr-1.5" />
                 {frozen ? "Unfreeze Card" : "Freeze Card"}
               </Button>
-              <Button variant="outline" onClick={() => setShowCvv((v) => !v)}>
+              <Button variant="outline" className="min-h-12" onClick={() => setShowCvv((v) => !v)} disabled={!isDemoMode}>
                 {showCvv ? <EyeOff className="w-4 h-4 mr-1.5" /> : <Eye className="w-4 h-4 mr-1.5" />}
                 {showCvv ? "Hide CVV" : "Show CVV"}
               </Button>
               <Button
                 variant="outline"
+                className="min-h-12"
+                disabled={!isDemoMode}
                 onClick={() => {
                   navigator.clipboard?.writeText(cardNumberFull)
-                  toast({ title: "Card Number Copied", description: cardNumberFull })
+                  toast({ title: "Demo Card Number Copied", description: cardNumberFull })
                 }}
               >
                 <Copy className="w-4 h-4 mr-1.5" />
                 Copy Number
               </Button>
               <Button
-                className="bg-[#593B8B] hover:bg-[#492e75] text-white"
+                className="min-h-12 bg-[#593B8B] hover:bg-[#492e75] text-white"
+                disabled={!isDemoMode}
                 onClick={() => setWalletPassModal("Apple Pay")}
               >
                 <Smartphone className="w-4 h-4 mr-1.5" />
@@ -153,11 +174,10 @@ export function VirtualCardView() {
             </div>
           </div>
 
-          {/* Card Controls & Spend Categories */}
           <Card className="lg:col-span-7">
             <CardHeader>
               <CardTitle className="text-base">Card Security &amp; Spending Controls</CardTitle>
-              <CardDescription>Instant hardware-grade spending limits backed by Pi Vault liquidity</CardDescription>
+              <CardDescription>Configure daily spending limits and allowed merchant categories</CardDescription>
             </CardHeader>
             <CardContent className="space-y-5">
               <div className="rounded-lg border p-4 space-y-2.5">
@@ -201,33 +221,46 @@ export function VirtualCardView() {
               <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs flex flex-wrap items-center justify-between gap-2">
                 <span className="flex items-center gap-1.5 font-medium">
                   <Sparkles className="w-4 h-4 text-amber-600" />
-                  Card Offers: <strong>10% off TEOS Travel</strong> &amp; <strong>5% Pi Cashback at TEOS Shop</strong>
+                  Card Perks: TEOS Travel &amp; TEOS Shop partner rebates (upon live VISA launch)
                 </span>
-                <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setWalletPassModal("Mobile Tap Pay")}>
-                  Enable NFC Tap
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="min-h-10 text-xs"
+                  disabled={!isDemoMode}
+                  onClick={() => setWalletPassModal("Mobile Tap Pay")}
+                >
+                  Test Tap Pass
                 </Button>
               </div>
             </CardContent>
           </Card>
         </div>
 
-        {/* Card Transaction History */}
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Card Transaction History</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
-            {CARD_TXNS.map((tx) => (
-              <div key={tx.id} className="rounded-lg border p-3 text-xs flex items-center justify-between">
-                <div>
-                  <p className="font-semibold text-sm">{tx.merchant}</p>
-                  <p className="text-muted-foreground">{tx.category} · {tx.time}</p>
+            {isDemoMode ? (
+              DEMO_CARD_TXNS.map((tx) => (
+                <div key={tx.id} className="rounded-lg border p-3 text-xs flex items-center justify-between">
+                  <div>
+                    <p className="font-semibold text-sm">{tx.merchant}</p>
+                    <p className="text-muted-foreground">{tx.category} · {tx.time}</p>
+                  </div>
+                  <span className="font-bold text-sm">-{tx.amountPi} π (Demo)</span>
                 </div>
-                <span className="font-bold text-sm">-{tx.amountPi} π</span>
+              ))
+            ) : (
+              <div className="rounded-lg border border-dashed p-6 text-center text-xs text-muted-foreground">
+                No real card transactions yet — Partner VISA issuing &amp; KYC onboarding pending.
               </div>
-            ))}
+            )}
           </CardContent>
         </Card>
+
+        <FinancialDisclaimer />
       </div>
 
       <Dialog open={Boolean(walletPassModal)} onOpenChange={(o) => !o && setWalletPassModal(null)}>
@@ -235,15 +268,14 @@ export function VirtualCardView() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-emerald-600">
               <CheckCircle2 className="w-5 h-5" />
-              TEOS VISA Card Tokenized for {walletPassModal}
+              DEMO VISA Pass Preview ({walletPassModal})
             </DialogTitle>
-            <DialogDescription>Contactless NFC pass provisioned using Pi Cryptographic Envelope.</DialogDescription>
+            <DialogDescription>DEMO - NOT REAL MONEY: Simulated contactless pass preview.</DialogDescription>
           </DialogHeader>
           <div className="rounded-lg border bg-muted/40 p-4 text-xs space-y-1.5">
             <p className="flex items-center gap-1.5 font-semibold">
-              <ShieldCheck className="w-4 h-4 text-emerald-600" /> Status: Active for Contactless Tap
+              <ShieldCheck className="w-4 h-4 text-emerald-600" /> Masked PAN: {cardNumberMasked}
             </p>
-            <p className="text-muted-foreground">Masked PAN: {cardNumberMasked} · Settlement: Instant Pi Bridge</p>
           </div>
         </DialogContent>
       </Dialog>

@@ -32,16 +32,18 @@ import { cn } from "@/lib/utils"
 import { SupportTicketDialog } from "./support-ticket-dialog"
 import { useAuth } from "@/contexts/auth-context"
 import { bankingStore, useBankingStore } from "@/lib/banking-store"
+import { useLiveMarket } from "@/hooks/use-live-market"
+import { isPiBrowser, piPay } from "@/src/pi"
 import { useToast } from "@/hooks/use-toast"
 
 type LangCode = "en" | "id" | "ar"
 type BrainTab = "chat" | "budget" | "predictor" | "autosave"
 
 type VoiceAction =
-  | { type: "transfer_pi"; amountPi: number; recipient: string }
-  | { type: "stake_pi"; amountPi: number; targetId: "flexible" | "lock90" | "lock365" }
-  | { type: "buy_rwa"; amountPi: number; targetId: string }
-  | { type: "swap_pi"; amountPi: number; targetId: string }
+  | { type: "transfer_pi"; amountPi: number; recipient: string; label?: string }
+  | { type: "stake_pi"; amountPi: number; targetId: "flexible" | "lock90" | "lock365"; label?: string }
+  | { type: "buy_rwa"; amountPi: number; targetId: string; label?: string }
+  | { type: "swap_pi"; amountPi: number; targetId: string; label?: string }
 
 interface Message {
   id: string
@@ -51,18 +53,18 @@ interface Message {
   language?: LangCode
   suggestedRoute?: string | null
   suggestedActionLabel?: string | null
-  voiceAction?: VoiceAction | null
+  voiceActions?: VoiceAction[]
   showBalanceChart?: boolean
   isError?: boolean
 }
 
 const QUICK_CHIPS: Record<LangCode, Array<{ label: string; prompt: string }>> = {
   en: [
-    { label: "Send Pi", prompt: "Send 10 Pi to @cairo_pioneer" },
-    { label: "Stake 50 Pi", prompt: "Stake 50 Pi" },
+    { label: "Send & Stake", prompt: "Send 10 Pi to @cairo_pioneer and stake 50 Pi" },
     { label: "Buy Dubai RWA", prompt: "Buy 3 Dubai RWA" },
     { label: "Swap 10 Pi", prompt: "Swap 10 Pi to USDT" },
     { label: "My Balance", prompt: "How much Pi do I have?" },
+    { label: "Pi Score", prompt: "What is my Pi Score?" },
   ],
   id: [
     { label: "Kirim Pi", prompt: "Kirim 10 Pi ke @cairo_pioneer" },
@@ -80,29 +82,12 @@ const QUICK_CHIPS: Record<LangCode, Array<{ label: string; prompt: string }>> = 
   ],
 }
 
-const BUDGET_DATA = [
-  { category: "Shopping", spentPi: 45 },
-  { category: "Travel", spentPi: 35 },
-  { category: "Charity", spentPi: 12 },
-  { category: "Stocks", spentPi: 32 },
-  { category: "RWA", spentPi: 25 },
-]
-
-const PI_PREDICTION_SERIES = [
-  { day: "Today", priceUsd: 20.5 },
-  { day: "Day 2", priceUsd: 21.1 },
-  { day: "Day 3", priceUsd: 21.8 },
-  { day: "Day 4", priceUsd: 22.4 },
-  { day: "Day 5", priceUsd: 22.1 },
-  { day: "Day 6", priceUsd: 23.0 },
-  { day: "Day 7", priceUsd: 23.9 },
-]
-
 export function AIChatAssistant() {
   const router = useRouter()
-  const { user, isDemoMode } = useAuth()
+  const { user, isAuthenticated, isDemoMode } = useAuth()
   const { toast } = useToast()
   const bankingState = useBankingStore()
+  const { market, explorer } = useLiveMarket()
 
   const [isOpen, setIsOpen] = useState(false)
   const [activeTab, setActiveTab] = useState<BrainTab>("chat")
@@ -113,7 +98,7 @@ export function AIChatAssistant() {
       id: "welcome",
       role: "assistant",
       content:
-        "Hello! I am TEOS AI — Your Personal Pi Banker. Ask 'How much Pi do I have?', say 'Send 10 Pi to @cairo_pioneer', or scan a coffee receipt!",
+        "Hello! I am TEOS AI — Your Personal Pi Banker. Ask 'How much Pi do I have?', say 'Send 10 Pi to @cairo_pioneer and stake 50 Pi', or check live market quotes.",
       timestamp: new Date(),
       language: "en",
     },
@@ -123,6 +108,8 @@ export function AIChatAssistant() {
   const [isListening, setIsListening] = useState(false)
   const [needsEscalation, setNeedsEscalation] = useState(false)
   const [showTicketDialog, setShowTicketDialog] = useState(false)
+  const [liveCandles, setLiveCandles] = useState<Array<{ day: string; priceUsd: number }>>([])
+  const [candlesLoading, setCandlesLoading] = useState(false)
 
   const [goalTitleInput, setGoalTitleInput] = useState(bankingState.autoSaveGoal.title)
   const [goalTargetInput, setGoalTargetInput] = useState(String(bankingState.autoSaveGoal.targetPi))
@@ -144,13 +131,53 @@ export function AIChatAssistant() {
     if (isOpen && activeTab === "chat") inputRef.current?.focus()
   }, [isOpen, activeTab])
 
+  useEffect(() => {
+    if (!isOpen || activeTab !== "predictor") return
+    let active = true
+    setCandlesLoading(true)
+    fetch("/api/market/candles?symbol=PI", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!active || !Array.isArray(data?.bars)) return
+        const mapped = data.bars.slice(-10).map((bar: { time: string | number; close: number }) => ({
+          day:
+            typeof bar.time === "number"
+              ? new Date(bar.time * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric" })
+              : String(bar.time),
+          priceUsd: Number(bar.close),
+        }))
+        setLiveCandles(mapped)
+      })
+      .catch(() => {
+        // leave empty on failure
+      })
+      .finally(() => {
+        if (active) setCandlesLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [isOpen, activeTab])
+
   const rwaSummary = useMemo(() => {
+    if (!isDemoMode) return { ownedTokens: 0, valuePi: 0 }
     const ownedTokens = bankingState.rwaAssets.reduce((s, a) => s + a.userTokensOwned, 0)
     const valuePi = bankingState.rwaAssets.reduce((s, a) => s + a.userTokensOwned * a.pricePerTokenPi, 0)
     return { ownedTokens, valuePi }
-  }, [bankingState.rwaAssets])
+  }, [bankingState.rwaAssets, isDemoMode])
 
   const liveBudgetData = useMemo(() => {
+    if (!isDemoMode) {
+      const txTotals = explorer.transactions.reduce(
+        (acc, tx) => {
+          acc.onChain += 1
+          return acc
+        },
+        { onChain: 0 },
+      )
+      if (txTotals.onChain === 0) return []
+      return [{ category: "On-Chain Tx", spentPi: txTotals.onChain }]
+    }
     const shopPi = Math.round(bankingState.v3.shopOrders.reduce((s, o) => s + o.totalPi, 0))
     const travelPi = Math.round(bankingState.v3.travelBookings.reduce((s, b) => s + b.totalPi, 0))
     const stocksPi = Math.round(
@@ -162,13 +189,15 @@ export function AIChatAssistant() {
     const stakingPi = Math.round(bankingState.v3.stakingPositions.reduce((s, st) => s + st.amountPi, 0))
     const rwaPi = Math.round(rwaSummary.valuePi)
     return [
-      { category: "Shop", spentPi: shopPi || 10 },
-      { category: "Travel", spentPi: travelPi || 35 },
-      { category: "Stocks", spentPi: stocksPi || 120 },
-      { category: "Staking", spentPi: stakingPi || 150 },
-      { category: "RWA", spentPi: rwaPi || 10 },
+      { category: "Shop", spentPi: shopPi },
+      { category: "Travel", spentPi: travelPi },
+      { category: "Stocks", spentPi: stocksPi },
+      { category: "Staking", spentPi: stakingPi },
+      { category: "RWA", spentPi: rwaPi },
     ]
   }, [
+    isDemoMode,
+    explorer.transactions,
     bankingState.v3.shopOrders,
     bankingState.v3.travelBookings,
     bankingState.v3.stockHoldings,
@@ -201,11 +230,9 @@ export function AIChatAssistant() {
     if (typeof window === "undefined") return
     const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
     if (!SpeechRecognition) {
-      const sample = "Send 10 Pi to @cairo_pioneer"
-      setInputValue(sample)
       toast({
-        title: "Voice Sample Pre-filled",
-        description: `Browser microphone unavailable — loaded: "${sample}"`,
+        title: "Microphone Recognition Unavailable",
+        description: "Type a natural language banking command below (e.g., 'Send 10 Pi to @cairo_pioneer and stake 50 Pi').",
       })
       return
     }
@@ -225,27 +252,73 @@ export function AIChatAssistant() {
   }
 
   const handleReceiptScan = (fileName?: string) => {
+    if (!fileName) return
     const receiptReply: Message = {
       id: `rcp_${Date.now()}`,
       role: "assistant",
-      content: `Receipt Scanned (${fileName || "coffee-receipt.jpg"}): This is a Coffee Shop receipt for 3 Pi. Added 3 Pi to your Food & Dining budget!`,
+      content: `Receipt queued (${fileName}). Open Bill Pay to log verified receipt totals or ask TEOS AI to categorize it.`,
       timestamp: new Date(),
       language,
       suggestedRoute: "/bills",
-      suggestedActionLabel: "View Budget & Bills",
+      suggestedActionLabel: "Open Bill Pay",
     }
     setMessages((prev) => [...prev, receiptReply])
-    toast({ title: "Receipt Parsed by TEOS AI", description: "Coffee receipt (3 Pi) analyzed and logged to budget." })
   }
 
-  const executeVoiceAction = (action: VoiceAction) => {
+  const executeVoiceAction = async (action: VoiceAction) => {
+    if (!isAuthenticated) {
+      toast({
+        title: "Connect Pi Wallet First",
+        description: "Sign in with Pi Network or switch to Demo Mode before executing banking actions.",
+        variant: "destructive",
+      })
+      return
+    }
+
+    // Real Mode guard: Pi transfers invoke real Pi SDK createPayment in Pi Browser
+    if (!isDemoMode && action.type === "transfer_pi") {
+      if (!isPiBrowser()) {
+        toast({
+          title: "Pi Browser Required for Real Transfer",
+          description: "Open TEOS BankChain in Pi Browser to sign real Pi Wallet payments.",
+          variant: "destructive",
+        })
+        return
+      }
+      try {
+        const result = await piPay(action.amountPi, `TEOS AI Transfer to ${action.recipient}`, {
+          recipient: action.recipient,
+        })
+        toast({
+          title: "Real Pi Payment Submitted",
+          description: `TxID: ${result.txid || result.paymentId}`,
+        })
+        return
+      } catch (err: unknown) {
+        toast({
+          title: "Pi Payment Cancelled or Failed",
+          description: err instanceof Error ? err.message : "Could not complete Pi SDK transfer.",
+          variant: "destructive",
+        })
+        return
+      }
+    }
+
+    if (!isDemoMode) {
+      toast({
+        title: "Open Page to Confirm Real Order",
+        description: "Review disclaimers and live rates directly on the target desk before committing real funds.",
+      })
+      return
+    }
+
     try {
       if (action.type === "transfer_pi") {
         const txn = bankingStore.submitTransaction({
           type: "transfer",
           amount: action.amountPi,
           currency: "PI",
-          description: `TEOS AI Banker Transfer → ${action.recipient}`,
+          description: `TEOS AI Banker Demo Transfer -> ${action.recipient}`,
           counterparty: action.recipient,
           rail: "pi_network",
           userId: user?.id,
@@ -253,26 +326,26 @@ export function AIChatAssistant() {
           userRole: user?.role,
         })
         toast({
-          title: isDemoMode ? "Demo Transaction Successful" : "Pi Transfer Confirmed",
-          description: `${action.amountPi} π sent to ${action.recipient} (${txn.reference})`,
+          title: "DEMO - NOT REAL MONEY: Transfer Simulated",
+          description: `${action.amountPi} π -> ${action.recipient} (${txn.reference})`,
         })
       } else if (action.type === "stake_pi") {
         const stake = bankingStore.createStake(action.targetId, action.amountPi)
         toast({
-          title: isDemoMode ? "Demo Staking Activated" : "Pi Staking Confirmed",
-          description: `Staked ${stake.amountPi} π in ${stake.poolName} at ${stake.apyPct}% APY (+${stake.estimatedAnnualPi} π/yr).`,
+          title: "DEMO - NOT REAL MONEY: Staking Activated",
+          description: `Staked ${stake.amountPi} π in ${stake.poolName} at ${stake.apyPct}% APY.`,
         })
       } else if (action.type === "buy_rwa") {
         const updated = bankingStore.buyRwaTokens(action.targetId, action.amountPi)
         toast({
-          title: isDemoMode ? "Demo Foreign RWA Acquired" : "Foreign RWA Purchased",
+          title: "DEMO - NOT REAL MONEY: Foreign RWA Acquired",
           description: `Added ${action.amountPi} tokens of ${updated.title} (${updated.annualYieldPct}% APY).`,
         })
       } else if (action.type === "swap_pi") {
         const swap = bankingStore.executeExchangeSwap("PI", action.targetId, action.amountPi)
         toast({
-          title: isDemoMode ? "Demo Instant Swap Executed" : "Pi Exchange Swap Confirmed",
-          description: `Swapped ${swap.fromAmount} PI → ${swap.toAmount} ${swap.toSymbol}.`,
+          title: "DEMO - NOT REAL MONEY: Instant Swap Executed",
+          description: `Swapped ${swap.fromAmount} PI -> ${swap.toAmount} ${swap.toSymbol}.`,
         })
       }
     } catch (err: unknown) {
@@ -281,62 +354,74 @@ export function AIChatAssistant() {
     }
   }
 
-  const parseLocalVoiceCommand = (text: string): VoiceAction | null => {
-    const transferMatch = text.match(
-      /(?:send|kirim|ابعت|transfer)\s+(\d+(?:\.\d+)?)\s*(?:pi|π)\s+(?:to|ke|إلى|لـ|ل)\s+([a-zA-Z0-9_@.\u0600-\u06FF-]+)/i,
-    )
-    if (transferMatch) {
-      return {
-        type: "transfer_pi",
-        amountPi: Number.parseFloat(transferMatch[1]),
-        recipient: transferMatch[2],
+  const parseLocalMultiCommands = (text: string): VoiceAction[] => {
+    const clauses = text
+      .split(/\band\b|,|then|;/i)
+      .map((s) => s.trim())
+      .filter(Boolean)
+    const actions: VoiceAction[] = []
+
+    for (const clause of clauses) {
+      const transferMatch = clause.match(
+        /(?:send|kirim|ابعت|transfer)\s+(\d+(?:\.\d+)?)\s*(?:pi|π)\s+(?:to|ke|إلى|لـ|ل)\s+([a-zA-Z0-9_@.\u0600-\u06FF-]+)/i,
+      )
+      if (transferMatch) {
+        actions.push({
+          type: "transfer_pi",
+          amountPi: Number.parseFloat(transferMatch[1]),
+          recipient: transferMatch[2],
+        })
+        continue
+      }
+
+      const stakeMatch = clause.match(/(?:stake|lock)\s+(\d+(?:\.\d+)?)\s*(?:pi|π)/i)
+      if (stakeMatch) {
+        const lower = clause.toLowerCase()
+        const targetId =
+          lower.includes("365") || lower.includes("1 year") || lower.includes("founder")
+            ? "lock365"
+            : lower.includes("flex")
+              ? "flexible"
+              : "lock90"
+        actions.push({
+          type: "stake_pi",
+          amountPi: Number.parseFloat(stakeMatch[1]),
+          targetId,
+        })
+        continue
+      }
+
+      const rwaMatch = clause.match(/buy\s+(\d+)\s+([a-zA-Z\s]+?)\s*(?:rwa|tokens?|token)/i)
+      if (rwaMatch) {
+        const count = Math.max(1, Number.parseInt(rwaMatch[1], 10))
+        const tag = rwaMatch[2].toLowerCase()
+        const targetId = tag.includes("dubai")
+          ? "rwa_dubai_04"
+          : tag.includes("gold") || tag.includes("egypt")
+            ? "rwa_gold_02"
+            : tag.includes("napa") || tag.includes("vineyard")
+              ? "rwa_vineyard_01"
+              : "rwa_solar_03"
+        actions.push({ type: "buy_rwa", amountPi: count, targetId })
+        continue
+      }
+
+      const swapMatch = clause.match(/swap\s+(\d+(?:\.\d+)?)\s*(?:pi|π)\s+(?:to|for|into)\s+(usdt|btc|eth|usd|eur)/i)
+      if (swapMatch) {
+        actions.push({
+          type: "swap_pi",
+          amountPi: Number.parseFloat(swapMatch[1]),
+          targetId: swapMatch[2].toUpperCase(),
+        })
       }
     }
 
-    const stakeMatch = text.match(/(?:stake|lock)\s+(\d+(?:\.\d+)?)\s*(?:pi|π)/i)
-    if (stakeMatch) {
-      const lower = text.toLowerCase()
-      const targetId =
-        lower.includes("365") || lower.includes("1 year") || lower.includes("founder")
-          ? "lock365"
-          : lower.includes("flex")
-            ? "flexible"
-            : "lock90"
-      return {
-        type: "stake_pi",
-        amountPi: Number.parseFloat(stakeMatch[1]),
-        targetId,
-      }
-    }
-
-    const rwaMatch = text.match(/buy\s+(\d+)\s+([a-zA-Z\s]+?)\s*(?:rwa|tokens?|token)/i)
-    if (rwaMatch) {
-      const count = Math.max(1, Number.parseInt(rwaMatch[1], 10))
-      const tag = rwaMatch[2].toLowerCase()
-      const targetId = tag.includes("dubai")
-        ? "rwa_dubai_04"
-        : tag.includes("gold") || tag.includes("egypt")
-          ? "rwa_gold_02"
-          : tag.includes("napa") || tag.includes("vineyard")
-            ? "rwa_vineyard_01"
-            : "rwa_solar_03"
-      return { type: "buy_rwa", amountPi: count, targetId }
-    }
-
-    const swapMatch = text.match(/swap\s+(\d+(?:\.\d+)?)\s*(?:pi|π)\s+(?:to|for|into)\s+(usdt|btc|eth|usd|eur)/i)
-    if (swapMatch) {
-      return {
-        type: "swap_pi",
-        amountPi: Number.parseFloat(swapMatch[1]),
-        targetId: swapMatch[2].toUpperCase(),
-      }
-    }
-
-    return null
+    return actions
   }
 
   const formatActionConfirmLabel = (action: VoiceAction) => {
-    if (action.type === "transfer_pi") return `Confirm Send ${action.amountPi} π → ${action.recipient}`
+    if (action.label) return action.label
+    if (action.type === "transfer_pi") return `Confirm Send ${action.amountPi} π -> ${action.recipient}`
     if (action.type === "stake_pi") {
       const apy = action.targetId === "lock365" ? "22%" : action.targetId === "lock90" ? "12%" : "6%"
       return `Confirm Stake ${action.amountPi} π (${apy} APY)`
@@ -345,133 +430,178 @@ export function AIChatAssistant() {
       const asset = bankingState.rwaAssets.find((a) => a.id === action.targetId)
       return `Confirm Buy ${action.amountPi} ${asset?.title.split(" ").slice(0, 2).join(" ") || "Foreign RWA"}`
     }
-    return `Confirm Swap ${action.amountPi} π → ${action.targetId}`
+    return `Confirm Swap ${action.amountPi} π -> ${action.targetId}`
   }
 
   const buildLocalReply = (text: string): Message | null => {
     const lower = text.toLowerCase()
-    const voiceIntent = parseLocalVoiceCommand(text)
-    if (voiceIntent) {
-      let summary = `Ready to send ${voiceIntent.amountPi} Pi.`
-      if (voiceIntent.type === "transfer_pi") {
-        summary = `Ready to send ${voiceIntent.amountPi} Pi to ${voiceIntent.recipient}. Tap below to execute ${isDemoMode ? "in Demo Mode" : "via Pi Wallet"}.`
-      } else if (voiceIntent.type === "stake_pi") {
-        summary = `Ready to stake ${voiceIntent.amountPi} Pi in ${voiceIntent.targetId === "lock365" ? "365-Day Founder Lock (22% APY)" : voiceIntent.targetId === "flexible" ? "Flexible Pool (6% APY)" : "90-Day Lock Vault (12% APY)"}.`
-      } else if (voiceIntent.type === "buy_rwa") {
-        const asset = bankingState.rwaAssets.find((a) => a.id === voiceIntent.targetId)
-        summary = `Ready to purchase ${voiceIntent.amountPi} verified Foreign RWA tokens in ${asset?.title || voiceIntent.targetId} (${asset?.annualYieldPct || 10}% APY).`
-      } else if (voiceIntent.type === "swap_pi") {
-        summary = `Ready to execute instant liquidity swap: ${voiceIntent.amountPi} PI → ${voiceIntent.targetId} at 0.1% fee.`
-      }
+    const parsedActions = parseLocalMultiCommands(text)
+    if (parsedActions.length > 0) {
+      const modeLabel = isDemoMode ? "in Demo Mode (Not Real Money)" : "via Pi Wallet"
       return {
         id: `a_${Date.now()}`,
         role: "assistant",
-        content: summary,
+        content: `Parsed ${parsedActions.length} banking instruction(s) ready to confirm ${modeLabel}:`,
         timestamp: new Date(),
         language,
-        voiceAction: voiceIntent,
+        voiceActions: parsedActions,
       }
     }
+
     if (lower.includes("how much pi") || lower.includes("balance") || lower.includes("saldo") || lower.includes("رصيد")) {
-      const piBal = bankingState.wallets.find((w) => w.currency === "PI")?.balance || 1250.8
-      const usdRate = bankingState.v3?.preferencesV10?.piUsdRate || 20.5
+      if (!isAuthenticated) {
+        return {
+          id: `a_${Date.now()}`,
+          role: "assistant",
+          content: "No data yet — Connect your Pi Wallet or enter Demo Mode to inspect balances.",
+          timestamp: new Date(),
+          language,
+          suggestedRoute: "/login",
+          suggestedActionLabel: "Connect Pi Wallet",
+        }
+      }
+
+      if (isDemoMode) {
+        const piBal = bankingState.wallets.find((w) => w.currency === "PI")?.balance ?? 0
+        const usdPart =
+          market?.piUsd != null
+            ? ` (~$${(piBal * market.piUsd).toLocaleString(undefined, { maximumFractionDigits: 2 })} USD via ${market.piSource})`
+            : ""
+        return {
+          id: `a_${Date.now()}`,
+          role: "assistant",
+          content: `DEMO MODE (NOT REAL MONEY): Demo Pi balance is ${piBal.toLocaleString()} π${usdPart}, plus ${rwaSummary.ownedTokens} Foreign RWA tokens.`,
+          timestamp: new Date(),
+          language,
+          showBalanceChart: liveBudgetData.length > 0,
+          suggestedRoute: "/client-dashboard",
+          suggestedActionLabel: "Open Global Dashboard",
+        }
+      }
+
+      if (explorer.balancePi === null) {
+        return {
+          id: `a_${Date.now()}`,
+          role: "assistant",
+          content:
+            explorer.message ||
+            "No on-chain Pi balance loaded yet. Connect a valid Mainnet G... wallet in Pi Browser.",
+          timestamp: new Date(),
+          language,
+          suggestedRoute: "/wallet",
+          suggestedActionLabel: "Open Pi Wallet",
+        }
+      }
+
+      const realUsd =
+        market?.piUsd != null
+          ? ` (~$${(explorer.balancePi * market.piUsd).toLocaleString(undefined, { maximumFractionDigits: 2 })} USD via ${market.piSource})`
+          : ""
       return {
         id: `a_${Date.now()}`,
         role: "assistant",
-        content: `You have ${piBal.toLocaleString()} π (~$${(piBal * usdRate).toLocaleString()} USD) plus ${rwaSummary.ownedTokens} Foreign RWA tokens across Napa Valley, Egypt Gold & Nile Solar.`,
+        content: `Verified On-Chain Pi Balance (${explorer.source || "Explorer"}): ${explorer.balancePi.toLocaleString()} π${realUsd}.`,
         timestamp: new Date(),
         language,
-        showBalanceChart: true,
-        suggestedRoute: "/client-dashboard",
-        suggestedActionLabel: "Open Global Dashboard",
+        suggestedRoute: "/wallet",
+        suggestedActionLabel: "View On-Chain Wallet",
       }
     }
+
     if (lower.includes("rwa")) {
       return {
         id: `a_${Date.now()}`,
         role: "assistant",
-        content: `You currently hold ${rwaSummary.ownedTokens} Foreign RWA tokens worth ${rwaSummary.valuePi} π across Napa Valley Vineyard, Upper Egypt Gold, Nile Solar, and Dubai Marina.`,
+        content: isDemoMode
+          ? `DEMO: You hold ${rwaSummary.ownedTokens} Foreign RWA tokens worth ${rwaSummary.valuePi} π across Napa Valley, Egypt Gold, Nile Solar, and Dubai Marina.`
+          : "Explore verified Foreign RWA offerings (Napa Valley USA, Egypt Gold, Nile Solar, Dubai Marina) inside the Foreign RWA Marketplace.",
         timestamp: new Date(),
         language,
         suggestedRoute: "/rwa",
         suggestedActionLabel: "View Foreign RWA",
       }
     }
+
     if (lower.includes("flight") || lower.includes("travel") || lower.includes("dubai")) {
       return {
         id: `a_${Date.now()}`,
         role: "assistant",
-        content: "Lowest fare found: EgyptAir Cairo (CAI) -> Dubai (DXB) for 28 Pi, or Emirates direct for 35 Pi (+2 Pi Travel Insurance available).",
+        content: "Search live flight and hotel estimates priced against real CoinGecko Pi/USD rates inside TEOS Travel.",
         timestamp: new Date(),
         language,
         suggestedRoute: "/travel",
         suggestedActionLabel: "Open TEOS Travel",
       }
     }
+
     if (lower.includes("score") || lower.includes("credit") || lower.includes("pi score")) {
-      const score = bankingState.v3.piScore
       return {
         id: `a_${Date.now()}`,
         role: "assistant",
-        content: `Your TEOS Pi Score is ${score.score}/1000 (${score.tier}). Maintain active staking and on-time loan repayments to unlock up to 5,000 Pi Business Loans.`,
+        content: isDemoMode
+          ? `DEMO Pi Score: ${bankingState.v3.piScore.score}/1000 (${bankingState.v3.piScore.tier}).`
+          : "Pi Credit Score evaluates verified on-chain Horizon history, staking commitments, and ZK-KYC checks.",
         timestamp: new Date(),
         language,
         suggestedRoute: "/loans",
         suggestedActionLabel: "View Pi Loans & Score",
       }
     }
+
     if (lower.includes("ipo") || lower.includes("teos coin")) {
-      const ipo = bankingState.v3.ipoState
       return {
         id: `a_${Date.now()}`,
         role: "assistant",
-        content: `You hold ${ipo.userTeosCoins.toLocaleString()} TEOS Coins (${ipo.stakedTeosCoins.toLocaleString()} staked at 20% APY). Price: 1 Pi = 10 TEOS Coins.`,
+        content: isDemoMode
+          ? `DEMO: ${bankingState.v3.ipoState.userTeosCoins.toLocaleString()} TEOS Coins (${bankingState.v3.ipoState.stakedTeosCoins.toLocaleString()} staked).`
+          : "Inspect TEOS Global IPO allocation terms and Pi SDK subscription inside the IPO Desk.",
         timestamp: new Date(),
         language,
         suggestedRoute: "/ipo",
         suggestedActionLabel: "Open TEOS Global IPO",
       }
     }
+
     if (lower.includes("gold") || lower.includes("vault")) {
-      const gv = bankingState.v3.goldVault
+      const goldStr =
+        market?.goldPiPerGram != null
+          ? `Live PAXG Gold spot: ${market.goldPiPerGram.toFixed(2)} π/gram ($${market.goldUsdPerGram?.toFixed(2)}/g).`
+          : "Live gold oracle feeds are available inside Gold Vault 2.0."
       return {
         id: `a_${Date.now()}`,
         role: "assistant",
-        content: `Your Gold Vault 2.0 holds ${gv.gramsOwned}g of certified physical 24K gold in ${gv.vaultLocation} (~${Math.round(gv.gramsOwned * gv.pricePerGramPi).toLocaleString()} π).`,
+        content: goldStr,
         timestamp: new Date(),
         language,
         suggestedRoute: "/vault",
         suggestedActionLabel: "Open Gold Vault 2.0",
       }
     }
+
     if (lower.includes("stock") || lower.includes("aapl") || lower.includes("nvda")) {
-      const totalVal = Math.round(
-        bankingState.v3.stockHoldings.reduce((s, h) => {
-          const px = bankingState.v3.stocks.find((st) => st.symbol === h.symbol)?.pricePi || h.avgBuyPi
-          return s + h.shares * px
-        }, 0),
-      )
       return {
         id: `a_${Date.now()}`,
         role: "assistant",
-        content: `Your Global Stock Portfolio is valued at ${totalVal.toLocaleString()} π across ${bankingState.v3.stockHoldings.length} equities (NVDA, AAPL & more).`,
+        content: "Track live Yahoo Finance quotes for AAPL, TSLA, NVDA, AMZN, GOOGL, and MSFT priced in Pi inside TEOS Stocks.",
         timestamp: new Date(),
         language,
         suggestedRoute: "/stocks",
         suggestedActionLabel: "Open TEOS Stocks",
       }
     }
+
     if (lower.includes("bot") || lower.includes("trading")) {
       return {
         id: `a_${Date.now()}`,
         role: "assistant",
-        content: "Our Balanced AI Trading Bot targets 15%/month with an 84% win rate (50 Pi minimum). Activate directly inside AI Trading!",
+        content: "Configure transparent TradingView-backed strategies in TEOS AI Trading. Remember: trading involves risk.",
         timestamp: new Date(),
         language,
         suggestedRoute: "/ai-trading",
         suggestedActionLabel: "Open AI Trading Bots",
       }
     }
+
     return null
   }
 
@@ -501,6 +631,59 @@ export function AIChatAssistant() {
 
     setIsLoading(true)
     try {
+      const piBalance = isDemoMode
+        ? bankingState.wallets.find((w) => w.currency === "PI")?.balance ?? 0
+        : explorer.balancePi
+
+      // Try 5-Agent Super Intelligence NL Banking parser first for actionable banking instructions
+      if (/\b(send|stake|buy|swap|rebalance|risk|audit)\b/i.test(messageText)) {
+        const superRes = await fetch("/api/ai/super-intelligence", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            command: messageText,
+            portfolio: {
+              mode: isDemoMode ? "demo" : "real",
+              piBalance: piBalance ?? 0,
+              rwaTokensOwned: rwaSummary.ownedTokens,
+            },
+            liveMarket: {
+              piUsd: market?.piUsd ?? null,
+              goldPiPerGram: market?.goldPiPerGram ?? null,
+            },
+          }),
+        })
+        if (superRes.ok) {
+          const sData = await superRes.json()
+          const parsedCmds: VoiceAction[] = Array.isArray(sData.parsedCommands)
+            ? sData.parsedCommands.map((c: { actionType: VoiceAction["type"]; targetId: string; amount: number; label: string }) =>
+                c.actionType === "transfer_pi"
+                  ? { type: "transfer_pi", amountPi: c.amount, recipient: c.targetId, label: c.label }
+                  : c.actionType === "stake_pi"
+                    ? {
+                        type: "stake_pi",
+                        amountPi: c.amount,
+                        targetId:
+                          c.targetId === "flexible" || c.targetId === "lock365" ? c.targetId : "lock90",
+                        label: c.label,
+                      }
+                    : { type: c.actionType, amountPi: c.amount, targetId: c.targetId, label: c.label },
+              )
+            : []
+          const replyMsg: Message = {
+            id: `a_${Date.now()}`,
+            role: "assistant",
+            content: `[5-Agent Council: ${sData.consensusDecision} · Fraud Score ${sData.fraudScore}/100]\n${sData.autoRebalanceSuggestion}`,
+            timestamp: new Date(),
+            language,
+            voiceActions: parsedCmds,
+          }
+          setMessages((prev) => [...prev, replyMsg])
+          speakText(replyMsg.content)
+          return
+        }
+      }
+
       const response = await fetch("/api/ai/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -509,14 +692,17 @@ export function AIChatAssistant() {
           language,
           userContext: {
             role: user?.role || "user",
-            piUsername: user?.piUsername || "demo_user",
-            wallets: bankingState.wallets.map((w) => ({ currency: w.currency, balance: w.balance, type: w.type })),
+            mode: isDemoMode ? "demo" : "real",
+            piUsername: user?.piUsername || "unconnected",
+            piBalance: piBalance ?? 0,
+            piUsdRate: market?.piUsd ?? null,
             rwaTokensOwned: rwaSummary.ownedTokens,
           },
         }),
       })
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || "Unable to reach TEOS AI.")
+      const localCmds = parseLocalMultiCommands(messageText)
       const assistantMessage: Message = {
         id: `a_${Date.now()}`,
         role: "assistant",
@@ -525,13 +711,14 @@ export function AIChatAssistant() {
         language,
         suggestedRoute: data.suggestedRoute,
         suggestedActionLabel: data.suggestedActionLabel,
-        voiceAction: data.voiceAction || parseLocalVoiceCommand(messageText),
+        voiceActions: data.voiceAction ? [data.voiceAction] : localCmds,
       }
       setMessages((prev) => [...prev, assistantMessage])
       speakText(data.reply)
     } catch {
+      setNeedsEscalation(true)
       const fallbackText =
-        "I am TEOS AI — Your Pi Banker! Try asking 'How much Pi do I have?', 'Send 10 Pi to @cairo_pioneer', or tap a quick chip below."
+        "AI service is offline or awaiting GEMINI_API_KEY configuration. You can still ask 'How much Pi do I have?' or issue direct commands like 'Send 10 Pi to @cairo_pioneer and stake 50 Pi'."
       setMessages((prev) => [
         ...prev,
         { id: `f_${Date.now()}`, role: "assistant", content: fallbackText, timestamp: new Date(), language },
@@ -562,16 +749,25 @@ export function AIChatAssistant() {
       {isOpen && (
         <Card className="fixed bottom-20 right-4 z-40 w-[calc(100vw-2rem)] max-w-md h-[min(39rem,calc(100dvh-6.5rem))] flex flex-col shadow-2xl border border-[#593B8B]/30 lg:bottom-6 overflow-hidden">
           <div className="flex items-center justify-between px-4 py-3 bg-[#0B1A3A] text-white shrink-0">
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-full bg-[#593B8B] border border-amber-400/60 flex items-center justify-center">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-9 h-9 rounded-full bg-[#593B8B] border border-amber-400/60 flex items-center justify-center shrink-0">
                 <Bot className="w-5 h-5 text-amber-300" />
               </div>
-              <div>
-                <h3 className="font-bold text-sm leading-tight">TEOS AI - Your Pi Banker</h3>
-                <p className="text-[11px] text-slate-300">Voice · Receipt Reader · Smart Insights</p>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <h3 className="font-bold text-sm leading-tight truncate">TEOS AI - Pi Banker</h3>
+                  {isDemoMode && (
+                    <Badge className="bg-amber-400 text-[#0B1A3A] text-[9px] px-1.5 py-0">DEMO</Badge>
+                  )}
+                </div>
+                <p className="text-[11px] text-slate-300 truncate">
+                  {market?.piUsd != null
+                    ? `Live Pi: $${market.piUsd.toFixed(4)} (${market.piSource})`
+                    : "Voice · NL Banking · Live Insights"}
+                </p>
               </div>
             </div>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1 shrink-0">
               <Button
                 variant="ghost"
                 size="icon"
@@ -604,8 +800,8 @@ export function AIChatAssistant() {
           <div className="grid grid-cols-4 border-b border-border bg-muted/40 text-xs shrink-0">
             {[
               { id: "chat" as const, label: "Banker", icon: MessageCircle },
-              { id: "budget" as const, label: "Budget", icon: PieChart },
-              { id: "predictor" as const, label: "Predict", icon: TrendingUp },
+              { id: "budget" as const, label: "Portfolio", icon: PieChart },
+              { id: "predictor" as const, label: "Market", icon: TrendingUp },
               { id: "autosave" as const, label: "Goal", icon: PiggyBank },
             ].map((tab) => (
               <button
@@ -650,7 +846,7 @@ export function AIChatAssistant() {
                       >
                         <p className="whitespace-pre-wrap leading-relaxed text-xs sm:text-sm">{message.content}</p>
 
-                        {message.showBalanceChart && (
+                        {message.showBalanceChart && liveBudgetData.length > 0 && (
                           <div className="h-28 w-full mt-2 bg-muted/40 rounded-lg p-1.5">
                             <ResponsiveContainer width="100%" height="100%">
                               <BarChart data={liveBudgetData}>
@@ -662,21 +858,27 @@ export function AIChatAssistant() {
                           </div>
                         )}
 
-                        {message.voiceAction && (
-                          <Button
-                            size="sm"
-                            className="mt-2 min-h-10 text-xs w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
-                            onClick={() => executeVoiceAction(message.voiceAction!)}
-                          >
-                            <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" />
-                            {formatActionConfirmLabel(message.voiceAction)}
-                          </Button>
+                        {message.voiceActions && message.voiceActions.length > 0 && (
+                          <div className="space-y-1.5 mt-2">
+                            {message.voiceActions.map((act, idx) => (
+                              <Button
+                                key={`${act.type}_${idx}`}
+                                size="sm"
+                                className="min-h-10 text-xs w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+                                onClick={() => executeVoiceAction(act)}
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" />
+                                {formatActionConfirmLabel(act)}
+                              </Button>
+                            ))}
+                          </div>
                         )}
+
                         {message.suggestedRoute && (
                           <Button
                             size="sm"
                             variant="secondary"
-                            className="mt-2 h-8 text-xs"
+                            className="mt-2 h-9 text-xs"
                             onClick={() => {
                               router.push(message.suggestedRoute!)
                               setIsOpen(false)
@@ -712,7 +914,7 @@ export function AIChatAssistant() {
                     <PhoneCall className="w-3.5 h-3.5 text-[#593B8B]" />
                     <span>Need human support?</span>
                   </div>
-                  <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setShowTicketDialog(true)}>
+                  <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => setShowTicketDialog(true)}>
                     Open Ticket
                   </Button>
                 </div>
@@ -743,9 +945,9 @@ export function AIChatAssistant() {
                     type="button"
                     variant="outline"
                     size="icon"
-                    className="h-10 w-10 shrink-0"
+                    className="h-11 w-11 shrink-0"
                     onClick={() => receiptInputRef.current?.click()}
-                    title="Scan Receipt Photo"
+                    title="Attach Receipt Photo"
                   >
                     <Camera className="w-4 h-4 text-[#593B8B]" />
                   </Button>
@@ -753,7 +955,7 @@ export function AIChatAssistant() {
                     type="button"
                     variant={isListening ? "destructive" : "outline"}
                     size="icon"
-                    className="h-10 w-10 shrink-0"
+                    className="h-11 w-11 shrink-0"
                     onClick={handleVoiceInput}
                     title="Speak Voice Command"
                   >
@@ -764,15 +966,15 @@ export function AIChatAssistant() {
                     value={inputValue}
                     onChange={(e) => setInputValue(e.target.value)}
                     onKeyDown={(e) => e.key === "Enter" && handleSendMessage()}
-                    placeholder="Ask TEOS AI or 'Send 10 Pi to @cairo_pioneer'..."
-                    className="flex-1 h-10 text-xs sm:text-sm"
+                    placeholder="Ask TEOS AI or 'Send 10 Pi...'..."
+                    className="flex-1 h-11 text-xs sm:text-sm"
                     disabled={isLoading}
                   />
                   <Button
                     onClick={() => handleSendMessage()}
                     disabled={!inputValue.trim() || isLoading}
                     size="icon"
-                    className="h-10 w-10 shrink-0 bg-[#593B8B] hover:bg-[#492e75] text-white"
+                    className="h-11 w-11 shrink-0 bg-[#593B8B] hover:bg-[#492e75] text-white"
                   >
                     <Send className="w-4 h-4" />
                   </Button>
@@ -785,83 +987,118 @@ export function AIChatAssistant() {
             <div className="flex-1 overflow-y-auto p-4 space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h4 className="text-sm font-semibold">Live Pi Portfolio &amp; Activity</h4>
+                  <h4 className="text-sm font-semibold">Portfolio Activity</h4>
                   <p className="text-xs text-muted-foreground">
-                    {liveBudgetData.reduce((s, d) => s + d.spentPi, 0).toLocaleString()} π across {liveBudgetData.length} verticals
+                    {isDemoMode
+                      ? `${liveBudgetData.reduce((s, d) => s + d.spentPi, 0).toLocaleString()} π across demo positions`
+                      : explorer.connected
+                        ? `${explorer.transactions.length} on-chain Horizon records`
+                        : "No data yet - Connect Pi Wallet"}
                   </p>
                 </div>
-                <Badge className="bg-[#593B8B] text-white">Live Budget</Badge>
+                <Badge className={isDemoMode ? "bg-amber-400 text-[#0B1A3A]" : "bg-[#593B8B] text-white"}>
+                  {isDemoMode ? "DEMO - NOT REAL MONEY" : "On-Chain"}
+                </Badge>
               </div>
-              <div className="h-44 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={liveBudgetData}>
-                    <XAxis dataKey="category" tick={{ fontSize: 11 }} />
-                    <YAxis tick={{ fontSize: 11 }} width={32} />
-                    <Tooltip formatter={(v: number) => [`${v} π`, "Allocated"]} />
-                    <Bar dataKey="spentPi" fill="#593B8B" radius={[6, 6, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-              <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs space-y-1">
-                <p className="font-semibold">AI Banker Smart Insight</p>
-                <p>
-                  You hold {rwaSummary.ownedTokens} Foreign RWA tokens and {bankingState.v3.ipoState.userTeosCoins.toLocaleString()} TEOS Coins. Route idle Pi into Staking (12–22% APY) to maximize compounding yield.
-                </p>
-              </div>
+              {liveBudgetData.length > 0 ? (
+                <div className="h-44 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={liveBudgetData}>
+                      <XAxis dataKey="category" tick={{ fontSize: 11 }} />
+                      <YAxis tick={{ fontSize: 11 }} width={32} />
+                      <Tooltip />
+                      <Bar dataKey="spentPi" fill="#593B8B" radius={[6, 6, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              ) : (
+                <div className="rounded-xl border border-dashed p-5 text-center text-xs text-muted-foreground space-y-2">
+                  <p>No portfolio breakdown yet — connect your Pi Wallet in Pi Browser or try Demo Mode.</p>
+                  <Button size="sm" variant="outline" onClick={() => { router.push("/wallet"); setIsOpen(false) }}>
+                    Open Pi Wallet
+                  </Button>
+                </div>
+              )}
             </div>
           )}
 
           {activeTab === "predictor" && (
             <div className="flex-1 overflow-y-auto p-4 space-y-4">
               <div className="flex items-center justify-between">
-                <h4 className="text-sm font-semibold">7-Day Pi Forecast</h4>
-                <Badge className="bg-emerald-600 text-white">86% Confidence</Badge>
+                <div>
+                  <h4 className="text-sm font-semibold">Live Pi Market (7-Day)</h4>
+                  <p className="text-[11px] text-muted-foreground">{market?.piSource || "CoinGecko API"}</p>
+                </div>
+                <Badge className="bg-emerald-600 text-white">
+                  {market?.piUsd != null ? `$${market.piUsd.toFixed(4)}` : "Unavailable"}
+                </Badge>
               </div>
-              <div className="h-44 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={PI_PREDICTION_SERIES}>
-                    <XAxis dataKey="day" tick={{ fontSize: 11 }} />
-                    <YAxis domain={[19, 25]} tick={{ fontSize: 11 }} width={34} />
-                    <Tooltip formatter={(v: number) => [`$${v}`, "Projected Pi"]} />
-                    <Line type="monotone" dataKey="priceUsd" stroke="#593B8B" strokeWidth={2.5} dot={{ r: 3 }} />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-              <div className="rounded-xl border bg-muted/40 p-3 text-xs">
-                <p className="font-semibold">Projected 7d Range: $20.50 – $23.90 (+16.5%)</p>
+              {candlesLoading ? (
+                <div className="h-44 flex items-center justify-center text-xs text-muted-foreground">
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" /> Loading live market candles...
+                </div>
+              ) : liveCandles.length > 0 ? (
+                <div className="h-44 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart data={liveCandles}>
+                      <XAxis dataKey="day" tick={{ fontSize: 10 }} />
+                      <YAxis domain={["auto", "auto"]} tick={{ fontSize: 10 }} width={38} />
+                      <Tooltip formatter={(v: number) => [`$${v.toFixed(4)}`, "Close"]} />
+                      <Line type="monotone" dataKey="priceUsd" stroke="#593B8B" strokeWidth={2.5} dot={false} />
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
+              ) : (
+                <div className="rounded-xl border border-dashed p-5 text-center text-xs text-muted-foreground">
+                  Market candle data temporarily unavailable from CoinGecko API.
+                </div>
+              )}
+              <div className="rounded-xl border bg-amber-500/10 border-amber-500/30 p-3 text-[11px] text-amber-900 dark:text-amber-200">
+                Trading involves risk. Past performance does not guarantee future results.
               </div>
             </div>
           )}
 
           {activeTab === "autosave" && (
             <div className="flex-1 overflow-y-auto p-4 space-y-4">
-              <h4 className="text-sm font-semibold">Auto-Save Goal (70 / 20 / 10 Split)</h4>
-              <div className="rounded-xl border p-3.5 space-y-2.5 bg-muted/30">
-                <div className="flex items-center justify-between text-xs font-semibold">
-                  <span>{bankingState.autoSaveGoal.title}</span>
-                  <span className="tabular-nums text-[#593B8B]">
-                    {bankingState.autoSaveGoal.currentSavedPi} / {bankingState.autoSaveGoal.targetPi} π ({autoSaveProgress}%)
-                  </span>
-                </div>
-                <Progress value={autoSaveProgress} className="h-2.5" />
+              <div className="flex items-center justify-between">
+                <h4 className="text-sm font-semibold">Auto-Save Goal Tracker</h4>
+                {isDemoMode && <Badge className="bg-amber-400 text-[#0B1A3A] text-[10px]">DEMO</Badge>}
               </div>
-              <div className="space-y-2">
-                <Input value={goalTitleInput} onChange={(e) => setGoalTitleInput(e.target.value)} className="text-xs h-9" />
-                <div className="flex gap-2">
-                  <Input type="number" min="5" value={goalTargetInput} onChange={(e) => setGoalTargetInput(e.target.value)} className="text-xs h-9" />
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-9 text-xs"
-                    onClick={() => {
-                      bankingStore.updateAutoSaveGoal(goalTitleInput, Number(goalTargetInput))
-                      toast({ title: "Goal Updated" })
-                    }}
-                  >
-                    Save
-                  </Button>
+              {isDemoMode ? (
+                <>
+                  <div className="rounded-xl border p-3.5 space-y-2.5 bg-muted/30">
+                    <div className="flex items-center justify-between text-xs font-semibold">
+                      <span>{bankingState.autoSaveGoal.title}</span>
+                      <span className="tabular-nums text-[#593B8B]">
+                        {bankingState.autoSaveGoal.currentSavedPi} / {bankingState.autoSaveGoal.targetPi} π ({autoSaveProgress}%)
+                      </span>
+                    </div>
+                    <Progress value={autoSaveProgress} className="h-2.5" />
+                  </div>
+                  <div className="space-y-2">
+                    <Input value={goalTitleInput} onChange={(e) => setGoalTitleInput(e.target.value)} className="text-xs h-10" />
+                    <div className="flex gap-2">
+                      <Input type="number" min="5" value={goalTargetInput} onChange={(e) => setGoalTargetInput(e.target.value)} className="text-xs h-10" />
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-10 text-xs"
+                        onClick={() => {
+                          bankingStore.updateAutoSaveGoal(goalTitleInput, Number(goalTargetInput))
+                          toast({ title: "Demo Goal Updated" })
+                        }}
+                      >
+                        Save
+                      </Button>
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <div className="rounded-xl border border-dashed p-5 text-center text-xs text-muted-foreground">
+                  Savings goal automation is available on Savings Goals or in Demo Mode.
                 </div>
-              </div>
+              )}
             </div>
           )}
         </Card>

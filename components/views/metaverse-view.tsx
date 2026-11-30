@@ -3,6 +3,8 @@
 import Link from "next/link"
 import { TeosPageShell } from "@/components/teos-page-shell"
 import { bankingStore, useBankingStore, type V3ToV10State } from "@/lib/banking-store"
+import { useAuth } from "@/contexts/auth-context"
+import { useLiveMarket } from "@/hooks/use-live-market"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -24,21 +26,30 @@ const AVATARS: V3ToV10State["metaverse"]["selectedAvatar"][] = [
 ]
 
 export function MetaverseView() {
+  const { isDemoMode } = useAuth()
+  const { telemetry } = useLiveMarket()
   const state = useBankingStore()
   const { toast } = useToast()
   const mv = state.v3.metaverse
+
+  const liveOnlineCount = isDemoMode ? mv.liveVisitors : (telemetry?.activeVisitors ?? 0)
 
   return (
     <TeosPageShell>
       <div className="space-y-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
                 <Building2 className="w-6 h-6 text-[#593B8B]" />
                 TEOS Metaverse Bank — Virtual Branch
               </h1>
-              <Badge className="bg-emerald-600 text-white">● {mv.liveVisitors} Pioneers Inside</Badge>
+              <Badge className="bg-emerald-600 text-white">
+                ● {liveOnlineCount} {isDemoMode ? "Demo Visitors" : "Live Online"}
+              </Badge>
+              {isDemoMode && (
+                <Badge className="bg-amber-500 text-slate-950 font-bold">DEMO - NOT REAL MONEY</Badge>
+              )}
             </div>
             <p className="text-sm text-muted-foreground mt-1">
               Walk through our 3D-inspired Virtual Bank Rooms, inspect Foreign RWA Gallery walls, and customize your Avatar.
@@ -53,17 +64,20 @@ export function MetaverseView() {
         <Card className="overflow-hidden border-[#593B8B]/30">
           <div className="relative h-72 sm:h-80 w-full bg-slate-950 overflow-hidden">
             <img
-              src="/images/metaverse-bank-lobby.jpg"
+              src="https://images.unsplash.com/photo-1554469384-e58fac16e23a?w=1200&q=80"
               alt="TEOS Metaverse Bank Lobby"
+              loading="lazy"
               referrerPolicy="no-referrer"
-              className="w-full h-full object-cover opacity-80"
+              className="w-full h-full object-cover opacity-75"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#0B1A3A] via-[#0B1A3A]/50 to-transparent p-6 flex flex-col justify-between text-white">
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0B1A3A] via-[#0B1A3A]/55 to-transparent p-6 flex flex-col justify-between text-white">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <Badge className="bg-amber-400 text-slate-950 font-bold">ROOM: {mv.activeRoom.toUpperCase()}</Badge>
                 <div className="flex items-center gap-2 bg-black/50 backdrop-blur px-3 py-1.5 rounded-full text-xs">
                   <Users className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>{mv.liveVisitors} Pioneers are in the Metaverse Bank now</span>
+                  <span>
+                    {liveOnlineCount} {liveOnlineCount === 1 ? "Pioneer is" : "Pioneers are"} active right now
+                  </span>
                 </div>
               </div>
               <div className="space-y-2 max-w-2xl">
@@ -71,14 +85,23 @@ export function MetaverseView() {
                 <p className="text-xs sm:text-sm text-white/85">
                   {ROOMS.find((r) => r.id === mv.activeRoom)?.desc}
                 </p>
-                <div className="flex items-center gap-2 pt-1">
-                  {["CW", "EP", "DQ", "NA", "DP"].map((init) => (
-                    <span key={init} className="w-7 h-7 rounded-full bg-[#593B8B] border border-amber-400/60 text-[10px] font-bold flex items-center justify-center">
-                      {init}
-                    </span>
-                  ))}
-                  <span className="text-[11px] text-white/75">+123 others online</span>
-                </div>
+                {isDemoMode ? (
+                  <div className="flex items-center gap-2 pt-1">
+                    {["CW", "EP", "DQ", "NA", "DP"].map((init) => (
+                      <span
+                        key={init}
+                        className="w-7 h-7 rounded-full bg-[#593B8B] border border-amber-400/60 text-[10px] font-bold flex items-center justify-center"
+                      >
+                        {init}
+                      </span>
+                    ))}
+                    <span className="text-[11px] text-white/75">Demo simulation lobby</span>
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-emerald-300 font-medium pt-1">
+                    Real-time session counter powered by TEOS Telemetry ({telemetry?.realUserCount ?? 0} verified accounts)
+                  </p>
+                )}
               </div>
             </div>
           </div>
@@ -109,9 +132,8 @@ export function MetaverseView() {
                   </div>
                   <p className="text-xs text-muted-foreground">{r.desc}</p>
                   <Button
-                    size="sm"
                     variant={mv.activeRoom === r.id ? "secondary" : "default"}
-                    className={mv.activeRoom !== r.id ? "bg-[#593B8B] text-white" : ""}
+                    className={`min-h-12 w-full ${mv.activeRoom !== r.id ? "bg-[#593B8B] text-white" : ""}`}
                     onClick={() => {
                       bankingStore.setMetaverseState({ activeRoom: r.id })
                       toast({ title: `Entered ${r.id}` })
@@ -137,7 +159,7 @@ export function MetaverseView() {
                 <Button
                   key={av}
                   variant={mv.selectedAvatar === av ? "default" : "outline"}
-                  className={`w-full justify-between ${mv.selectedAvatar === av ? "bg-[#593B8B] text-white" : ""}`}
+                  className={`w-full min-h-12 justify-between ${mv.selectedAvatar === av ? "bg-[#593B8B] text-white" : ""}`}
                   onClick={() => {
                     bankingStore.setMetaverseState({ selectedAvatar: av })
                     toast({ title: `Avatar Changed: ${av}` })
@@ -164,6 +186,7 @@ export function MetaverseView() {
                   <img
                     src={a.imageUrl || a.fallbackUrl || ""}
                     alt={a.title}
+                    loading="lazy"
                     referrerPolicy="no-referrer"
                     className="w-full h-full object-cover"
                   />

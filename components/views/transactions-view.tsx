@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { useAuth } from "@/contexts/auth-context"
 import { AppShell } from "@/components/app-shell"
 import { useBankingStore, type UnifiedTransaction } from "@/lib/banking-store"
+import { useLiveMarket } from "@/hooks/use-live-market"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -27,12 +28,14 @@ import {
   Loader2,
   Search,
   Download,
+  ExternalLink,
 } from "lucide-react"
 
 export function TransactionsView() {
-  const { isAuthenticated, isLoading } = useAuth()
+  const { isAuthenticated, isLoading, isDemoMode } = useAuth()
   const router = useRouter()
   const state = useBankingStore()
+  const { explorer, explorerLoading, refreshExplorer } = useLiveMarket()
 
   const [query, setQuery] = useState("")
   const [typeFilter, setTypeFilter] = useState("all")
@@ -45,7 +48,8 @@ export function TransactionsView() {
     }
   }, [isAuthenticated, isLoading, router])
 
-  const filtered = useMemo(() => {
+  const filteredDemo = useMemo(() => {
+    if (!isDemoMode) return []
     const q = query.trim().toLowerCase()
     return state.transactions.filter((tx) => {
       if (typeFilter !== "all" && tx.type !== typeFilter) return false
@@ -60,11 +64,37 @@ export function TransactionsView() {
       }
       return true
     })
-  }, [state.transactions, query, typeFilter, statusFilter])
+  }, [isDemoMode, state.transactions, query, typeFilter, statusFilter])
+
+  const filteredReal = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    return explorer.transactions.filter((tx) => {
+      if (!q) return true
+      return (
+        tx.hash.toLowerCase().includes(q) ||
+        tx.sourceAccount.toLowerCase().includes(q) ||
+        (tx.memo || "").toLowerCase().includes(q)
+      )
+    })
+  }, [explorer.transactions, query])
 
   const exportCsv = () => {
+    if (!isDemoMode) {
+      const header = "TxHash,Network,Successful,FeeCharged,SourceAccount,Memo,ExplorerUrl,CreatedAt"
+      const rows = filteredReal.map((t) =>
+        [t.hash, t.network, t.successful, t.feeCharged, t.sourceAccount, `"${t.memo}"`, t.explorerUrl, t.createdAt].join(","),
+      )
+      const blob = new Blob([[header, ...rows].join("\n")], { type: "text/csv" })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement("a")
+      a.href = url
+      a.download = `teos-onchain-txns-${new Date().toISOString().split("T")[0]}.csv`
+      a.click()
+      URL.revokeObjectURL(url)
+      return
+    }
     const header = "Reference,Type,Amount,Currency,Status,RiskScore,ISO20022,Description,CreatedAt"
-    const rows = filtered.map((t) =>
+    const rows = filteredDemo.map((t) =>
       [
         t.reference,
         t.type,
@@ -81,7 +111,7 @@ export function TransactionsView() {
     const url = URL.createObjectURL(blob)
     const a = document.createElement("a")
     a.href = url
-    a.download = `teos-transactions-${new Date().toISOString().split("T")[0]}.csv`
+    a.download = `teos-demo-transactions-${new Date().toISOString().split("T")[0]}.csv`
     a.click()
     URL.revokeObjectURL(url)
   }
@@ -108,73 +138,141 @@ export function TransactionsView() {
     }
   }
 
+  const hasRows = isDemoMode ? filteredDemo.length > 0 : filteredReal.length > 0
+
   return (
     <AppShell>
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">Transaction Ledger</h1>
-            <p className="text-sm text-muted-foreground">ISO-20022 verified deposits, withdrawals, transfers, and FX swaps</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-2xl font-bold tracking-tight">Transaction Ledger</h1>
+              {isDemoMode ? (
+                <Badge className="bg-amber-400 text-[#0B1A3A] font-bold">DEMO - NOT REAL MONEY</Badge>
+              ) : (
+                <Badge className="bg-emerald-600 text-white">REAL BLOCKCHAIN EXPLORER</Badge>
+              )}
+            </div>
+            <p className="text-sm text-muted-foreground">
+              {isDemoMode
+                ? "Simulated ISO-20022 ledger records in Demo Mode"
+                : `Verified transactions fetched live from ${explorer.source || "Pi Mainnet / Stellar Horizon API"}`}
+            </p>
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={exportCsv} disabled={filtered.length === 0}>
+            {!isDemoMode && (
+              <Button variant="outline" size="sm" className="min-h-11" onClick={refreshExplorer} disabled={explorerLoading}>
+                Refresh Explorer
+              </Button>
+            )}
+            <Button variant="outline" size="sm" className="min-h-11" onClick={exportCsv} disabled={!hasRows}>
               <Download className="w-4 h-4 mr-1.5" />
               Export CSV
             </Button>
-            <Button size="sm" onClick={() => router.push("/deposit")}>
+            <Button size="sm" className="min-h-11" onClick={() => router.push("/deposit")}>
               New Deposit
             </Button>
           </div>
         </div>
 
-        {/* Filter Bar */}
         <Card>
           <CardContent className="pt-5 grid grid-cols-1 sm:grid-cols-4 gap-3">
-            <div className="sm:col-span-2 relative">
-              <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-3" />
+            <div className={isDemoMode ? "sm:col-span-2 relative" : "sm:col-span-4 relative"}>
+              <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-3.5" />
               <Input
-                placeholder="Search reference, ISO-20022, counterparty..."
-                className="pl-9"
+                placeholder={isDemoMode ? "Search reference, ISO-20022, counterparty..." : "Search Tx Hash, memo, source account..."}
+                className="pl-9 min-h-11"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
             </div>
-            <Select value={typeFilter} onValueChange={setTypeFilter}>
-              <SelectTrigger>
-                <SelectValue placeholder="Type" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Types</SelectItem>
-                <SelectItem value="deposit">Deposit</SelectItem>
-                <SelectItem value="withdrawal">Withdrawal</SelectItem>
-                <SelectItem value="transfer">Transfer</SelectItem>
-                <SelectItem value="fx_swap">FX Swap</SelectItem>
-              </SelectContent>
-            </Select>
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger>
-                <SelectValue placeholder="Status" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Statuses</SelectItem>
-                <SelectItem value="completed">Completed</SelectItem>
-                <SelectItem value="pending">Pending</SelectItem>
-                <SelectItem value="rejected">Rejected</SelectItem>
-              </SelectContent>
-            </Select>
+            {isDemoMode && (
+              <>
+                <Select value={typeFilter} onValueChange={setTypeFilter}>
+                  <SelectTrigger className="min-h-11">
+                    <SelectValue placeholder="Type" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Types</SelectItem>
+                    <SelectItem value="deposit">Deposit</SelectItem>
+                    <SelectItem value="withdrawal">Withdrawal</SelectItem>
+                    <SelectItem value="transfer">Transfer</SelectItem>
+                    <SelectItem value="fx_swap">FX Swap</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Select value={statusFilter} onValueChange={setStatusFilter}>
+                  <SelectTrigger className="min-h-11">
+                    <SelectValue placeholder="Status" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Statuses</SelectItem>
+                    <SelectItem value="completed">Completed</SelectItem>
+                    <SelectItem value="pending">Pending</SelectItem>
+                    <SelectItem value="rejected">Rejected</SelectItem>
+                  </SelectContent>
+                </Select>
+              </>
+            )}
           </CardContent>
         </Card>
 
-        {filtered.length === 0 ? (
+        {!isDemoMode ? (
+          filteredReal.length === 0 ? (
+            <Card>
+              <CardContent className="py-12 text-center space-y-3">
+                <p className="text-muted-foreground">
+                  {explorer.message || "No on-chain transactions found yet for this Pi Wallet address."}
+                </p>
+                <Button className="min-h-12" onClick={() => router.push("/deposit")}>
+                  Make a Real Pi Deposit
+                </Button>
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="space-y-3">
+              {filteredReal.map((tx) => (
+                <Card key={tx.hash} className="hover:border-primary/40 transition-colors">
+                  <CardContent className="p-4 flex flex-wrap items-center justify-between gap-4">
+                    <div className="space-y-1 min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        {tx.successful ? (
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                        ) : (
+                          <XCircle className="w-4 h-4 text-destructive shrink-0" />
+                        )}
+                        <p className="font-mono text-xs sm:text-sm font-semibold truncate">{tx.hash}</p>
+                        <Badge variant="outline" className="text-[10px] uppercase">{tx.network.replace("_", " ")}</Badge>
+                      </div>
+                      <p className="text-xs text-muted-foreground truncate">
+                        Source: {tx.sourceAccount} {tx.memo ? `· Memo: ${tx.memo}` : ""}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        Fee: {tx.feeCharged} · {new Date(tx.createdAt).toLocaleString()}
+                      </p>
+                    </div>
+                    <a
+                      href={tx.explorerUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-semibold text-[#593B8B] dark:text-amber-300 hover:bg-muted min-h-11"
+                    >
+                      Verify Explorer <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )
+        ) : filteredDemo.length === 0 ? (
           <Card>
             <CardContent className="py-12 text-center space-y-3">
-              <p className="text-muted-foreground">No matching transactions found.</p>
-              <Button onClick={() => router.push("/deposit")}>Make a Deposit</Button>
+              <p className="text-muted-foreground">No matching Demo Mode transactions found.</p>
+              <Button className="min-h-12" onClick={() => router.push("/deposit")}>Simulate a Deposit</Button>
             </CardContent>
           </Card>
         ) : (
           <div className="space-y-3">
-            {filtered.map((txn) => (
+            {filteredDemo.map((txn) => (
               <Card
                 key={txn.id}
                 className="hover:border-primary/40 transition-colors cursor-pointer"
@@ -212,11 +310,6 @@ export function TransactionsView() {
                         <Badge variant="outline" className="text-[11px] capitalize">
                           {txn.status}
                         </Badge>
-                        {txn.approvalTier !== "auto" && (
-                          <Badge variant="secondary" className="text-[11px] capitalize">
-                            {txn.approvalTier.replace("_", " ")}
-                          </Badge>
-                        )}
                         <Badge variant="secondary" className="text-[11px] tabular-nums">
                           Risk {txn.riskScore}
                         </Badge>
@@ -243,11 +336,10 @@ export function TransactionsView() {
         )}
       </div>
 
-      {/* ISO-20022 Transaction Detail Modal */}
       <Dialog open={!!selectedTxn} onOpenChange={() => setSelectedTxn(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle className="capitalize">{selectedTxn?.type.replace("_", " ")} Receipt</DialogTitle>
+            <DialogTitle className="capitalize">{selectedTxn?.type.replace("_", " ")} Demo Receipt</DialogTitle>
             <DialogDescription className="font-mono text-xs">{selectedTxn?.iso20022Ref}</DialogDescription>
           </DialogHeader>
           {selectedTxn && (
@@ -267,16 +359,6 @@ export function TransactionsView() {
               <div className="flex justify-between py-2 border-b">
                 <span className="text-muted-foreground">Reference</span>
                 <span className="font-mono">{selectedTxn.reference}</span>
-              </div>
-              {selectedTxn.counterparty && (
-                <div className="flex justify-between py-2 border-b">
-                  <span className="text-muted-foreground">Counterparty</span>
-                  <span>{selectedTxn.counterparty}</span>
-                </div>
-              )}
-              <div className="flex justify-between py-2 border-b">
-                <span className="text-muted-foreground">Compliance Risk Score</span>
-                <span className="font-semibold tabular-nums">{selectedTxn.riskScore}/100</span>
               </div>
               <div className="flex justify-between py-2">
                 <span className="text-muted-foreground">Timestamp</span>

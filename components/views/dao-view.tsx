@@ -3,6 +3,8 @@
 import { useState } from "react"
 import { TeosPageShell } from "@/components/teos-page-shell"
 import { bankingStore, useBankingStore } from "@/lib/banking-store"
+import { useAuth } from "@/contexts/auth-context"
+import { FinancialDisclaimer } from "@/components/financial-disclaimer"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -14,19 +16,23 @@ import { Vote, CheckCircle2, Plus } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 
 export function DaoView() {
+  const { isDemoMode } = useAuth()
   const state = useBankingStore()
   const { toast } = useToast()
   const [title, setTitle] = useState("")
   const [desc, setDesc] = useState("")
 
-  const votingPower = state.v3.ipoState.userTeosCoins + state.v3.ipoState.stakedTeosCoins
+  const votingPower = isDemoMode ? state.v3.ipoState.userTeosCoins + state.v3.ipoState.stakedTeosCoins : 0
 
   const handleVote = (id: string, vote: "YES" | "NO") => {
     try {
       bankingStore.voteDaoProposal(id, vote)
-      toast({ title: `Voted ${vote}!`, description: "+5 XP earned · On-chain governance vote recorded." })
-    } catch (err: any) {
-      toast({ title: "Vote Rejected", description: err.message, variant: "destructive" })
+      toast({
+        title: isDemoMode ? `DEMO Vote: ${vote}` : `Voted ${vote}!`,
+        description: "Governance preference recorded.",
+      })
+    } catch (err: unknown) {
+      toast({ title: "Vote Rejected", description: err instanceof Error ? err.message : "Vote rejected.", variant: "destructive" })
     }
   }
 
@@ -38,8 +44,8 @@ export function DaoView() {
       setTitle("")
       setDesc("")
       toast({ title: "DAO Proposal Published!", description: "10 TEOS Coins locked for governance submission." })
-    } catch (err: any) {
-      toast({ title: "Submission Failed", description: err.message, variant: "destructive" })
+    } catch (err: unknown) {
+      toast({ title: "Submission Failed", description: err instanceof Error ? err.message : "Requires TEOS Coins.", variant: "destructive" })
     }
   }
 
@@ -48,11 +54,12 @@ export function DaoView() {
       <div className="space-y-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
                 <Vote className="w-6 h-6 text-[#593B8B]" />
                 TEOS DAO Governance — Pioneers Decide
               </h1>
+              {isDemoMode && <Badge className="bg-amber-400 text-[#0B1A3A] font-bold">DEMO - NOT REAL MONEY</Badge>}
               <Badge className="bg-emerald-600 text-white">Voting Power: {votingPower.toLocaleString()} TEOS</Badge>
             </div>
             <p className="text-sm text-muted-foreground mt-1">
@@ -92,11 +99,11 @@ export function DaoView() {
                     </div>
                     {p.status === "Active" && (
                       <div className="flex gap-2">
-                        <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => handleVote(p.id, "YES")}>
-                          Vote YES (+5 XP)
+                        <Button size="sm" className="min-h-12 flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold" onClick={() => handleVote(p.id, "YES")}>
+                          Vote YES
                         </Button>
-                        <Button size="sm" variant="outline" onClick={() => handleVote(p.id, "NO")}>
-                          Vote NO (+5 XP)
+                        <Button size="sm" variant="outline" className="min-h-12 flex-1" onClick={() => handleVote(p.id, "NO")}>
+                          Vote NO
                         </Button>
                       </div>
                     )}
@@ -115,19 +122,21 @@ export function DaoView() {
               <form onSubmit={handleCreate} className="space-y-3">
                 <div>
                   <Label className="text-xs">Proposal Title</Label>
-                  <Input placeholder="e.g., Launch Tokyo Pi RWA Fund" value={title} onChange={(e) => setTitle(e.target.value)} required />
+                  <Input className="min-h-12" placeholder="e.g., Add Tokyo Foreign RWA Fund" value={title} onChange={(e) => setTitle(e.target.value)} required />
                 </div>
                 <div>
                   <Label className="text-xs">Details &amp; Rationale</Label>
                   <Textarea rows={4} placeholder="Describe expected impact..." value={desc} onChange={(e) => setDesc(e.target.value)} required />
                 </div>
-                <Button type="submit" className="w-full bg-[#593B8B] text-white">
+                <Button type="submit" className="w-full min-h-12 bg-[#593B8B] hover:bg-[#492e75] text-white font-semibold">
                   <Plus className="w-4 h-4 mr-1.5" /> Submit Proposal (10 TEOS)
                 </Button>
               </form>
             </CardContent>
           </Card>
         </div>
+
+        <FinancialDisclaimer extraText="Governance voting power reflects verified TEOS token holdings." />
       </div>
     </TeosPageShell>
   )
