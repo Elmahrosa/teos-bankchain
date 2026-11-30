@@ -2,7 +2,9 @@
 
 import { useState } from "react"
 import { TeosPageShell } from "@/components/teos-page-shell"
+import { useAuth } from "@/contexts/auth-context"
 import { bankingStore, useBankingStore, type RealEstateProperty } from "@/lib/banking-store"
+import { FinancialDisclaimer } from "@/components/financial-disclaimer"
 import { ConfettiCelebration } from "@/components/confetti-celebration"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -12,6 +14,7 @@ import { Building, MapPin, Calendar, Sparkles } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 
 export function RealEstateView() {
+  const { isDemoMode } = useAuth()
   const state = useBankingStore()
   const { toast } = useToast()
   const [selected, setSelected] = useState<RealEstateProperty | null>(null)
@@ -43,6 +46,7 @@ export function RealEstateView() {
               TEOS Real Estate — Global Foreign Properties
             </h1>
             <Badge className="bg-emerald-600 text-white">Full Deed or 100 π Fractional</Badge>
+            {isDemoMode && <Badge className="bg-amber-400 text-[#0B1A3A] font-bold">DEMO - NOT REAL MONEY</Badge>}
           </div>
           <p className="text-sm text-muted-foreground mt-1">
             Acquire luxury properties in Dubai, California, Cairo, and Paris with instant Pi settlement or 12-month installments.
@@ -99,6 +103,8 @@ export function RealEstateView() {
             </Card>
           ))}
         </div>
+
+        <FinancialDisclaimer />
       </div>
 
       <Dialog open={Boolean(selected)} onOpenChange={(o) => !o && setSelected(null)}>

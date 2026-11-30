@@ -57,11 +57,13 @@ import {
 import { useAuth } from "@/contexts/auth-context"
 import { NotificationService, type Notification } from "@/lib/notifications"
 import { bankingStore, useBankingStore } from "@/lib/banking-store"
+import { useLiveMarket } from "@/hooks/use-live-market"
 import { useToast } from "@/hooks/use-toast"
 
 export function Header({ founderMode = false }: { founderMode?: boolean }) {
   const { user, isAuthenticated, isDemoMode, enterDemoMode, logout, hasPermission } = useAuth()
   const state = useBankingStore()
+  const { market } = useLiveMarket()
   const router = useRouter()
   const pathname = usePathname()
   const { toast } = useToast()
@@ -89,7 +91,11 @@ export function Header({ founderMode = false }: { founderMode?: boolean }) {
     user?.role === "operations"
 
   const prefs = state.v3?.preferencesV10
-  const usdRate = prefs?.piUsdRate || 20.5
+  const usdRate = market?.piUsd ?? prefs?.piUsdRate ?? null
+  const piChange = market?.piChange24hPct
+  const btcQuote = market?.crypto?.find((c) => c.symbol === "BTC")
+  const ethQuote = market?.crypto?.find((c) => c.symbol === "ETH")
+  const aaplQuote = market?.stocks?.find((s) => s.symbol === "AAPL")
   const isPro = state.v3?.proMembership?.isPro
 
   const navItems = [
@@ -184,25 +190,40 @@ export function Header({ founderMode = false }: { founderMode?: boolean }) {
 
   return (
     <div className="sticky top-0 z-30">
-      {/* V8 Live Market Ticker */}
+      {/* Real-Time 30s Live Market Ticker */}
       <div className="bg-[#0B1A3A] text-white text-[11px] px-4 py-1 flex items-center justify-between gap-4 overflow-x-auto whitespace-nowrap border-b border-white/10">
         <div className="flex items-center gap-4 tabular-nums">
           <span className="font-semibold text-amber-400">
-            Pi: ${usdRate} USD <span className="text-emerald-400">▲ 2.5%</span>
+            Pi: {usdRate !== null ? `$${usdRate.toFixed(4)} USD` : "Feed unavailable"}{" "}
+            {piChange !== null && piChange !== undefined && (
+              <span className={piChange >= 0 ? "text-emerald-400" : "text-rose-400"}>
+                {piChange >= 0 ? "▲" : "▼"} {Math.abs(piChange).toFixed(2)}%
+              </span>
+            )}
           </span>
           <span>
-            Gold: {state.v3?.goldVault?.pricePerGramPi || 68} Pi/g <span className="text-emerald-400">▲ 1.2%</span>
+            Gold: {market?.goldPiPerGram !== null && market?.goldPiPerGram !== undefined ? `${market.goldPiPerGram} Pi/g` : market?.goldUsdPerGram ? `$${market.goldUsdPerGram}/g` : "—"}
           </span>
           <span>
-            AAPL: {state.v3?.stocks?.[0]?.pricePi || 250} Pi <span className="text-emerald-400">▲ 1.8%</span>
+            BTC: {btcQuote?.usdPrice ? `$${btcQuote.usdPrice.toLocaleString()}` : "—"}
           </span>
           <span className="hidden sm:inline">
-            BTC: 45,000 Pi <span className="text-emerald-400">▲ 3.1%</span>
+            ETH: {ethQuote?.usdPrice ? `$${ethQuote.usdPrice.toLocaleString()}` : "—"}
+          </span>
+          <span className="hidden md:inline">
+            AAPL: {aaplQuote?.usdPrice ? `$${aaplQuote.usdPrice.toFixed(2)}` : "—"}
           </span>
         </div>
-        <span className="hidden md:inline text-[10px] font-semibold text-emerald-300">
-          TEOS V10 COMPLETE · READY FOR MAINNET
-        </span>
+        <div className="flex items-center gap-2 shrink-0">
+          {isDemoMode && (
+            <Badge className="bg-amber-400 text-[#0B1A3A] font-extrabold text-[10px] py-0">
+              DEMO - NOT REAL MONEY
+            </Badge>
+          )}
+          <span className="hidden md:inline text-[10px] text-slate-300">
+            {market?.piSource || "Live Oracle"} · {market?.updatedAt ? new Date(market.updatedAt).toLocaleTimeString() : "Syncing..."}
+          </span>
+        </div>
       </div>
 
       <header className="h-14 bg-card/95 backdrop-blur border-b border-border px-3 lg:px-5 flex items-center justify-between gap-3">
@@ -310,7 +331,7 @@ export function Header({ founderMode = false }: { founderMode?: boolean }) {
                 />
                 <span className="text-xs font-semibold">Pi</span>
                 <span className="text-xs text-muted-foreground">
-                  = {((Number.parseFloat(quickSwapPi) || 0) * usdRate * 0.999).toFixed(2)} USDT
+                  = {usdRate !== null ? ((Number.parseFloat(quickSwapPi) || 0) * usdRate * 0.999).toFixed(2) : "0.00"} USDT
                 </span>
               </div>
               <Button size="sm" className="w-full h-9 bg-[#593B8B] text-white" onClick={handleQuickSwap}>
@@ -339,7 +360,7 @@ export function Header({ founderMode = false }: { founderMode?: boolean }) {
                 )}
               </span>
               <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
-                Lvl {prefs?.level || 1} · {prefs?.xp || 0} XP
+                {isDemoMode ? "DEMO" : `Lvl ${prefs?.level || 1}`}
               </Badge>
             </div>
           )}
@@ -349,16 +370,16 @@ export function Header({ founderMode = false }: { founderMode?: boolean }) {
               <Button
                 size="sm"
                 variant="outline"
-                className="h-9 text-xs font-semibold border-[#0B1A3A]"
+                className="min-h-10 text-xs font-semibold border-[#0B1A3A]"
                 onClick={() => {
                   enterDemoMode()
                   router.push("/client-dashboard")
                 }}
               >
                 <Play className="w-3 h-3 mr-1 fill-current" />
-                Try Demo
+                Try Demo as @demo_user
               </Button>
-              <Button asChild size="sm" className="h-9 text-xs bg-[#593B8B] text-white">
+              <Button asChild size="sm" className="min-h-10 text-xs bg-[#593B8B] text-white">
                 <Link href="/login">Login with Pi</Link>
               </Button>
             </>

@@ -4,14 +4,17 @@ import { useEffect, useMemo, useState } from "react"
 import { TeosPageShell } from "@/components/teos-page-shell"
 import { useAuth } from "@/contexts/auth-context"
 import { bankingStore, useBankingStore } from "@/lib/banking-store"
+import { useLiveMarket } from "@/hooks/use-live-market"
+import { TradingViewChart } from "@/components/charts/tradingview-chart"
+import { FinancialDisclaimer } from "@/components/financial-disclaimer"
+import { ExternalWithdrawButton } from "@/components/external-withdraw-dialog"
 import { ConfettiCelebration } from "@/components/confetti-celebration"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { ArrowUpDown, ArrowLeftRight, CheckCircle2, TrendingUp, Activity, BellRing, Trash2 } from "lucide-react"
-import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Cell, CartesianGrid } from "recharts"
+import { ArrowUpDown, ArrowLeftRight, CheckCircle2, BellRing, Trash2, AlertCircle } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 
 interface AutoLimitOrder {
@@ -23,66 +26,55 @@ interface AutoLimitOrder {
   createdAt: string
 }
 
-const SYMBOLS = ["PI", "USDT", "BTC", "ETH", "USD", "EUR"] as const
+const SYMBOLS = ["PI", "USDT", "BTC", "ETH", "SOL", "XRP"] as const
+const CHART_SYMBOLS = ["PI", "BTC", "ETH", "SOL", "GOLD"] as const
 
 export function ExchangeView() {
   const { isDemoMode } = useAuth()
   const state = useBankingStore()
   const { toast } = useToast()
+  const { market, telemetry, explorer } = useLiveMarket()
 
   const [fromSym, setFromSym] = useState<string>("PI")
   const [toSym, setToSym] = useState<string>("USDT")
+  const [chartSym, setChartSym] = useState<string>("PI")
   const [payAmount, setPayAmount] = useState<string>("10")
   const [showConfetti, setShowConfetti] = useState(false)
-  const [limitTargetInput, setLimitTargetInput] = useState("20.75")
+  const [limitTargetInput, setLimitTargetInput] = useState("1.50")
   const [limitAmountInput, setLimitAmountInput] = useState("15")
   const [limitOrders, setLimitOrders] = useState<AutoLimitOrder[]>([])
-  const [candles, setCandles] = useState(() =>
-    Array.from({ length: 14 }, (_, i) => {
-      const base = 20.1 + Math.sin(i * 0.6) * 0.45
-      return {
-        tick: `T-${14 - i}`,
-        price: Number(base.toFixed(2)),
-        up: i % 3 !== 0,
-      }
-    }),
-  )
 
-  // Mock live candlestick update every 3 seconds + evaluate queued Auto-Limit Orders
+  const livePiUsd = market?.piUsd ?? null
+
+  // Real live USD quote map from CoinGecko / Binance Public API (null when offline — never invented)
+  const priceUsdMap: Record<string, number | null> = useMemo(() => {
+    const getUsd = (sym: string) => market?.crypto.find((c) => c.symbol === sym)?.usdPrice ?? null
+    return {
+      PI: livePiUsd,
+      USDT: getUsd("USDT") ?? 1,
+      BTC: getUsd("BTC"),
+      ETH: getUsd("ETH"),
+      SOL: getUsd("SOL"),
+      XRP: getUsd("XRP"),
+    }
+  }, [market, livePiUsd])
+
+  // Evaluate Auto-Limit orders ONLY against real livePiUsd oracle price
   useEffect(() => {
-    const timer = setInterval(() => {
-      setCandles((prev) => {
-        const last = prev[prev.length - 1]?.price || 20.5
-        const delta = Number(((Math.random() - 0.48) * 0.32).toFixed(2))
-        const nextPrice = Math.max(18.5, Math.min(23.5, Number((last + delta).toFixed(2))))
-        return [
-          ...prev.slice(1),
-          {
-            tick: new Date().toLocaleTimeString([], { minute: "2-digit", second: "2-digit" }),
-            price: nextPrice,
-            up: delta >= 0,
-          },
-        ]
-      })
-    }, 3000)
-    return () => clearInterval(timer)
-  }, [])
-
-  const latestCandlePrice = candles[candles.length - 1]?.price || 20.5
-
-  useEffect(() => {
+    if (livePiUsd === null) return
     const matching = limitOrders.filter(
-      (ord) => ord.status === "Pending" && latestCandlePrice >= ord.targetPriceUsdt,
+      (ord) => ord.status === "Pending" && livePiUsd >= ord.targetPriceUsdt,
     )
     if (matching.length === 0) return
 
     matching.forEach((ord) => {
+      if (!isDemoMode && !telemetry?.integrations?.exchangeApiConfigured) return
       try {
         const rec = bankingStore.executeExchangeSwap("PI", "USDT", ord.amountPi)
         setShowConfetti(true)
         toast({
-          title: isDemoMode ? "Auto-Limit Demo Order Filled!" : "Auto-Limit Order Filled!",
-          description: `PI/USDT hit $${latestCandlePrice.toFixed(2)} (target $${ord.targetPriceUsdt.toFixed(2)}) -> swapped ${rec.fromAmount} PI → ${rec.toAmount} USDT`,
+          title: isDemoMode ? "Auto-Limit Demo Order Filled (Not Real Money)" : "Auto-Limit Order Filled!",
+          description: `Real PI/USDT oracle hit $${livePiUsd.toFixed(4)} >= $${ord.targetPriceUsdt.toFixed(2)} -> ${rec.fromAmount} PI → ${rec.toAmount} USDT`,
         })
       } catch (err: unknown) {
         toast({
@@ -95,53 +87,25 @@ export function ExchangeView() {
 
     setLimitOrders((prev) =>
       prev.map((ord) =>
-        ord.status === "Pending" && latestCandlePrice >= ord.targetPriceUsdt
+        ord.status === "Pending" && livePiUsd >= ord.targetPriceUsdt
           ? { ...ord, status: "Executed" }
           : ord,
       ),
     )
-  }, [latestCandlePrice, limitOrders, isDemoMode, toast])
-
-  const aiMarketSignal = useMemo(() => {
-    const prices = candles.map((c) => c.price)
-    const sma14 = prices.reduce((s, p) => s + p, 0) / Math.max(1, prices.length)
-    const recent5 = prices.slice(-5)
-    const sma5 = recent5.reduce((s, p) => s + p, 0) / Math.max(1, recent5.length)
-    let gains = 0
-    let losses = 0
-    for (let i = 1; i < prices.length; i++) {
-      const diff = prices[i] - prices[i - 1]
-      if (diff >= 0) gains += diff
-      else losses += Math.abs(diff)
-    }
-    const rs = losses === 0 ? 3 : gains / losses
-    const rsi = Math.round(100 - 100 / (1 + rs))
-    const bias =
-      sma5 > sma14 + 0.08 || rsi >= 62
-        ? "Take Profit"
-        : sma5 < sma14 - 0.08 || rsi <= 38
-          ? "Accumulate"
-          : "Neutral"
-    return { sma5: Number(sma5.toFixed(2)), sma14: Number(sma14.toFixed(2)), rsi, bias }
-  }, [candles])
-
-  const usdRate = state.v3.preferencesV10.piUsdRate || 20.5
-  const priceUsdMap: Record<string, number> = useMemo(
-    () => ({
-      PI: usdRate,
-      USDT: 1,
-      USD: 1,
-      EUR: 1.09,
-      BTC: 92250,
-      ETH: 3280,
-    }),
-    [usdRate],
-  )
+  }, [livePiUsd, limitOrders, isDemoMode, telemetry?.integrations?.exchangeApiConfigured, toast])
 
   const parsedPay = Number.parseFloat(payAmount) || 0
-  const unitRate = (priceUsdMap[fromSym] || usdRate) / (priceUsdMap[toSym] || 1)
+  const fromUsd = priceUsdMap[fromSym]
+  const toUsd = priceUsdMap[toSym]
+  const unitRate =
+    fromUsd !== null && fromUsd !== undefined && toUsd !== null && toUsd !== undefined && toUsd > 0
+      ? fromUsd / toUsd
+      : null
+
   const feePct = state.v3.proMembership.isPro ? 0.0005 : 0.001
-  const receiveVal = parsedPay * unitRate * (1 - feePct)
+  const receiveVal = unitRate !== null ? parsedPay * unitRate * (1 - feePct) : null
+  const realDexReady = Boolean(telemetry?.integrations?.exchangeApiConfigured)
+  const swapBlockedInReal = !isDemoMode && !realDexReady
 
   const handleFlip = () => {
     setFromSym(toSym)
@@ -153,19 +117,39 @@ export function ExchangeView() {
       toast({ title: "Select different currencies", variant: "destructive" })
       return
     }
+    if (swapBlockedInReal) {
+      toast({
+        title: "Real DEX Integration Coming Soon",
+        description: "Switch to Demo Mode to test instant swaps, or connect Binance/DEX API keys on server.",
+        variant: "destructive",
+      })
+      return
+    }
+    if (unitRate === null) {
+      toast({
+        title: "Live Oracle Rate Unavailable",
+        description: "Cannot settle swap without verified real CoinGecko/Binance price feed.",
+        variant: "destructive",
+      })
+      return
+    }
     try {
       const rec = bankingStore.executeExchangeSwap(fromSym, toSym, parsedPay)
       setShowConfetti(true)
       toast({
-        title: isDemoMode ? "Swap Demo Completed!" : "Pi Wallet Swap Completed!",
-        description: `${rec.fromAmount} ${rec.fromSymbol} → ${rec.toAmount} ${rec.toSymbol} (Status: ${rec.status})`,
+        title: isDemoMode ? "DEMO - NOT REAL MONEY: Swap Completed" : "Pi Wallet Swap Completed!",
+        description: `${rec.fromAmount} ${rec.fromSymbol} → ${rec.toAmount} ${rec.toSymbol}`,
       })
-    } catch (err: any) {
-      toast({ title: "Swap Failed", description: err.message, variant: "destructive" })
+    } catch (err: unknown) {
+      toast({
+        title: "Swap Failed",
+        description: err instanceof Error ? err.message : "Swap rejected.",
+        variant: "destructive",
+      })
     }
   }
 
-  const piWallet = state.wallets.find((w) => w.currency === "PI")
+  const piBal = isDemoMode ? state.wallets.find((w) => w.currency === "PI")?.availableBalance ?? 0 : explorer.balancePi ?? 0
 
   return (
     <TeosPageShell>
@@ -173,15 +157,25 @@ export function ExchangeView() {
       <div className="space-y-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-bold tracking-tight">TEOS Exchange — Pi to Crypto &amp; Fiat</h1>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-2xl font-bold tracking-tight">TEOS Exchange — Live Crypto Liquidity</h1>
               <Badge className="bg-emerald-600 text-white">Fee: {state.v3.proMembership.isPro ? "0.05% PRO" : "0.1%"}</Badge>
+              {isDemoMode ? (
+                <Badge className="bg-amber-400 text-[#0B1A3A] font-bold">DEMO - NOT REAL MONEY</Badge>
+              ) : (
+                <Badge variant="outline" className="border-amber-500/40 text-amber-700 dark:text-amber-300">
+                  {realDexReady ? "Live DEX Connected" : "Coming Soon - Real DEX Integration"}
+                </Badge>
+              )}
             </div>
             <p className="text-sm text-muted-foreground mt-1">
-              Instant swap between Pi, USDT, BTC, ETH, USD, and EUR · Balance: {piWallet?.availableBalance.toLocaleString()} π
+              Real CoinGecko &amp; Binance quotes · Balance: {piBal.toLocaleString()} π · Source: {market?.piSource || "Checking oracle..."}
             </p>
           </div>
-          {state.v3.preferencesV10.exchangePaused && <Badge variant="destructive">Exchange Temporarily Paused</Badge>}
+          <div className="flex items-center gap-2">
+            {state.v3.preferencesV10.exchangePaused && <Badge variant="destructive">Exchange Paused by Founder</Badge>}
+            <ExternalWithdrawButton defaultAsset={toSym} availableBalance={piBal} />
+          </div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -190,18 +184,27 @@ export function ExchangeView() {
             <CardHeader>
               <CardTitle className="text-base flex items-center gap-2">
                 <ArrowLeftRight className="w-4 h-4 text-[#593B8B]" />
-                Instant Pi Liquidity Swap
+                Instant Liquidity Swap
               </CardTitle>
               <CardDescription>
-                Rate: 1 {fromSym} = {unitRate >= 1 ? unitRate.toFixed(2) : unitRate.toFixed(6)} {toSym} · Fee: 0.1%
+                {unitRate !== null
+                  ? `Live Rate: 1 ${fromSym} = ${unitRate >= 1 ? unitRate.toFixed(4) : unitRate.toFixed(6)} ${toSym} · Fee: ${(feePct * 100).toFixed(2)}%`
+                  : "Live oracle quote unavailable for this pair right now"}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
+              {swapBlockedInReal && (
+                <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+                  <span>Real DEX cross-chain settlement is Coming Soon. Use Demo Mode to simulate swaps safely.</span>
+                </div>
+              )}
+
               {/* Box 1: You Pay */}
               <div className="rounded-xl border bg-muted/30 p-4 space-y-2">
                 <div className="flex items-center justify-between text-xs text-muted-foreground">
                   <span>You Pay</span>
-                  <span>Pi / Multi-Asset</span>
+                  <span>{fromUsd !== null && fromUsd !== undefined ? `$${fromUsd.toLocaleString()} USD` : "Oracle —"}</span>
                 </div>
                 <div className="flex items-center gap-3">
                   <Input
@@ -228,7 +231,7 @@ export function ExchangeView() {
               </div>
 
               <div className="flex justify-center -my-2">
-                <Button type="button" variant="outline" size="icon" className="rounded-full shadow-sm" onClick={handleFlip}>
+                <Button type="button" variant="outline" size="icon" className="rounded-full shadow-sm min-h-10 min-w-10" onClick={handleFlip}>
                   <ArrowUpDown className="w-4 h-4" />
                 </Button>
               </div>
@@ -237,11 +240,11 @@ export function ExchangeView() {
               <div className="rounded-xl border bg-muted/30 p-4 space-y-2">
                 <div className="flex items-center justify-between text-xs text-muted-foreground">
                   <span>You Receive</span>
-                  <span>Estimated Net Output</span>
+                  <span>{toUsd !== null && toUsd !== undefined ? `$${toUsd.toLocaleString()} USD` : "Oracle —"}</span>
                 </div>
                 <div className="flex items-center gap-3">
                   <div className="flex-1 h-12 rounded-md border bg-background px-3 flex items-center text-xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
-                    {receiveVal >= 1 ? receiveVal.toFixed(2) : receiveVal.toFixed(5)}
+                    {receiveVal !== null ? (receiveVal >= 1 ? receiveVal.toFixed(4) : receiveVal.toFixed(6)) : "—"}
                   </div>
                   <Select value={toSym} onValueChange={setToSym}>
                     <SelectTrigger className="w-32 h-12 font-semibold bg-background">
@@ -259,76 +262,49 @@ export function ExchangeView() {
               </div>
 
               <div className="rounded-lg bg-muted/40 px-3.5 py-2.5 text-xs flex items-center justify-between">
-                <span>1 Pi = {usdRate} USDT</span>
+                <span>1 Pi = {livePiUsd !== null ? `$${livePiUsd.toFixed(4)} USD` : "Oracle unavailable"}</span>
                 <span className="font-mono text-muted-foreground">Fee: {(parsedPay * feePct).toFixed(4)} {fromSym}</span>
               </div>
 
               <Button
                 className="w-full min-h-12 bg-[#593B8B] hover:bg-[#492e75] text-white font-semibold"
                 onClick={handleSwap}
-                disabled={state.v3.preferencesV10.exchangePaused}
+                disabled={state.v3.preferencesV10.exchangePaused || swapBlockedInReal || unitRate === null}
               >
-                {isDemoMode ? "Swap Demo" : "Swap with Pi Wallet"}
+                {swapBlockedInReal
+                  ? "Coming Soon - Real DEX Integration"
+                  : isDemoMode
+                    ? "Swap Demo (Not Real Money)"
+                    : "Swap with Pi Wallet"}
               </Button>
             </CardContent>
           </Card>
 
-          {/* Live Pi/USDT Candlestick Chart + AI Momentum Signal */}
+          {/* Official TradingView Lightweight Chart with Real API OHLCV */}
           <Card className="lg:col-span-7">
-            <CardHeader>
+            <CardHeader className="pb-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <CardTitle className="text-base flex items-center gap-2">
-                    <TrendingUp className="w-4 h-4 text-emerald-600" />
-                    Live PI / USDT Market Feed (3s Updates)
-                  </CardTitle>
-                  <CardDescription>Real-time candlestick momentum + AI SMA/RSI Signal</CardDescription>
+                  <CardTitle className="text-base">Real-Time Market Chart (TradingView Lightweight Charts)</CardTitle>
+                  <CardDescription>Real OHLCV bars from CoinGecko &amp; Binance Public API (zero random charts)</CardDescription>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge
-                    className={
-                      aiMarketSignal.bias === "Accumulate"
-                        ? "bg-emerald-600 text-white"
-                        : aiMarketSignal.bias === "Take Profit"
-                          ? "bg-amber-500 text-[#0B1A3A]"
-                          : "bg-slate-600 text-white"
-                    }
-                  >
-                    <Activity className="w-3 h-3 mr-1" />
-                    AI Signal: {aiMarketSignal.bias} (RSI {aiMarketSignal.rsi})
-                  </Badge>
-                  <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-mono">
-                    ${latestCandlePrice.toFixed(2)} USDT
-                  </Badge>
+                <div className="flex flex-wrap gap-1">
+                  {CHART_SYMBOLS.map((sym) => (
+                    <Button
+                      key={sym}
+                      size="sm"
+                      variant={chartSym === sym ? "default" : "outline"}
+                      className={`h-8 text-xs ${chartSym === sym ? "bg-[#593B8B] text-white" : ""}`}
+                      onClick={() => setChartSym(sym)}
+                    >
+                      {sym}
+                    </Button>
+                  ))}
                 </div>
               </div>
             </CardHeader>
-            <CardContent className="space-y-3">
-              <div className="h-56 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={candles}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                    <XAxis dataKey="tick" tick={{ fontSize: 11 }} />
-                    <YAxis domain={[18, 24]} tick={{ fontSize: 11 }} tickFormatter={(v) => `$${v}`} />
-                    <Tooltip formatter={(val: number) => [`$${val.toFixed(2)}`, "PI/USDT"]} />
-                    <Bar dataKey="price" radius={[4, 4, 0, 0]}>
-                      {candles.map((c, idx) => (
-                        <Cell key={idx} fill={c.up ? "#10B981" : "#EF4444"} />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-              <div className="rounded-lg border bg-muted/30 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="font-mono">SMA-5: ${aiMarketSignal.sma5} · SMA-14: ${aiMarketSignal.sma14}</span>
-                <span className="text-muted-foreground">
-                  {aiMarketSignal.bias === "Accumulate"
-                    ? "Short-term pullback below SMA-14 — favorable Pi accumulation zone."
-                    : aiMarketSignal.bias === "Take Profit"
-                      ? "Momentum above SMA-14 — consider setting an Auto-Limit swap below."
-                      : "Consolidating near equilibrium — watch trigger levels."}
-                </span>
-              </div>
+            <CardContent>
+              <TradingViewChart symbol={chartSym} height={285} title={`${chartSym}/USD Live Candlestick`} />
             </CardContent>
           </Card>
         </div>
@@ -338,10 +314,10 @@ export function ExchangeView() {
           <CardHeader className="pb-3">
             <CardTitle className="text-base flex items-center gap-2">
               <BellRing className="w-4 h-4 text-[#593B8B]" />
-              Auto-Limit Order Engine (Sell PI → USDT at Target Price)
+              Auto-Limit Order Engine (Evaluated vs Real Pi Price)
             </CardTitle>
             <CardDescription className="text-xs">
-              Queue an automatic Pi swap that triggers the moment the live 3s market price hits your target.
+              Triggers automatically if verified real Pi/USD price ({livePiUsd !== null ? `$${livePiUsd.toFixed(4)}` : "unavailable"}) reaches your target.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -350,10 +326,10 @@ export function ExchangeView() {
                 <label className="text-xs font-medium text-muted-foreground">Target PI/USDT ($)</label>
                 <Input
                   type="number"
-                  step="0.05"
+                  step="0.01"
                   value={limitTargetInput}
                   onChange={(e) => setLimitTargetInput(e.target.value)}
-                  className="w-36 h-10 tabular-nums"
+                  className="w-36 min-h-12 tabular-nums"
                 />
               </div>
               <div className="space-y-1">
@@ -363,11 +339,11 @@ export function ExchangeView() {
                   min="1"
                   value={limitAmountInput}
                   onChange={(e) => setLimitAmountInput(e.target.value)}
-                  className="w-36 h-10 tabular-nums"
+                  className="w-36 min-h-12 tabular-nums"
                 />
               </div>
               <Button
-                className="h-10 bg-[#593B8B] hover:bg-[#492e75] text-white font-semibold"
+                className="min-h-12 bg-[#593B8B] hover:bg-[#492e75] text-white font-semibold"
                 onClick={() => {
                   const target = Number.parseFloat(limitTargetInput)
                   const amount = Number.parseFloat(limitAmountInput)
@@ -388,7 +364,7 @@ export function ExchangeView() {
                   ])
                   toast({
                     title: "Auto-Limit Order Queued",
-                    description: `Will auto-swap ${amount} PI → USDT if live price reaches $${target.toFixed(2)}.`,
+                    description: `Watching real CoinGecko Pi price for target $${target.toFixed(2)}.`,
                   })
                 }}
               >
@@ -429,27 +405,35 @@ export function ExchangeView() {
         {/* Last 5 Swaps */}
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Recent Swaps (Last 5 Completed)</CardTitle>
+            <CardTitle className="text-base">Recent Swaps ({isDemoMode ? "Demo Mode" : "Real Mode"})</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2.5">
-            {state.v3.exchangeSwaps.slice(0, 5).map((sw) => (
-              <div key={sw.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-xs">
-                <div>
-                  <p className="font-semibold text-sm">
-                    {sw.fromAmount} {sw.fromSymbol} → {sw.toAmount} {sw.toSymbol}
-                  </p>
-                  <p className="text-muted-foreground">
-                    Rate: {sw.rate} · Fee: {sw.feePi} π · {new Date(sw.createdAt).toLocaleString()}
-                  </p>
+            {!isDemoMode ? (
+              <p className="text-xs text-muted-foreground py-4 text-center">
+                No settled real-mode DEX swaps yet — real cross-chain swap integration is Coming Soon.
+              </p>
+            ) : (
+              state.v3.exchangeSwaps.slice(0, 5).map((sw) => (
+                <div key={sw.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-xs">
+                  <div>
+                    <p className="font-semibold text-sm">
+                      {sw.fromAmount} {sw.fromSymbol} → {sw.toAmount} {sw.toSymbol}
+                    </p>
+                    <p className="text-muted-foreground">
+                      Rate: {sw.rate} · Fee: {sw.feePi} π · {new Date(sw.createdAt).toLocaleString()}
+                    </p>
+                  </div>
+                  <Badge className="bg-emerald-600 text-white">
+                    <CheckCircle2 className="w-3 h-3 mr-1" />
+                    {sw.status}
+                  </Badge>
                 </div>
-                <Badge className="bg-emerald-600 text-white">
-                  <CheckCircle2 className="w-3 h-3 mr-1" />
-                  {sw.status}
-                </Badge>
-              </div>
-            ))}
+              ))
+            )}
           </CardContent>
         </Card>
+
+        <FinancialDisclaimer />
       </div>
     </TeosPageShell>
   )

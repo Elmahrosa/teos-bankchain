@@ -2,7 +2,9 @@
 
 import { useState } from "react"
 import { TeosPageShell } from "@/components/teos-page-shell"
+import { useAuth } from "@/contexts/auth-context"
 import { bankingStore, useBankingStore } from "@/lib/banking-store"
+import { FinancialDisclaimer } from "@/components/financial-disclaimer"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -11,6 +13,7 @@ import { Users, TrendingUp, Copy } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 
 export function CopyTradingView() {
+  const { isDemoMode } = useAuth()
   const state = useBankingStore()
   const { toast } = useToast()
   const [allocMap, setAllocMap] = useState<Record<string, string>>({})
@@ -26,7 +29,8 @@ export function CopyTradingView() {
               <Copy className="w-6 h-6 text-[#593B8B]" />
               TEOS Copy Trading — Mirror Top Pioneer Whales
             </h1>
-            <Badge className="bg-emerald-600 text-white">Verified On-Chain ROI</Badge>
+            <Badge className="bg-emerald-600 text-white">Target Allocation Pools</Badge>
+            {isDemoMode && <Badge className="bg-amber-400 text-[#0B1A3A] font-bold">DEMO - NOT REAL MONEY</Badge>}
           </div>
           <p className="text-sm text-muted-foreground mt-1">
             Automatically mirror trades of top-performing Pioneers with one-tap Stop Copying anytime.
@@ -122,6 +126,8 @@ export function CopyTradingView() {
             )}
           </CardContent>
         </Card>
+
+        <FinancialDisclaimer />
       </div>
     </TeosPageShell>
   )

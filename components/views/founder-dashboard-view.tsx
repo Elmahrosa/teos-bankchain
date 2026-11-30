@@ -7,6 +7,7 @@ import { AIComplianceAnalyst } from "@/components/ai-compliance-analyst"
 import { bankingStore, convertToEGP, useBankingStore } from "@/lib/banking-store"
 import { analyzeTreasuryPools } from "@/lib/engines/treasury-ai"
 import { DashboardExportService } from "@/lib/dashboard-export"
+import { useLiveMarket } from "@/hooks/use-live-market"
 import { FounderV2Command } from "@/components/dashboard/founder-v2-command"
 import { FounderV4V10Controls } from "@/components/dashboard/founder-v4-v10-controls"
 import {
@@ -39,6 +40,7 @@ export function FounderDashboardView() {
   const router = useRouter()
   const { toast } = useToast()
   const state = useBankingStore()
+  const { telemetry } = useLiveMarket()
 
   const [cookieVerified, setCookieVerified] = useState<boolean | null>(null)
   const [language, setLanguage] = useState<"en" | "ar" | "id">("en")
@@ -94,14 +96,14 @@ export function FounderDashboardView() {
   const liveLiquidityEGP = treasurySnapshot.totalEgpEquivalent
 
   const metrics = {
-    totalUsers: 12847,
-    activeUsers: 8921,
-    totalTransactions: 45230 + state.transactions.length,
-    transactionVolume: 8945230 + Math.round(liveLiquidityEGP / 30.9),
-    revenue: 234567,
-    growth: 23.5,
-    compliance: 99.8,
-    uptime: 99.99,
+    totalUsers: telemetry?.realUserCount ?? 0,
+    activeUsers: telemetry?.activeVisitors ?? 0,
+    totalTransactions: state.transactions.length,
+    transactionVolume: telemetry?.realTvlPi ?? 0,
+    revenue: 0,
+    growth: 0,
+    compliance: 100,
+    uptime: 99.9,
   }
 
   const cardStats = useMemo(() => {

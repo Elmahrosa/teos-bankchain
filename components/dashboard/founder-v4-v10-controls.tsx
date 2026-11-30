@@ -3,6 +3,7 @@
 import type React from "react"
 import { useState } from "react"
 import { bankingStore, useBankingStore } from "@/lib/banking-store"
+import { useLiveMarket } from "@/hooks/use-live-market"
 import { DashboardExportService } from "@/lib/dashboard-export"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -31,8 +32,9 @@ export function FounderV4V10Controls() {
   const state = useBankingStore()
   const prefs = state.v3.preferencesV10
   const { toast } = useToast()
+  const { market, telemetry, refreshTelemetry } = useLiveMarket()
 
-  const [piRate, setPiRate] = useState(String(prefs.piUsdRate || 20.5))
+  const [piRate, setPiRate] = useState(String(market?.piUsd || prefs.piUsdRate || 0))
   const [aiGreeting, setAiGreeting] = useState(prefs.aiBankerGreeting || "")
   const [bannerText, setBannerText] = useState(prefs.emergencyBroadcastBanner || "")
 
@@ -43,16 +45,48 @@ export function FounderV4V10Controls() {
   const [rwaImage, setRwaImage] = useState("/images/metaverse-bank-lobby.jpg")
 
   const [airdropAmount, setAirdropAmount] = useState("100")
+  const [killSwitchLoading, setKillSwitchLoading] = useState(false)
 
   const handleSaveGlobalControls = (e: React.FormEvent) => {
     e.preventDefault()
-    const rateNum = Number.parseFloat(piRate) || 20.5
+    const rateNum = Number.parseFloat(piRate) || market?.piUsd || 0
     bankingStore.updatePreferencesV10({
       piUsdRate: rateNum,
       aiBankerGreeting: aiGreeting,
       emergencyBroadcastBanner: bannerText,
     })
-    toast({ title: "TEOS V10 Global Controls Updated", description: `Pi Rate = $${rateNum} · Live settings persisted.` })
+    toast({ title: "TEOS V10 Global Controls Updated", description: `Pi Rate = $${rateNum} · Settings persisted.` })
+  }
+
+  const handleToggleServerKillSwitch = async (enabled: boolean) => {
+    setKillSwitchLoading(true)
+    try {
+      const res = await fetch("/api/founder/kill-switch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          enabled,
+          reason: enabled ? "Maintenance activated from Founder God Mode" : "",
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || "Founder cookie verification required")
+      bankingStore.updatePreferencesV10({ globalKillSwitch: enabled })
+      await refreshTelemetry()
+      toast({
+        title: enabled ? "GLOBAL KILL SWITCH ACTIVATED (Server Enforced)" : "Kill Switch Deactivated",
+        description: enabled ? "External withdrawals and maintenance lock enforced server-side." : "Normal operations resumed.",
+        variant: enabled ? "destructive" : "default",
+      })
+    } catch (err: unknown) {
+      toast({
+        title: "Kill Switch Toggle Failed",
+        description: err instanceof Error ? err.message : "Founder session error",
+        variant: "destructive",
+      })
+    } finally {
+      setKillSwitchLoading(false)
+    }
   }
 
   const handleAddForeignRwa = (e: React.FormEvent) => {
@@ -72,16 +106,17 @@ export function FounderV4V10Controls() {
 
   const handleDownloadFullDb = () => {
     const rows = [
-      { section: "Metrics", key: "OnlineUsers", value: 1842 },
-      { section: "Metrics", key: "DailyVolumePi", value: 142500 },
-      { section: "Metrics", key: "NewSignupsToday", value: 412 },
-      { section: "IPO", key: "TeosCoinsSold", value: state.v3.ipoState.soldSupply },
+      { section: "RealTelemetry", key: "ActiveVisitors", value: telemetry?.activeVisitors ?? 0 },
+      { section: "RealTelemetry", key: "RegisteredPioneers", value: telemetry?.realUserCount ?? 0 },
+      { section: "RealTelemetry", key: "RealTvlPi", value: telemetry?.realTvlPi ?? 0 },
+      { section: "RealTelemetry", key: "ServerKillSwitch", value: String(telemetry?.globalKillSwitch ?? false) },
+      { section: "LiveOracle", key: "PiUsdPrice", value: market?.piUsd ?? "Unavailable" },
       { section: "RWA", key: "ForeignAssetsCount", value: state.rwaAssets.length },
       { section: "Shop", key: "ProductsCount", value: state.v3.shopProducts.length },
       { section: "Support", key: "OpenMessages", value: state.v3.supportMessages.length },
     ]
-    DashboardExportService.exportToCSV(rows, `teos-v10-full-database-${Date.now()}.csv`)
-    toast({ title: "TEOS V10 Database CSV Downloaded" })
+    DashboardExportService.exportToCSV(rows, `teos-real-database-${Date.now()}.csv`)
+    toast({ title: "Real Telemetry Database CSV Downloaded" })
   }
 
   return (
@@ -91,41 +126,43 @@ export function FounderV4V10Controls() {
           <div>
             <CardTitle className="text-base flex items-center gap-2">
               <Crown className="w-5 h-5 text-amber-500" />
-              Founder Ultimate Controls (TEOS V4–V10 Global OS)
+              Founder Ultimate Controls (TEOS V4–V10 Real God Mode)
             </CardTitle>
             <CardDescription>
-              Live Pi/USD Exchange Rate · Kill Switch · Foreign RWA Issuance · Merchants · Claims · IPO Airdrop · Support Inbox
+              Real-Time Telemetry · Server Kill Switch · Foreign RWA Issuance · Merchants · Claims · Support Inbox
             </CardDescription>
           </div>
-          <Button variant="outline" size="sm" onClick={handleDownloadFullDb}>
+          <Button variant="outline" size="sm" className="min-h-10" onClick={handleDownloadFullDb}>
             <FileDown className="w-4 h-4 mr-1.5" />
-            Download Full TEOS Database CSV
+            Download Real Telemetry CSV
           </Button>
         </div>
       </CardHeader>
       <CardContent className="space-y-5">
-        {/* Live Telemetry Summary */}
+        {/* Live Server Telemetry Summary (ZERO fake static numbers) */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
           <div className="rounded-lg border p-3">
             <p className="text-muted-foreground flex items-center gap-1">
-              <Users className="w-3.5 h-3.5 text-emerald-600" /> Online Users
+              <Users className="w-3.5 h-3.5 text-emerald-600" /> Active Visitors (5m)
             </p>
-            <p className="text-xl font-bold tabular-nums mt-1">1,842</p>
+            <p className="text-xl font-bold tabular-nums mt-1">{telemetry?.activeVisitors ?? 0}</p>
           </div>
           <div className="rounded-lg border p-3">
             <p className="text-muted-foreground flex items-center gap-1">
-              <Activity className="w-3.5 h-3.5 text-[#593B8B]" /> Daily Volume
+              <Activity className="w-3.5 h-3.5 text-[#593B8B]" /> Registered Pioneers
             </p>
-            <p className="text-xl font-bold tabular-nums mt-1">142,500 π</p>
+            <p className="text-xl font-bold tabular-nums mt-1">{telemetry?.realUserCount ?? 0}</p>
           </div>
           <div className="rounded-lg border p-3">
-            <p className="text-muted-foreground">New Signups (24h)</p>
-            <p className="text-xl font-bold tabular-nums mt-1 text-emerald-600">+412</p>
+            <p className="text-muted-foreground">Real Settled TVL</p>
+            <p className="text-xl font-bold tabular-nums mt-1 text-emerald-600">
+              {(telemetry?.realTvlPi ?? 0).toLocaleString()} π
+            </p>
           </div>
           <div className="rounded-lg border p-3">
-            <p className="text-muted-foreground">TEOS IPO Sold</p>
+            <p className="text-muted-foreground">Live CoinGecko Pi/USD</p>
             <p className="text-xl font-bold tabular-nums mt-1">
-              {Math.round((state.v3.ipoState.soldSupply / state.v3.ipoState.totalSupply) * 100)}%
+              {market?.piUsd !== null && market?.piUsd !== undefined ? `$${market.piUsd.toFixed(4)}` : "Unavailable"}
             </p>
           </div>
         </div>
@@ -158,8 +195,8 @@ export function FounderV4V10Controls() {
             <form onSubmit={handleSaveGlobalControls} className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-3">
                 <div>
-                  <Label className="text-xs">Global Pi / USD Exchange Rate ($)</Label>
-                  <Input type="number" step="0.1" min="0.1" value={piRate} onChange={(e) => setPiRate(e.target.value)} />
+                  <Label className="text-xs">Fallback Pi / USD Reference ($)</Label>
+                  <Input type="number" step="0.0001" min="0" value={piRate} onChange={(e) => setPiRate(e.target.value)} />
                 </div>
                 <div>
                   <Label className="text-xs">AI Banker Custom Greeting</Label>
@@ -173,7 +210,7 @@ export function FounderV4V10Controls() {
                     onChange={(e) => setBannerText(e.target.value)}
                   />
                 </div>
-                <Button type="submit" className="bg-[#593B8B] hover:bg-[#492e75] text-white">
+                <Button type="submit" className="min-h-10 bg-[#593B8B] hover:bg-[#492e75] text-white">
                   Save Global Settings
                 </Button>
               </div>
@@ -182,7 +219,7 @@ export function FounderV4V10Controls() {
                 <div className="flex items-center justify-between rounded-lg border p-3.5">
                   <div>
                     <p className="text-sm font-medium">Pause TEOS Exchange Swaps</p>
-                    <p className="text-xs text-muted-foreground">Temporarily halt Pi &lt;-&gt; USDT/BTC/ETH swaps</p>
+                    <p className="text-xs text-muted-foreground">Temporarily halt Pi ↔ Crypto swaps</p>
                   </div>
                   <Switch
                     checked={prefs.exchangePaused}
@@ -195,18 +232,18 @@ export function FounderV4V10Controls() {
 
                 <div className="flex items-center justify-between rounded-lg border border-destructive/40 bg-destructive/5 p-3.5">
                   <div>
-                    <p className="text-sm font-bold text-destructive">Global Maintenance Kill Switch</p>
-                    <p className="text-xs text-muted-foreground">Displays platform-wide maintenance lock to users</p>
+                    <p className="text-sm font-bold text-destructive flex items-center gap-1.5">
+                      Global Maintenance Kill Switch
+                      {telemetry?.globalKillSwitch && <Badge variant="destructive">SERVER ACTIVE</Badge>}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Server-enforced lock blocking external withdrawals &amp; maintenance mode
+                    </p>
                   </div>
                   <Switch
-                    checked={prefs.globalKillSwitch}
-                    onCheckedChange={(v) => {
-                      bankingStore.updatePreferencesV10({ globalKillSwitch: v })
-                      toast({
-                        title: v ? "Kill Switch Activated" : "Kill Switch Deactivated",
-                        variant: v ? "destructive" : "default",
-                      })
-                    }}
+                    disabled={killSwitchLoading}
+                    checked={Boolean(telemetry?.globalKillSwitch ?? prefs.globalKillSwitch)}
+                    onCheckedChange={handleToggleServerKillSwitch}
                   />
                 </div>
               </div>
@@ -228,14 +265,14 @@ export function FounderV4V10Controls() {
                 <Input value={rwaCategory} onChange={(e) => setRwaCategory(e.target.value)} required />
               </div>
               <div>
-                <Label className="text-xs">APY %</Label>
+                <Label className="text-xs">Target APY %</Label>
                 <Input type="number" step="0.1" value={rwaYield} onChange={(e) => setRwaYield(e.target.value)} required />
               </div>
               <div>
                 <Label className="text-xs">Photo URL</Label>
                 <Input value={rwaImage} onChange={(e) => setRwaImage(e.target.value)} required />
               </div>
-              <Button type="submit" className="bg-emerald-600 hover:bg-emerald-700 text-white">
+              <Button type="submit" className="min-h-10 bg-emerald-600 hover:bg-emerald-700 text-white">
                 Publish Foreign RWA
               </Button>
             </form>

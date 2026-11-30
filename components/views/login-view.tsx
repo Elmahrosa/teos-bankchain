@@ -183,10 +183,10 @@ function LoginFormContent() {
                   className="w-full min-h-12 text-sm font-bold rounded-xl bg-white hover:bg-slate-50 text-[#0B1A3A] border-2 border-[#0B1A3A] dark:bg-slate-900 dark:text-white dark:border-amber-400"
                 >
                   <Play className="w-4 h-4 mr-2 fill-current" />
-                  Try Demo Mode - Explore TEOS Without Pi
+                  Try Demo as @demo_user
                 </Button>
                 <p className="text-[11px] text-center text-muted-foreground">
-                  Demo Mode uses fake Pi balance (1,250.8 Pi) for testing. No real Pi will be moved.
+                  DEMO - NOT REAL MONEY: Uses simulated sandbox Pi balance for testing. Connect Real Pi Wallet above for live Mainnet funds.
                 </p>
               </div>
 

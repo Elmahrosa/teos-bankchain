@@ -296,17 +296,18 @@ export function AppShell({
       <div className="flex-1 flex flex-col min-w-0 lg:pl-64 pb-20 lg:pb-0">
         <Header founderMode={effectiveFounder} />
 
-        {/* Yellow Demo Mode Banner */}
+        {/* Demo Sandbox Banner — Explicitly Labeled */}
         {isDemoMode && (
           <div className="bg-amber-400/95 text-[#0B1A3A] border-b border-amber-600/30 px-4 py-2 text-xs font-semibold flex flex-wrap items-center justify-center gap-3">
+            <Badge className="bg-[#0B1A3A] text-amber-300 font-bold text-[10px]">DEMO - NOT REAL MONEY</Badge>
             <span>
-              You are in DEMO MODE — Fake Pi Balance {(piWallet?.availableBalance ?? 1250.8).toLocaleString()} Pi — Real Pi is NOT used
+              Simulated Sandbox Balance ({(piWallet?.availableBalance ?? 0).toLocaleString()} π) — Connect Real Pi Wallet in Pi Browser for live Mainnet funds.
             </span>
             <div className="flex items-center gap-2">
               <Button
                 size="sm"
                 variant="outline"
-                className="h-7 px-2.5 text-[11px] bg-white text-[#0B1A3A] border-[#0B1A3A]"
+                className="h-8 px-2.5 text-[11px] bg-white text-[#0B1A3A] border-[#0B1A3A]"
                 onClick={() => {
                   exitDemoMode()
                   router.push("/")
@@ -316,13 +317,13 @@ export function AppShell({
               </Button>
               <Button
                 size="sm"
-                className="h-7 px-2.5 text-[11px] bg-[#593B8B] text-white"
+                className="h-8 px-2.5 text-[11px] bg-[#593B8B] text-white"
                 onClick={() => {
                   exitDemoMode()
                   router.push("/login")
                 }}
               >
-                Login with Real Pi
+                Connect Real Pi Wallet
               </Button>
             </div>
           </div>

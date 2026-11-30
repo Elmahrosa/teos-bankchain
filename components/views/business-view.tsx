@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation"
 import { useAuth } from "@/contexts/auth-context"
 import { AppShell } from "@/components/app-shell"
 import { bankingStore, useBankingStore, type BusinessInvoice } from "@/lib/banking-store"
+import { downloadBusinessInvoicePdf } from "@/lib/pdf-export"
 import { ConfettiCelebration, QrSvg } from "@/components/confetti-celebration"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -34,7 +35,7 @@ import {
 import { useToast } from "@/hooks/use-toast"
 
 export function BusinessView() {
-  const { isAuthenticated, isLoading, user } = useAuth()
+  const { isAuthenticated, isLoading, isDemoMode, user } = useAuth()
   const router = useRouter()
   const { toast } = useToast()
   const state = useBankingStore()
@@ -655,6 +656,25 @@ export function BusinessView() {
                           Mark Paid
                         </Button>
                       )}
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-8 text-xs"
+                        onClick={() => {
+                          downloadBusinessInvoicePdf({
+                            invoiceNumber: inv.invoiceNumber,
+                            merchantHandle: biz.merchantPiUsername.replace(/^@/, ""),
+                            customerHandle: inv.clientPiUsername,
+                            description: inv.description,
+                            amountPi: inv.amountPi,
+                            isDemoMode,
+                          })
+                          toast({ title: `PDF Invoice ${inv.invoiceNumber} Downloaded` })
+                        }}
+                      >
+                        <Download className="w-3.5 h-3.5 mr-1" />
+                        PDF
+                      </Button>
                       <Button
                         size="sm"
                         variant="ghost"

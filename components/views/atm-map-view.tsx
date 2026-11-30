@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { TeosPageShell } from "@/components/teos-page-shell"
+import { useLiveMarket } from "@/hooks/use-live-market"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -34,6 +35,8 @@ const LOCATIONS: AtmLocation[] = [
 
 export function AtmMapView() {
   const { toast } = useToast()
+  const { telemetry } = useLiveMarket()
+  const mapsLive = Boolean(telemetry?.integrations?.mapsApiConfigured)
   const [filterCat, setFilterCat] = useState<"All" | "ATM" | "Merchant" | "Exchange">("All")
   const [searchCity, setSearchCity] = useState("")
   const [selected, setSelected] = useState<AtmLocation>(LOCATIONS[0])
@@ -57,7 +60,9 @@ export function AtmMapView() {
                 <MapPin className="w-6 h-6 text-[#593B8B]" />
                 TEOS Global ATM &amp; Partner Locator
               </h1>
-              <Badge className="bg-emerald-600 text-white">{LOCATIONS.length} Verified Hubs</Badge>
+              <Badge className={mapsLive ? "bg-emerald-600 text-white" : "bg-amber-400 text-[#0B1A3A] font-bold"}>
+                {mapsLive ? "Google Maps Live" : `${LOCATIONS.length} Directory Hubs · Connect GOOGLE_MAPS_API_KEY`}
+              </Badge>
             </div>
             <p className="text-sm text-muted-foreground mt-1">
               Locate Pi Cash-Out ATMs, Physical Merchants, and Foreign Exchange desks worldwide.

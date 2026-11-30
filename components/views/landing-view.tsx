@@ -7,6 +7,7 @@ import { motion } from "motion/react"
 import { useTheme } from "next-themes"
 import { useAuth } from "@/contexts/auth-context"
 import { useBankingStore } from "@/lib/banking-store"
+import { useLiveMarket } from "@/hooks/use-live-market"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -14,6 +15,7 @@ import { Input } from "@/components/ui/input"
 import { SiteFooter } from "@/components/site-footer"
 import { LiveActivityFeed } from "@/components/live-activity-feed"
 import { PiConverterWidget } from "@/components/pi-converter-widget"
+import { FinancialDisclaimer } from "@/components/financial-disclaimer"
 import {
   Building2,
   ShieldCheck,
@@ -54,6 +56,7 @@ export function LandingView() {
   const router = useRouter()
   const { enterDemoMode, isAuthenticated } = useAuth()
   const state = useBankingStore()
+  const { market, telemetry } = useLiveMarket()
   const { resolvedTheme, setTheme } = useTheme()
   const [mounted, setMounted] = useState(false)
   const [searchQuery, setSearchQuery] = useState("")
@@ -85,30 +88,41 @@ export function LandingView() {
     else router.push("/client-dashboard")
   }
 
-  const piBal = state.wallets.find((w) => w.currency === "PI")?.balance || 1250.8
-  const usdRate = state.v3?.preferencesV10?.piUsdRate || 20.5
+  const piUsd = market?.piUsd ?? null
+  const piChange = market?.piChange24hPct ?? null
+  const btcQuote = market?.crypto?.find((c) => c.symbol === "BTC")
+  const aaplQuote = market?.stocks?.find((s) => s.symbol === "AAPL")
+  const realUsers = telemetry?.realUserCount ?? 0
+  const realCountries = telemetry?.realCountryCount ?? 0
+  const realTvl = telemetry?.realTvlPi ?? 0
+  const onlineNow = telemetry?.activeVisitors ?? 0
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
-      {/* Top Scrolling Ticker Bar */}
+      {/* Live Market Ticker Bar */}
       <div className="bg-[#0B1A3A] text-white text-xs py-1.5 px-4 overflow-hidden border-b border-white/10">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-4 tabular-nums">
             <span className="font-semibold text-amber-400">
-              Pi: ${usdRate} USD <span className="text-emerald-400">▲ 2.5%</span>
+              Pi: {piUsd !== null ? `$${piUsd.toFixed(4)} USD` : "Fetching Pi price..."}{" "}
+              {piChange !== null && (
+                <span className={piChange >= 0 ? "text-emerald-400" : "text-rose-400"}>
+                  {piChange >= 0 ? "▲" : "▼"} {Math.abs(piChange).toFixed(2)}%
+                </span>
+              )}
             </span>
             <span>
-              Gold: {state.v3?.goldVault?.pricePerGramPi || 68} Pi/g <span className="text-emerald-400">▲ 1.2%</span>
+              Gold: {market?.goldUsdPerGram ? `$${market.goldUsdPerGram}/g` : "—"}
             </span>
             <span>
-              AAPL: 250 Pi <span className="text-rose-400">▼ 0.5%</span>
+              AAPL: {aaplQuote?.usdPrice ? `$${aaplQuote.usdPrice.toFixed(2)}` : "—"}
             </span>
             <span>
-              BTC: 45,000 Pi <span className="text-emerald-400">▲ 3.1%</span>
+              BTC: {btcQuote?.usdPrice ? `$${btcQuote.usdPrice.toLocaleString()}` : "—"}
             </span>
           </div>
           <Badge className="bg-emerald-600/30 text-emerald-300 border-emerald-400/40 text-[10px]">
-            TEOS V10 COMPLETE · READY FOR MAINNET
+            {market?.piSource || "Live Oracle"} · {market?.updatedAt ? new Date(market.updatedAt).toLocaleTimeString() : "Syncing"}
           </Badge>
         </div>
       </div>
@@ -227,15 +241,17 @@ export function LandingView() {
               </div>
 
               <h1 className="text-3xl sm:text-5xl font-bold tracking-tight leading-tight">
-                The Bank of the <span className="text-amber-400">Pi Economy</span>. Trusted by 100,000+ Pioneers in 50 Countries.
+                The Bank of the <span className="text-amber-400">Pi Economy</span>. Trusted by{" "}
+                <span className="tabular-nums">{realUsers}</span> Pioneers in{" "}
+                <span className="tabular-nums">{realCountries}</span> Countries.
               </h1>
 
               <p className="text-base sm:text-lg text-slate-200 leading-relaxed max-w-2xl">
-                Trade Foreign Real-World Assets (Napa Valley, Upper Egypt Gold, Nile Solar, Dubai Marina), Swap Pi, Shop,
-                Book Travel, Trade Stocks, Stake up to 22% APY, and vote in the TEOS DAO — 100% secured by Pi Network.
+                Trade Foreign Real-World Assets (Napa Valley, Upper Egypt Gold, Nile Solar, Dubai Marina), Swap Crypto,
+                Trade Stocks, Stake with Smart Contracts, and vote in the TEOS DAO — secured by Pi Network SDK.
               </p>
 
-              {/* Hero CTAs: Login with Pi Wallet + Try Demo side-by-side / stacked on mobile */}
+              {/* Hero CTAs: Login with Pi Wallet + Try Demo as @demo_user */}
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2">
                 <Button
                   asChild
@@ -255,7 +271,7 @@ export function LandingView() {
                   className="min-h-12 h-12 px-7 text-base font-bold bg-white hover:bg-slate-100 text-[#0B1A3A] border-2 border-[#0B1A3A]"
                 >
                   <Play className="w-4 h-4 mr-2 fill-current" />
-                  Try Demo - No Login Needed
+                  Try Demo as @demo_user
                 </Button>
               </div>
 
@@ -289,34 +305,35 @@ export function LandingView() {
               </form>
             </motion.div>
 
-            {/* Right Hero Card: Portfolio Overview & Global Stats */}
+            {/* Right Hero Card: Real Live Telemetry & Market Oracle */}
             <div className="lg:col-span-5 space-y-4">
               <Card className="bg-white/10 backdrop-blur border-white/20 text-white">
                 <CardHeader className="pb-2">
-                  <div className="flex items-center justify-between">
-                    <CardTitle className="text-base">TEOS Global Portfolio Preview</CardTitle>
-                    <Badge className="bg-emerald-500 text-white text-xs">10M Pi TVL</Badge>
+                  <div className="flex items-center justify-between gap-2">
+                    <CardTitle className="text-base">Live Pi Market &amp; Platform Telemetry</CardTitle>
+                    <Badge className="bg-emerald-500 text-white text-xs tabular-nums">{onlineNow} Online</Badge>
                   </div>
                   <CardDescription className="text-slate-200 text-xs">
-                    Live demo balance ready to explore with zero risk
+                    Real data from {market?.piSource || "Market API"} &amp; TEOS Database
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="rounded-xl bg-black/30 p-4 border border-white/10">
-                    <p className="text-xs text-slate-300">Sample Pioneer Net Worth</p>
+                    <p className="text-xs text-slate-300">Live Pi Network Price</p>
                     <p className="text-3xl font-bold tabular-nums mt-1 text-amber-400">
-                      {piBal.toLocaleString()} π
+                      {piUsd !== null ? `$${piUsd.toFixed(4)} USD` : "No feed yet"}
                     </p>
                     <p className="text-xs text-slate-300 mt-1">
-                      ≈ ${(piBal * usdRate).toLocaleString()} USD · Rp {Math.round(piBal * 314159).toLocaleString()} IDR
+                      24h Change:{" "}
+                      {piChange !== null ? `${piChange >= 0 ? "+" : ""}${piChange.toFixed(2)}%` : "Unavailable"} · Source: {market?.piSource || "Oracle"}
                     </p>
                   </div>
                   <div className="grid grid-cols-2 gap-3 text-xs">
                     {[
-                      { label: "Total Pi Locked", value: "10,000,000 π" },
-                      { label: "Countries Active", value: "50 Countries" },
-                      { label: "Global Pioneers", value: "100,000+" },
-                      { label: "Cross-Border Speed", value: "< 2.4 sec" },
+                      { label: "Settled Pi TVL (DB)", value: `${realTvl.toLocaleString()} π` },
+                      { label: "Countries Active", value: `${realCountries}` },
+                      { label: "Verified Pioneers", value: `${realUsers}` },
+                      { label: "Gold Price (PAXG)", value: market?.goldUsdPerGram ? `$${market.goldUsdPerGram}/g` : "—" },
                     ].map((stat) => (
                       <div key={stat.label} className="rounded-lg bg-white/10 p-3 border border-white/10">
                         <p className="text-slate-300">{stat.label}</p>
@@ -324,10 +341,17 @@ export function LandingView() {
                       </div>
                     ))}
                   </div>
+                  <p className="text-[11px] text-slate-300 leading-snug">
+                    TEOS is not a bank. Pi is not fiat. Connect Pi Wallet for real funds or launch Demo Mode (not real money).
+                  </p>
                 </CardContent>
               </Card>
             </div>
           </div>
+        </section>
+
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+          <FinancialDisclaimer />
         </section>
 
         {/* Live Feed + Pi Converter */}

@@ -4,6 +4,9 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { useAuth } from "@/contexts/auth-context"
 import { bankingStore, useBankingStore } from "@/lib/banking-store"
+import { useLiveMarket } from "@/hooks/use-live-market"
+import { FinancialDisclaimer } from "@/components/financial-disclaimer"
+import { ExternalWithdrawButton } from "@/components/external-withdraw-dialog"
 import { AssetsChartJsPie } from "@/components/dashboard/assets-chartjs-pie"
 import { LiveActivityFeed } from "@/components/live-activity-feed"
 import { renderQrSvgString } from "@/lib/qr-svg"
@@ -32,6 +35,10 @@ import {
   SlidersHorizontal,
   CheckCircle2,
   AlertCircle,
+  ExternalLink,
+  Copy,
+  Brain,
+  Terminal,
 } from "lucide-react"
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { useToast } from "@/hooks/use-toast"
@@ -53,19 +60,46 @@ interface CopilotAuditResult {
   actions: CopilotAction[]
 }
 
+interface SuperIntelVote {
+  agent: string
+  vote: "APPROVE" | "FLAG" | "ABSTAIN"
+  confidencePct: number
+  reason: string
+}
+
+interface SuperIntelCommand {
+  actionType: "transfer_pi" | "stake_pi" | "buy_rwa" | "swap_pi"
+  targetId: string
+  amount: number
+  label: string
+}
+
+interface SuperIntelResult {
+  consensusDecision: "APPROVED" | "CAUTION" | "BLOCKED"
+  fraudScore: number
+  recommendedStakingApyDeltaPct: number
+  autoRebalanceSuggestion: string
+  treasuryActionLog: string
+  agentVotes: SuperIntelVote[]
+  parsedCommands: SuperIntelCommand[]
+  evaluatedAt: string
+}
+
 export function DashboardV5ToV8Modules({
   onOpenSend,
 }: {
   onOpenSend: () => void
 }) {
   const router = useRouter()
-  const { isDemoMode, user } = useAuth()
+  const { isAuthenticated, isDemoMode, user, enterDemoMode } = useAuth()
   const state = useBankingStore()
   const { toast } = useToast()
+  const { market, explorer, explorerLoading, refreshExplorer } = useLiveMarket()
 
   const [hideBal, setHideBal] = useState(false)
   const [txFilter, setTxFilter] = useState<"All" | "Sent" | "Received" | "RWA" | "Staking">("All")
   const [offlineQrOpen, setOfflineQrOpen] = useState(false)
+  const [receiveQrOpen, setReceiveQrOpen] = useState(false)
   const [newGoalTitle, setNewGoalTitle] = useState("")
   const [newGoalTarget, setNewGoalTarget] = useState("")
   const [goalAddAmount, setGoalAddAmount] = useState<Record<string, string>>({})
@@ -81,29 +115,51 @@ export function DashboardV5ToV8Modules({
   const [rebalanceAmountPi, setRebalanceAmountPi] = useState("30")
   const [rebalanceProfile, setRebalanceProfile] = useState<"conservative" | "balanced" | "growth">("balanced")
 
-  const piBal = state.wallets.find((w) => w.currency === "PI")?.availableBalance ?? 1250.8
-  const usdRate = state.v3?.preferencesV10?.piUsdRate || 20.5
-  const usdVal = piBal * usdRate
-  const idrVal = piBal * 314159
+  // 5-Agent Super Intelligence Council + Natural Language Banking
+  const [nlCommand, setNlCommand] = useState("Send 10 Pi to @cairo_pioneer and stake 50 Pi")
+  const [superIntelLoading, setSuperIntelLoading] = useState(false)
+  const [superIntelError, setSuperIntelError] = useState<string | null>(null)
+  const [superIntelResult, setSuperIntelResult] = useState<SuperIntelResult | null>(null)
 
-  const rwaValuePi = state.rwaAssets.reduce((s, a) => s + a.userTokensOwned * a.pricePerTokenPi, 0)
-  const rwaAnnualYieldPi = state.rwaAssets.reduce(
-    (s, a) => s + (a.userTokensOwned * a.pricePerTokenPi * a.annualYieldPct) / 100,
-    0,
-  )
-  const activeStakes = (state.v3?.stakingPositions || []).filter((s) => s.status === "active")
+  const demoPiBal = state.wallets.find((w) => w.currency === "PI")?.availableBalance ?? 0
+  const piBal = !isAuthenticated
+    ? 0
+    : isDemoMode
+      ? demoPiBal
+      : explorer.balancePi !== null
+        ? explorer.balancePi
+        : 0
+
+  const livePiUsd = market?.piUsd ?? null
+  const usdVal = livePiUsd !== null ? piBal * livePiUsd : null
+
+  const rwaValuePi = isDemoMode ? state.rwaAssets.reduce((s, a) => s + a.userTokensOwned * a.pricePerTokenPi, 0) : 0
+  const rwaAnnualYieldPi = isDemoMode
+    ? state.rwaAssets.reduce((s, a) => s + (a.userTokensOwned * a.pricePerTokenPi * a.annualYieldPct) / 100, 0)
+    : 0
+  const activeStakes = isDemoMode ? (state.v3?.stakingPositions || []).filter((s) => s.status === "active") : []
   const stakingTotalPi = activeStakes.reduce((s, st) => s + st.amountPi, 0)
   const stakingAnnualYieldPi = activeStakes.reduce((s, st) => s + st.estimatedAnnualPi, 0)
-  const goldValuePi = (state.v3?.goldVault?.gramsOwned || 0) * (state.v3?.goldVault?.pricePerGramPi || 68)
-  const stocksValuePi = (state.v3?.stockHoldings || []).reduce((sum, h) => {
-    const px = state.v3?.stocks?.find((st) => st.symbol === h.symbol)?.pricePi || h.avgBuyPi
-    return sum + h.shares * px
-  }, 0)
-  const realEstateValuePi = (state.v3?.realEstateProperties || []).reduce(
-    (sum, p) => sum + p.fractionalTokensOwned * p.fractionalTokenPi + (p.ownedFull ? p.fullPricePi : 0),
-    0,
+  const goldValuePi = isDemoMode
+    ? (state.v3?.goldVault?.gramsOwned || 0) * (market?.goldPiPerGram || state.v3?.goldVault?.pricePerGramPi || 68)
+    : 0
+  const stocksValuePi = isDemoMode
+    ? (state.v3?.stockHoldings || []).reduce((sum, h) => {
+        const liveQ = market?.stocks.find((st) => st.symbol === h.symbol)
+        const px = liveQ?.piPrice || h.avgBuyPi
+        return sum + h.shares * px
+      }, 0)
+    : 0
+  const realEstateValuePi = isDemoMode
+    ? (state.v3?.realEstateProperties || []).reduce(
+        (sum, p) => sum + p.fractionalTokensOwned * p.fractionalTokenPi + (p.ownedFull ? p.fullPricePi : 0),
+        0,
+      )
+    : 0
+
+  const totalPortfolioPi = Number(
+    (piBal + rwaValuePi + stakingTotalPi + goldValuePi + stocksValuePi + realEstateValuePi).toFixed(2),
   )
-  const totalPortfolioPi = Math.round(piBal + rwaValuePi + stakingTotalPi + goldValuePi + stocksValuePi + realEstateValuePi)
   const totalPassiveYieldPi = Number((rwaAnnualYieldPi + stakingAnnualYieldPi).toFixed(2))
   const topUnderAllocatedRwa =
     [...state.rwaAssets].sort((a, b) => a.userTokensOwned - b.userTokensOwned || b.annualYieldPct - a.annualYieldPct)[0] ||
@@ -121,7 +177,7 @@ export function DashboardV5ToV8Modules({
           action.targetId === "flexible" || action.targetId === "lock365" ? action.targetId : "lock90"
         const stk = bankingStore.createStake(pool, Math.max(1, Math.round(action.amountPi)))
         toast({
-          title: isDemoMode ? "Demo Copilot Execution Complete" : "Staking Activated",
+          title: isDemoMode ? "Demo Copilot Execution Complete (Not Real Money)" : "Staking Activated",
           description: `Staked ${stk.amountPi} π in ${stk.poolName} (${stk.apyPct}% APY).`,
         })
       } else if (action.actionType === "buy_rwa") {
@@ -132,11 +188,12 @@ export function DashboardV5ToV8Modules({
           description: `Added ${tokens} tokens of ${asset.title} (${asset.annualYieldPct}% APY).`,
         })
       } else if (action.actionType === "buy_gold") {
-        const grams = Math.max(0.25, Number((action.amountPi / (state.v3?.goldVault?.pricePerGramPi || 68)).toFixed(2)))
+        const gPrice = market?.goldPiPerGram || state.v3?.goldVault?.pricePerGramPi || 68
+        const grams = Math.max(0.25, Number((action.amountPi / gPrice).toFixed(2)))
         bankingStore.buyGoldGrams(grams)
         toast({
           title: isDemoMode ? "Demo Gold Vault Updated" : "Physical Gold Purchased",
-          description: `Added ${grams}g certified 24K gold in Aswan Vault.`,
+          description: `Added ${grams}g certified 24K gold in Partner Vault.`,
         })
       } else if (action.actionType === "stake_teos") {
         const coins = Math.max(10, Math.round(action.amountPi))
@@ -174,19 +231,19 @@ export function DashboardV5ToV8Modules({
               ownedTokens: a.userTokensOwned,
             })),
             stakingPi: Number(stakingTotalPi.toFixed(2)),
-            goldGrams: state.v3?.goldVault?.gramsOwned || 0,
+            goldGrams: isDemoMode ? state.v3?.goldVault?.gramsOwned || 0 : 0,
             goldValuePi: Number(goldValuePi.toFixed(2)),
             stocksValuePi: Number(stocksValuePi.toFixed(2)),
             realEstateValuePi: Number(realEstateValuePi.toFixed(2)),
-            teosCoins: state.v3?.ipoState?.userTeosCoins || 0,
-            stakedTeosCoins: state.v3?.ipoState?.stakedTeosCoins || 0,
+            teosCoins: isDemoMode ? state.v3?.ipoState?.userTeosCoins || 0 : 0,
+            stakedTeosCoins: isDemoMode ? state.v3?.ipoState?.stakedTeosCoins || 0 : 0,
             piScore: state.v3?.piScore?.score || 850,
           },
         }),
       })
       const data = await res.json()
       if (!res.ok) {
-        throw new Error(data.error || "Unable to complete Gemini portfolio audit.")
+        throw new Error(data.error || "Sign in with Pi Wallet for server-side Gemini Wealth Audit.")
       }
       setCopilotAudit(data)
       toast({
@@ -200,10 +257,106 @@ export function DashboardV5ToV8Modules({
     }
   }
 
+  const runSuperIntelligenceCouncil = async (withCommand: boolean) => {
+    setSuperIntelLoading(true)
+    setSuperIntelError(null)
+    try {
+      const res = await fetch("/api/ai/super-intelligence", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          command: withCommand ? nlCommand : "",
+          portfolio: {
+            mode: isDemoMode ? "DEMO_NOT_REAL_MONEY" : "REAL_PI_WALLET",
+            cashPi: Number(piBal.toFixed(2)),
+            stakedPi: Number(stakingTotalPi.toFixed(2)),
+            rwaValuePi: Number(rwaValuePi.toFixed(2)),
+            goldValuePi: Number(goldValuePi.toFixed(2)),
+          },
+          liveMarket: {
+            piUsd: market?.piUsd ?? null,
+            piChange24hPct: market?.piChange24hPct ?? null,
+            goldUsdPerGram: market?.goldUsdPerGram ?? null,
+            source: market?.piSource ?? "Unavailable",
+          },
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        throw new Error(
+          data.error || "Pi Wallet session required for server-side Super Intelligence Council.",
+        )
+      }
+      setSuperIntelResult(data)
+    } catch (err: unknown) {
+      setSuperIntelError(err instanceof Error ? err.message : "Super Intelligence engine unavailable.")
+    } finally {
+      setSuperIntelLoading(false)
+    }
+  }
+
+  const executeSuperIntelCommands = () => {
+    if (!superIntelResult || superIntelResult.parsedCommands.length === 0) return
+    if (!isDemoMode) {
+      toast({
+        title: "Real Mainnet Pi SDK Signature Required",
+        description: "Multi-step batch commands execute immediately in Demo Mode; Real Mainnet transfers require individual Pi Wallet approvals.",
+      })
+      return
+    }
+    const executed: string[] = []
+    try {
+      for (const cmd of superIntelResult.parsedCommands) {
+        if (cmd.actionType === "transfer_pi") {
+          bankingStore.submitTransaction({
+            type: "transfer",
+            amount: cmd.amount,
+            currency: "PI",
+            description: `AI Natural Language Transfer to ${cmd.targetId}`,
+            counterparty: cmd.targetId,
+            rail: "pi_network",
+            userId: user?.id,
+            piUsername: user?.piUsername || "demo_user",
+            userRole: user?.role,
+          })
+          executed.push(`Sent ${cmd.amount} π to ${cmd.targetId}`)
+        } else if (cmd.actionType === "stake_pi") {
+          const pool = cmd.targetId === "flexible" || cmd.targetId === "lock365" ? cmd.targetId : "lock90"
+          bankingStore.createStake(pool, cmd.amount)
+          executed.push(`Staked ${cmd.amount} π (${pool})`)
+        } else if (cmd.actionType === "buy_rwa") {
+          bankingStore.buyRwaTokens(cmd.targetId || "rwa_dubai_04", Math.max(1, Math.round(cmd.amount)))
+          executed.push(`Bought ${Math.round(cmd.amount)} RWA tokens`)
+        } else if (cmd.actionType === "swap_pi") {
+          bankingStore.executeExchangeSwap("PI", cmd.targetId || "USDT", cmd.amount)
+          executed.push(`Swapped ${cmd.amount} π → ${cmd.targetId || "USDT"}`)
+        }
+      }
+      triggerCelebration()
+      toast({
+        title: "DEMO - NOT REAL MONEY: Multi-Action Executed",
+        description: executed.join(" · "),
+      })
+    } catch (err: unknown) {
+      toast({
+        title: "Batch Execution Stopped",
+        description: err instanceof Error ? err.message : "Insufficient demo balance.",
+        variant: "destructive",
+      })
+    }
+  }
+
   const executeAutoPilotSplit = () => {
     const total = Number.parseFloat(rebalanceAmountPi) || 0
     if (total < 10) {
       toast({ title: "Minimum 10 π required", description: "Enter at least 10 π to auto-rebalance.", variant: "destructive" })
+      return
+    }
+    if (!isDemoMode) {
+      toast({
+        title: "Real Pi Wallet Approval Needed",
+        description: "Auto-Pilot multi-leg rebalance runs in Demo Mode; Real Mainnet legs must be signed individually.",
+      })
       return
     }
     if (piBal < total) {
@@ -221,7 +374,7 @@ export function DashboardV5ToV8Modules({
     const stakePi = Math.max(1, Math.round(total * weights.stake))
     const rwaTokens = Math.max(1, Math.round(total * weights.rwa))
     const goldPi = Math.max(1, total - stakePi - rwaTokens)
-    const goldPrice = state.v3?.goldVault?.pricePerGramPi || 68
+    const goldPrice = market?.goldPiPerGram || state.v3?.goldVault?.pricePerGramPi || 68
     const goldGrams = Math.max(0.02, Number((goldPi / goldPrice).toFixed(2)))
 
     try {
@@ -231,8 +384,8 @@ export function DashboardV5ToV8Modules({
       bankingStore.buyGoldGrams(goldGrams)
       triggerCelebration()
       toast({
-        title: isDemoMode ? "Demo Auto-Pilot Rebalance Complete" : "Auto-Pilot Split Executed",
-        description: `Allocated ${stakePi} π to Staking, ${rwaTokens} Foreign RWA tokens (${topUnderAllocatedRwa?.title.split(" ")[0] || "Nile"}), and ${goldGrams}g Gold.`,
+        title: "DEMO - NOT REAL MONEY: Auto-Pilot Rebalance Complete",
+        description: `Allocated ${stakePi} π to Staking, ${rwaTokens} Foreign RWA tokens, and ${goldGrams}g Gold.`,
       })
     } catch (err: unknown) {
       toast({
@@ -243,33 +396,39 @@ export function DashboardV5ToV8Modules({
     }
   }
 
-  const unifiedTxList = [
-    ...state.transactions.map((tx) => ({
-      id: tx.id,
-      title: tx.description,
-      amountLabel: `${tx.type === "deposit" ? "+" : "-"}${tx.amount} ${tx.currency}`,
-      cat: tx.type === "deposit" ? ("Received" as const) : ("Sent" as const),
-      date: tx.createdAt,
-    })),
-    {
-      id: "rwa_hist_1",
-      title: "Napa Valley Premium Vineyard RWA (5 tokens)",
-      amountLabel: "-5 PI",
-      cat: "RWA" as const,
-      date: new Date(Date.now() - 86400000).toISOString(),
-    },
-    ...(state.v3?.stakingPositions || []).map((s) => ({
-      id: s.id,
-      title: `Staked in ${s.poolName} (${s.apyPct}% APY)`,
-      amountLabel: `${s.amountPi} PI`,
-      cat: "Staking" as const,
-      date: s.startedAt,
-    })),
-  ]
+  const unifiedTxList = isDemoMode
+    ? [
+        ...state.transactions.map((tx) => ({
+          id: tx.id,
+          title: tx.description,
+          amountLabel: `${tx.type === "deposit" ? "+" : "-"}${tx.amount} ${tx.currency}`,
+          cat: tx.type === "deposit" ? ("Received" as const) : ("Sent" as const),
+          date: tx.createdAt,
+          explorerUrl: undefined as string | undefined,
+        })),
+        ...(state.v3?.stakingPositions || []).map((s) => ({
+          id: s.id,
+          title: `Staked in ${s.poolName} (${s.apyPct}% APY)`,
+          amountLabel: `${s.amountPi} PI`,
+          cat: "Staking" as const,
+          date: s.startedAt,
+          explorerUrl: undefined as string | undefined,
+        })),
+      ]
+    : explorer.transactions.map((tx) => ({
+        id: tx.hash,
+        title: tx.memo ? `On-Chain Pi Tx · ${tx.memo}` : `On-Chain Pi Tx (${tx.hash.slice(0, 12)}...)`,
+        amountLabel: tx.successful ? "CONFIRMED" : "FAILED",
+        cat: tx.sourceAccount === user?.piWalletAddress ? ("Sent" as const) : ("Received" as const),
+        date: tx.createdAt,
+        explorerUrl: tx.explorerUrl,
+      }))
 
   const filteredTx = unifiedTxList.filter((item) => txFilter === "All" || item.cat === txFilter).slice(0, 6)
 
   const qrSvg = renderQrSvgString(`teos://offline-pay?user=${user?.piUsername || "demo_user"}&ts=${Date.now()}`, 180)
+  const receiveAddress = user?.piWalletAddress || "Not connected — Login with Pi Wallet"
+  const receiveQrSvg = renderQrSvgString(receiveAddress, 180)
 
   const piScore = state.v3?.piScore || {
     score: 850,
@@ -288,13 +447,30 @@ export function DashboardV5ToV8Modules({
     <div className="space-y-6">
       <ConfettiCelebration active={showConfetti} />
 
-      {/* V5 Global Dashboard 2.0 Top Hero Balance + 4 Big Quick Actions */}
+      {/* V5-V10 Hero Balance (Real Horizon Explorer vs Explicit Demo Mode) */}
       <Card className="border-[#593B8B]/30 bg-gradient-to-br from-[#0B1A3A] via-[#152854] to-[#3B2364] text-white shadow-md">
         <CardContent className="pt-6 pb-6 space-y-5">
           <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-medium text-slate-300">TEOS Global Balance (Pi + USD + IDR)</span>
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-medium text-slate-300">
+                  {isDemoMode
+                    ? "TEOS Global Pi Balance (Simulated)"
+                    : "Real Pi Wallet Balance (Horizon Blockchain)"}
+                </span>
+                {isDemoMode ? (
+                  <Badge className="bg-amber-400 text-[#0B1A3A] font-bold text-[10px]">
+                    DEMO - NOT REAL MONEY
+                  </Badge>
+                ) : isAuthenticated ? (
+                  <Badge className="bg-emerald-500 text-white text-[10px]">
+                    REAL PI WALLET {explorer.source ? `· ${explorer.source}` : ""}
+                  </Badge>
+                ) : (
+                  <Badge variant="outline" className="border-amber-400 text-amber-300 text-[10px]">
+                    DISCONNECTED
+                  </Badge>
+                )}
                 <button
                   type="button"
                   onClick={() => setHideBal(!hideBal)}
@@ -304,19 +480,70 @@ export function DashboardV5ToV8Modules({
                   {hideBal ? <Eye className="w-4 h-4 text-amber-400" /> : <EyeOff className="w-4 h-4 text-slate-300" />}
                 </button>
               </div>
-              <p className="text-3xl sm:text-4xl font-bold tabular-nums text-amber-400">
-                {hideBal ? "•••••• π" : `${piBal.toLocaleString()} π`}
-              </p>
-              <p className="text-xs sm:text-sm text-slate-200 tabular-nums">
-                {hideBal
-                  ? "$•••• USD · Rp •••••• IDR"
-                  : `$${usdVal.toLocaleString(undefined, { maximumFractionDigits: 2 })} USD · Rp ${Math.round(idrVal).toLocaleString()} IDR`}
-              </p>
+
+              {!isAuthenticated ? (
+                <div className="space-y-2 pt-1">
+                  <p className="text-xl font-bold text-amber-300">No data yet - Connect Pi Wallet</p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button size="sm" className="bg-amber-400 text-[#0B1A3A] font-bold" onClick={() => router.push("/login")}>
+                      Connect Pi Wallet
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="border-white/30 text-white hover:bg-white/10"
+                      onClick={() => enterDemoMode()}
+                    >
+                      Try Demo as @demo_user
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <p className="text-3xl sm:text-4xl font-bold tabular-nums text-amber-400">
+                    {hideBal
+                      ? "•••••• π"
+                      : explorerLoading && !isDemoMode
+                        ? "Syncing Horizon..."
+                        : `${piBal.toLocaleString(undefined, { maximumFractionDigits: 4 })} π`}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm text-slate-200 tabular-nums">
+                    <span>
+                      {hideBal
+                        ? "$•••• USD"
+                        : usdVal !== null
+                          ? `$${usdVal.toLocaleString(undefined, { maximumFractionDigits: 2 })} USD (@ $${livePiUsd?.toFixed(4)}/π)`
+                          : "Live Pi/USD oracle unavailable"}
+                    </span>
+                    {market?.piChange24hPct !== null && market?.piChange24hPct !== undefined && (
+                      <Badge
+                        className={
+                          market.piChange24hPct >= 0
+                            ? "bg-emerald-500/25 text-emerald-300 border-emerald-400/40"
+                            : "bg-red-500/25 text-red-200 border-red-400/40"
+                        }
+                      >
+                        24h: {market.piChange24hPct >= 0 ? "+" : ""}
+                        {market.piChange24hPct}%
+                      </Badge>
+                    )}
+                  </div>
+                  {!isDemoMode && explorer.explorerAccountUrl && (
+                    <a
+                      href={explorer.explorerAccountUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[11px] text-amber-300 hover:underline pt-0.5"
+                    >
+                      Verify on Pi Block Explorer <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
+                </>
+              )}
             </div>
 
-            {/* V3 Earned Pioneer Badges */}
             <div className="flex flex-wrap gap-1.5">
-              {["Early Pioneer", "Top Donor", "RWA Investor", "Vault Master"].map((badgeName) => (
+              {["Pi Auth Verified", "Real Market Oracle", "100% Withdrawable"].map((badgeName) => (
                 <Badge key={badgeName} className="bg-white/15 text-amber-300 border-amber-400/30 text-[11px] gap-1">
                   <Award className="w-3 h-3" />
                   {badgeName}
@@ -325,14 +552,21 @@ export function DashboardV5ToV8Modules({
             </div>
           </div>
 
-          {/* 4 Quick Action Big Buttons */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {/* 5 Action Buttons including Receive QR & Withdraw to External Wallet */}
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
             <Button
               onClick={onOpenSend}
               className="min-h-12 bg-[#593B8B] hover:bg-[#492e75] text-white font-semibold border border-white/20"
             >
               <Send className="w-4 h-4 mr-2" />
               Send Pi
+            </Button>
+            <Button
+              onClick={() => setReceiveQrOpen(true)}
+              className="min-h-12 bg-white/15 hover:bg-white/25 text-white font-semibold border border-white/20"
+            >
+              <QrCode className="w-4 h-4 mr-2" />
+              Receive Pi
             </Button>
             <Button
               onClick={() => setRequestPiOpen(true)}
@@ -342,20 +576,151 @@ export function DashboardV5ToV8Modules({
               Request Pi
             </Button>
             <Button
-              onClick={() => router.push("/deposit")}
-              className="min-h-12 bg-white/15 hover:bg-white/25 text-white font-semibold border border-white/20"
-            >
-              <Plus className="w-4 h-4 mr-2" />
-              Top Up
-            </Button>
-            <Button
               onClick={() => router.push("/rwa")}
               className="min-h-12 bg-amber-400 hover:bg-amber-500 text-[#0B1A3A] font-bold"
             >
               <Sprout className="w-4 h-4 mr-2" />
               Buy RWA
             </Button>
+            <ExternalWithdrawButton
+              defaultAsset="PI"
+              availableBalance={piBal}
+              buttonLabel="Withdraw External"
+              className="bg-emerald-600/90 hover:bg-emerald-600 text-white border-emerald-400/40 col-span-2 sm:col-span-1"
+            />
           </div>
+        </CardContent>
+      </Card>
+
+      {/* TEOS Super Intelligence Core — 5-Agent Council & Multi-Step Natural Language Banking */}
+      <Card className="border-[#593B8B]/40 bg-gradient-to-br from-[#593B8B]/5 via-card to-card">
+        <CardHeader className="pb-3 flex flex-wrap flex-row items-center justify-between gap-2">
+          <div>
+            <CardTitle className="text-base flex items-center gap-2">
+              <Brain className="w-5 h-5 text-[#593B8B]" />
+              TEOS 5-Agent Super Intelligence Core &amp; Natural Language Banking
+            </CardTitle>
+            <CardDescription className="text-xs">
+              5 independent AI agents (Trading, Risk, Compliance, Customer, Treasury) vote with live oracle telemetry &amp; execute multi-step commands.
+            </CardDescription>
+          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            className="min-h-10 text-xs font-semibold"
+            disabled={superIntelLoading}
+            onClick={() => runSuperIntelligenceCouncil(false)}
+          >
+            {superIntelLoading ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 mr-1.5 text-amber-500" />}
+            Run 5-Agent Council
+          </Button>
+        </CardHeader>
+        <CardContent className="space-y-4 text-xs">
+          <div className="flex flex-col sm:flex-row gap-2">
+            <div className="relative flex-1">
+              <Terminal className="w-4 h-4 absolute left-3 top-3.5 text-muted-foreground" />
+              <Input
+                value={nlCommand}
+                onChange={(e) => setNlCommand(e.target.value)}
+                placeholder='e.g. "Send 10 Pi to @cairo_pioneer and stake 50 Pi"'
+                className="min-h-12 pl-9 text-xs sm:text-sm"
+              />
+            </div>
+            <Button
+              className="min-h-12 px-5 bg-[#593B8B] hover:bg-[#492e75] text-white font-semibold"
+              disabled={superIntelLoading}
+              onClick={() => runSuperIntelligenceCouncil(true)}
+            >
+              {superIntelLoading ? "Deliberating..." : "Parse & Vote"}
+            </Button>
+          </div>
+
+          {superIntelError && (
+            <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2.5 flex items-center gap-2 text-destructive">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{superIntelError}</span>
+            </div>
+          )}
+
+          {superIntelResult && (
+            <div className="rounded-xl border bg-card p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge
+                    className={
+                      superIntelResult.consensusDecision === "APPROVED"
+                        ? "bg-emerald-600 text-white"
+                        : superIntelResult.consensusDecision === "CAUTION"
+                          ? "bg-amber-500 text-[#0B1A3A]"
+                          : "bg-destructive text-white"
+                    }
+                  >
+                    Council: {superIntelResult.consensusDecision}
+                  </Badge>
+                  <Badge variant="outline" className="font-mono">
+                    &lt;1s Fraud Risk: {superIntelResult.fraudScore}/100
+                  </Badge>
+                  <Badge variant="outline" className="font-mono">
+                    Dynamic APY Delta: {superIntelResult.recommendedStakingApyDeltaPct >= 0 ? "+" : ""}
+                    {superIntelResult.recommendedStakingApyDeltaPct}%
+                  </Badge>
+                </div>
+                <span className="text-[11px] text-muted-foreground">
+                  Evaluated {new Date(superIntelResult.evaluatedAt).toLocaleTimeString()}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-5 gap-2">
+                {superIntelResult.agentVotes.map((v, i) => (
+                  <div key={i} className="rounded-lg border p-2.5 bg-muted/30 space-y-1">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="font-bold truncate">{v.agent}</span>
+                      <Badge
+                        variant="outline"
+                        className={
+                          v.vote === "APPROVE"
+                            ? "text-emerald-600 border-emerald-500/40 text-[10px]"
+                            : "text-amber-600 border-amber-500/40 text-[10px]"
+                        }
+                      >
+                        {v.vote} ({v.confidencePct}%)
+                      </Badge>
+                    </div>
+                    <p className="text-muted-foreground leading-snug">{v.reason}</p>
+                  </div>
+                ))}
+              </div>
+
+              <div className="rounded-lg border bg-muted/20 p-3 space-y-1">
+                <p>
+                  <strong>Auto-Rebalance Strategy:</strong> {superIntelResult.autoRebalanceSuggestion}
+                </p>
+                <p className="text-muted-foreground">
+                  <strong>Treasury Agent Log:</strong> {superIntelResult.treasuryActionLog}
+                </p>
+              </div>
+
+              {superIntelResult.parsedCommands.length > 0 && (
+                <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 flex flex-wrap items-center justify-between gap-3">
+                  <div className="space-y-1">
+                    <p className="font-bold text-emerald-700 dark:text-emerald-300">
+                      Ready Multi-Step Execution ({superIntelResult.parsedCommands.length} Actions)
+                    </p>
+                    <p className="text-muted-foreground">
+                      {superIntelResult.parsedCommands.map((c) => c.label).join(" → ")}
+                    </p>
+                  </div>
+                  <Button
+                    className="min-h-12 bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
+                    onClick={executeSuperIntelCommands}
+                  >
+                    <CheckCircle2 className="w-4 h-4 mr-1.5" />
+                    Confirm &amp; Execute All
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -368,7 +733,7 @@ export function DashboardV5ToV8Modules({
             <p className="text-muted-foreground">Cryptographically signed offline Pi vouchers auto-sync on reconnect.</p>
           </div>
         </div>
-        <Button size="sm" variant="outline" className="min-h-10 font-semibold" onClick={() => setOfflineQrOpen(true)}>
+        <Button size="sm" variant="outline" className="min-h-12 font-semibold" onClick={() => setOfflineQrOpen(true)}>
           Generate Offline QR
         </Button>
       </div>
@@ -382,14 +747,14 @@ export function DashboardV5ToV8Modules({
               TEOS AI — Live Personalized Wealth Insights
             </CardTitle>
             <CardDescription className="text-xs">
-              Real-time analysis of your {totalPortfolioPi.toLocaleString()} π net worth ({totalPassiveYieldPi} π/yr passive yield)
+              Real-time analysis of your {totalPortfolioPi.toLocaleString()} π portfolio ({totalPassiveYieldPi} π/yr projected yield)
             </CardDescription>
           </div>
           <Button
             size="sm"
             onClick={runDeepGeminiAudit}
             disabled={copilotLoading}
-            className="bg-[#593B8B] hover:bg-[#492e75] text-white text-xs font-semibold gap-1.5"
+            className="min-h-12 bg-[#593B8B] hover:bg-[#492e75] text-white text-xs font-semibold gap-1.5"
           >
             {copilotLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 text-amber-300" />}
             Run Deep Gemini Portfolio Audit
@@ -401,13 +766,13 @@ export function DashboardV5ToV8Modules({
               <div className="space-y-1">
                 <Badge className="bg-[#593B8B] text-white text-[10px]">Idle Cash Optimizer</Badge>
                 <p className="font-medium leading-relaxed">
-                  You hold <span className="font-bold tabular-nums">{piBal.toLocaleString()} π</span> liquid cash. Moving 50 π to a 90-Day Lock Vault (12% APY) adds <span className="font-semibold text-emerald-600">+6 π/yr</span>.
+                  You hold <span className="font-bold tabular-nums">{piBal.toLocaleString()} π</span> liquid cash. Staking 50 π in 90-Day Lock (12% APY) adds <span className="font-semibold text-emerald-600">+6 π/yr</span>.
                 </p>
               </div>
               <Button
                 size="sm"
                 variant="outline"
-                className="h-8 text-xs font-semibold border-[#593B8B]/40 text-[#593B8B] dark:text-[#c4a7f7]"
+                className="min-h-12 text-xs font-semibold border-[#593B8B]/40 text-[#593B8B] dark:text-[#c4a7f7]"
                 onClick={() =>
                   executeCopilotAction({
                     actionType: "stake_pi",
@@ -427,13 +792,13 @@ export function DashboardV5ToV8Modules({
               <div className="space-y-1">
                 <Badge className="bg-emerald-600 text-white text-[10px]">Foreign RWA Diversification</Badge>
                 <p className="font-medium leading-relaxed">
-                  {topUnderAllocatedRwa?.title} ({topUnderAllocatedRwa?.location}) yields <span className="font-semibold text-emerald-600">{topUnderAllocatedRwa?.annualYieldPct}% APY</span> and you hold {topUnderAllocatedRwa?.userTokensOwned} tokens.
+                  {topUnderAllocatedRwa?.title} ({topUnderAllocatedRwa?.location}) targets <span className="font-semibold text-emerald-600">{topUnderAllocatedRwa?.annualYieldPct}% APY</span>.
                 </p>
               </div>
               <Button
                 size="sm"
                 variant="outline"
-                className="h-8 text-xs font-semibold border-emerald-600/40 text-emerald-700 dark:text-emerald-300"
+                className="min-h-12 text-xs font-semibold border-emerald-600/40 text-emerald-700 dark:text-emerald-300"
                 onClick={() =>
                   executeCopilotAction({
                     actionType: "buy_rwa",
@@ -445,25 +810,22 @@ export function DashboardV5ToV8Modules({
                   })
                 }
               >
-                Buy 2 Tokens (2 π)
+                Buy 2 Foreign Tokens (2 π)
               </Button>
             </div>
 
             <div className="rounded-lg border bg-card p-3.5 flex flex-col justify-between gap-2.5">
               <div className="space-y-1">
-                <Badge variant="secondary" className="text-[10px]">Passive Yield Projector</Badge>
+                <Badge variant="secondary" className="text-[10px]">External Self-Custody Ready</Badge>
                 <p className="font-medium leading-relaxed">
-                  Your Foreign RWA + Active Staking generate <span className="font-bold tabular-nums text-[#593B8B] dark:text-amber-300">{totalPassiveYieldPi} π/yr</span>. Stake TEOS Coins for an extra 20% APY boost.
+                  100% of available balances are withdrawable anytime to external Pi, Stellar, EVM, or Solana wallets.
                 </p>
               </div>
-              <Button
-                size="sm"
-                variant="outline"
-                className="h-8 text-xs font-semibold"
-                onClick={() => router.push("/ipo")}
-              >
-                Open TEOS Global IPO (20% APY)
-              </Button>
+              <ExternalWithdrawButton
+                defaultAsset="PI"
+                availableBalance={piBal}
+                buttonLabel="Withdraw to External Wallet"
+              />
             </div>
           </div>
 
@@ -499,7 +861,7 @@ export function DashboardV5ToV8Modules({
                     </div>
                     <Button
                       size="sm"
-                      className="h-8 text-xs bg-[#593B8B] hover:bg-[#492e75] text-white font-semibold"
+                      className="min-h-10 text-xs bg-[#593B8B] hover:bg-[#492e75] text-white font-semibold"
                       onClick={() => executeCopilotAction(act)}
                     >
                       <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
@@ -528,7 +890,7 @@ export function DashboardV5ToV8Modules({
                   key={prof}
                   size="sm"
                   variant={rebalanceProfile === prof ? "default" : "outline"}
-                  className={`h-8 text-xs capitalize ${rebalanceProfile === prof ? "bg-[#0B1A3A] text-white" : ""}`}
+                  className={`min-h-10 text-xs capitalize ${rebalanceProfile === prof ? "bg-[#0B1A3A] text-white" : ""}`}
                   onClick={() => setRebalanceProfile(prof)}
                 >
                   {prof === "conservative" ? "Conservative 70/20/10" : prof === "balanced" ? "Balanced 40/40/20" : "Growth 20/50/30"}
@@ -539,12 +901,12 @@ export function DashboardV5ToV8Modules({
                 min="10"
                 value={rebalanceAmountPi}
                 onChange={(e) => setRebalanceAmountPi(e.target.value)}
-                className="w-20 h-8 text-xs tabular-nums"
+                className="w-20 min-h-10 text-xs tabular-nums"
                 aria-label="Auto-Pilot Pi Amount"
               />
               <Button
                 size="sm"
-                className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+                className="min-h-10 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
                 onClick={executeAutoPilotSplit}
               >
                 Auto-Pilot Split ({rebalanceAmountPi} π)
@@ -554,13 +916,13 @@ export function DashboardV5ToV8Modules({
         </CardContent>
       </Card>
 
-      {/* Chart.js My Assets Pie Chart + Filtered Recent Transactions */}
+      {/* Chart.js My Assets Pie Chart + Real Horizon / Filtered Recent Transactions */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <Card className="lg:col-span-5">
           <CardHeader>
-            <CardTitle className="text-base">Live Assets Allocation (Chart.js)</CardTitle>
+            <CardTitle className="text-base">Assets Allocation (Chart.js)</CardTitle>
             <CardDescription className="text-xs tabular-nums">
-              Total Portfolio: {totalPortfolioPi.toLocaleString()} π · Cash {Math.round(piBal).toLocaleString()} π · Staked {Math.round(stakingTotalPi).toLocaleString()} π · RWA {Math.round(rwaValuePi).toLocaleString()} π
+              Portfolio: {totalPortfolioPi.toLocaleString()} π · Cash {piBal.toLocaleString()} π · Staked {stakingTotalPi.toLocaleString()} π · RWA {rwaValuePi.toLocaleString()} π
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -571,8 +933,22 @@ export function DashboardV5ToV8Modules({
         <Card className="lg:col-span-7">
           <CardHeader className="pb-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <CardTitle className="text-base">Recent Transactions</CardTitle>
-              <div className="flex flex-wrap gap-1">
+              <div>
+                <CardTitle className="text-base">
+                  {isDemoMode ? "Demo Transactions (Not Real Money)" : "Real On-Chain Pi Transactions"}
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  {isDemoMode
+                    ? "Simulated local ledger entries in Demo Mode"
+                    : "Fetched directly from Pi / Stellar Horizon Explorer"}
+                </CardDescription>
+              </div>
+              <div className="flex flex-wrap items-center gap-1">
+                {!isDemoMode && (
+                  <Button size="sm" variant="outline" className="h-7 px-2 text-xs mr-1" onClick={refreshExplorer}>
+                    Refresh Tx
+                  </Button>
+                )}
                 {(["All", "Sent", "Received", "RWA", "Staking"] as const).map((tab) => (
                   <Button
                     key={tab}
@@ -588,19 +964,42 @@ export function DashboardV5ToV8Modules({
             </div>
           </CardHeader>
           <CardContent className="space-y-2">
-            {filteredTx.map((tx) => (
-              <div key={tx.id} className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-xs">
-                <div className="min-w-0">
-                  <p className="font-semibold truncate">{tx.title}</p>
-                  <p className="text-[11px] text-muted-foreground">
-                    {tx.cat} · {new Date(tx.date).toLocaleDateString()}
-                  </p>
-                </div>
-                <Badge variant="secondary" className="font-bold tabular-nums shrink-0">
-                  {tx.amountLabel}
-                </Badge>
+            {filteredTx.length === 0 ? (
+              <div className="rounded-lg border border-dashed p-6 text-center text-xs text-muted-foreground space-y-2">
+                <p className="font-semibold text-foreground">
+                  {isAuthenticated ? "No on-chain transactions found yet" : "No data yet - Connect Pi Wallet"}
+                </p>
+                {!isAuthenticated && (
+                  <Button size="sm" onClick={() => router.push("/login")}>
+                    Connect Pi Wallet
+                  </Button>
+                )}
               </div>
-            ))}
+            ) : (
+              filteredTx.map((tx) => (
+                <div key={tx.id} className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-xs">
+                  <div className="min-w-0">
+                    <p className="font-semibold truncate">{tx.title}</p>
+                    <p className="text-[11px] text-muted-foreground flex items-center gap-2">
+                      <span>{tx.cat} · {new Date(tx.date).toLocaleDateString()}</span>
+                      {tx.explorerUrl && (
+                        <a
+                          href={tx.explorerUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[#593B8B] dark:text-amber-300 inline-flex items-center gap-0.5 hover:underline"
+                        >
+                          Explorer <ExternalLink className="w-3 h-3" />
+                        </a>
+                      )}
+                    </p>
+                  </div>
+                  <Badge variant="secondary" className="font-bold tabular-nums shrink-0">
+                    {tx.amountLabel}
+                  </Badge>
+                </div>
+              ))
+            )}
           </CardContent>
         </Card>
       </div>
@@ -665,23 +1064,26 @@ export function DashboardV5ToV8Modules({
                       placeholder="+ Pi"
                       value={goalAddAmount[g.id] || "10"}
                       onChange={(e) => setGoalAddAmount((prev) => ({ ...prev, [g.id]: e.target.value }))}
-                      className="h-8 w-24 text-xs"
+                      className="h-10 w-24 text-xs"
                     />
                     <Button
                       size="sm"
-                      className="h-8 text-xs bg-[#593B8B] text-white"
+                      className="min-h-10 text-xs bg-[#593B8B] text-white"
                       onClick={() => {
                         const amt = Number.parseFloat(goalAddAmount[g.id] || "10") || 10
                         try {
                           bankingStore.contributeSavingsGoal(g.id, amt)
-                          setShowConfetti(true)
-                          setTimeout(() => setShowConfetti(false), 2600)
+                          triggerCelebration()
                           toast({
                             title: isDemoMode ? "Demo Transaction Successful" : "Goal Boosted!",
                             description: `Added ${amt} π to ${g.title}.`,
                           })
-                        } catch (err: any) {
-                          toast({ title: "Error", description: err.message, variant: "destructive" })
+                        } catch (err: unknown) {
+                          toast({
+                            title: "Error",
+                            description: err instanceof Error ? err.message : "Failed to contribute",
+                            variant: "destructive",
+                          })
                         }
                       }}
                     >
@@ -697,19 +1099,19 @@ export function DashboardV5ToV8Modules({
                 placeholder="New Goal Title (e.g. Hajj Fund)"
                 value={newGoalTitle}
                 onChange={(e) => setNewGoalTitle(e.target.value)}
-                className="flex-1 min-w-[140px] h-9 text-xs"
+                className="flex-1 min-w-[140px] min-h-10 text-xs"
               />
               <Input
                 type="number"
                 placeholder="Target Pi"
                 value={newGoalTarget}
                 onChange={(e) => setNewGoalTarget(e.target.value)}
-                className="w-28 h-9 text-xs"
+                className="w-28 min-h-10 text-xs"
               />
               <Button
                 size="sm"
                 variant="outline"
-                className="h-9 text-xs"
+                className="min-h-10 text-xs"
                 onClick={() => {
                   if (!newGoalTitle.trim()) return
                   bankingStore.createSavingsGoal(newGoalTitle, Number.parseFloat(newGoalTarget) || 500)
@@ -725,8 +1127,38 @@ export function DashboardV5ToV8Modules({
         </Card>
       </div>
 
-      {/* Live Feed */}
+      {/* Live Feed & Mandatory Real Risk Disclaimer */}
       <LiveActivityFeed compact />
+      <FinancialDisclaimer />
+
+      {/* Receive Pi Wallet QR Dialog */}
+      <Dialog open={receiveQrOpen} onOpenChange={setReceiveQrOpen}>
+        <DialogContent className="max-w-sm text-center">
+          <DialogHeader>
+            <DialogTitle>Receive Pi to Your Wallet</DialogTitle>
+            <DialogDescription>
+              {isDemoMode
+                ? "DEMO - NOT REAL MONEY wallet address preview"
+                : "Share your real Pi Mainnet address to receive Pi directly"}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex justify-center py-3">
+            <div className="p-3 bg-white rounded-xl border" dangerouslySetInnerHTML={{ __html: receiveQrSvg }} />
+          </div>
+          <div className="rounded-lg bg-muted p-2.5 text-xs font-mono break-all">
+            {receiveAddress}
+          </div>
+          <Button
+            className="w-full min-h-12 bg-[#593B8B] text-white"
+            onClick={() => {
+              navigator.clipboard?.writeText(receiveAddress)
+              toast({ title: "Wallet Address Copied", description: receiveAddress })
+            }}
+          >
+            <Copy className="w-4 h-4 mr-1.5" /> Copy Pi Address
+          </Button>
+        </DialogContent>
+      </Dialog>
 
       {/* Offline QR Dialog */}
       <Dialog open={offlineQrOpen} onOpenChange={setOfflineQrOpen}>
@@ -752,15 +1184,15 @@ export function DashboardV5ToV8Modules({
             <DialogDescription>Send a 1-click Pi payment request link</DialogDescription>
           </DialogHeader>
           <div className="space-y-3 py-2">
-            <Input value={requestFrom} onChange={(e) => setRequestFrom(e.target.value)} placeholder="@username" />
-            <Input type="number" min="1" value={requestAmt} onChange={(e) => setRequestAmt(e.target.value)} placeholder="Amount in Pi" />
+            <Input value={requestFrom} onChange={(e) => setRequestFrom(e.target.value)} placeholder="@username" className="min-h-12" />
+            <Input type="number" min="1" value={requestAmt} onChange={(e) => setRequestAmt(e.target.value)} placeholder="Amount in Pi" className="min-h-12" />
             <Button
               className="w-full min-h-12 bg-[#593B8B] text-white"
               onClick={() => {
                 setRequestPiOpen(false)
                 toast({
-                  title: "Pi Request Sent",
-                  description: `Requested ${requestAmt} π from ${requestFrom} via https://teos.bank/req/${user?.piUsername || "demo_user"}`,
+                  title: "Pi Request Created",
+                  description: `Requesting ${requestAmt} π from ${requestFrom} via https://teos.bank/req/${user?.piUsername || "demo_user"}`,
                 })
               }}
             >

@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { TeosPageShell } from "@/components/teos-page-shell"
 import { bankingStore, useBankingStore } from "@/lib/banking-store"
+import { FinancialDisclaimer } from "@/components/financial-disclaimer"
 import { ConfettiCelebration } from "@/components/confetti-celebration"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -165,6 +166,8 @@ export function LoansView() {
             })}
           </CardContent>
         </Card>
+
+        <FinancialDisclaimer />
       </div>
     </TeosPageShell>
   )

@@ -2,7 +2,10 @@
 
 import { useState } from "react"
 import { TeosPageShell } from "@/components/teos-page-shell"
+import { useAuth } from "@/contexts/auth-context"
 import { bankingStore, useBankingStore, type TravelBooking } from "@/lib/banking-store"
+import { useLiveMarket } from "@/hooks/use-live-market"
+import { FinancialDisclaimer } from "@/components/financial-disclaimer"
 import { ConfettiCelebration, QrSvg } from "@/components/confetti-celebration"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -27,8 +30,11 @@ const HOTELS = [
 ]
 
 export function TravelView() {
+  const { isDemoMode } = useAuth()
   const state = useBankingStore()
   const { toast } = useToast()
+  const { telemetry } = useLiveMarket()
+  const travelApiLive = Boolean(telemetry?.integrations?.travelApiConfigured)
   const [fromCity, setFromCity] = useState("Cairo")
   const [toCity, setToCity] = useState("Dubai")
   const [travelDate, setTravelDate] = useState("2026-12-15")
@@ -58,7 +64,9 @@ export function TravelView() {
               <Plane className="w-6 h-6 text-[#593B8B]" />
               TEOS Travel — Book Flights &amp; Hotels with Pi
             </h1>
-            <Badge className="bg-emerald-600 text-white">0% FX Markup</Badge>
+            <Badge className={travelApiLive ? "bg-emerald-600 text-white" : "bg-amber-400 text-[#0B1A3A] font-bold"}>
+              {travelApiLive ? "Live Amadeus GDS Connected" : isDemoMode ? "DEMO - NOT REAL MONEY" : "Connect AMADEUS_API_KEY for Live GDS"}
+            </Badge>
           </div>
           <p className="text-sm text-muted-foreground mt-1">
             Search global flights and verified hotels · Optional 2 Pi Travel Insurance covers flight delays &amp; luggage.
@@ -171,6 +179,8 @@ export function TravelView() {
             ))}
           </CardContent>
         </Card>
+
+        <FinancialDisclaimer />
       </div>
 
       <Dialog open={Boolean(confirmed)} onOpenChange={(o) => !o && setConfirmed(null)}>
