@@ -21,7 +21,7 @@ const BINANCE_PAIRS: Record<string, string> = {
 
 const STOCK_SYMBOLS = new Set(["AAPL", "TSLA", "NVDA", "AMZN", "GOOGL", "MSFT"])
 
-async function fetchJson(url: string, timeoutMs = 5000) {
+async function fetchJson(label: string, url: string, timeoutMs = 5000) {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
@@ -30,9 +30,13 @@ async function fetchJson(url: string, timeoutMs = 5000) {
       headers: { Accept: "application/json", "User-Agent": "TEOS-BankChain/1.0" },
       cache: "no-store",
     })
-    if (!res.ok) return null
+    if (!res.ok) {
+      console.error(`[Candles API Error] ${label} HTTP ${res.status} (${url})`)
+      return null
+    }
     return await res.json()
-  } catch {
+  } catch (err) {
+    console.error(`[Candles API Error] ${label} fetch failed:`, err)
     return null
   } finally {
     clearTimeout(timer)
@@ -42,9 +46,10 @@ async function fetchJson(url: string, timeoutMs = 5000) {
 export async function GET(request: NextRequest) {
   const symbol = (request.nextUrl.searchParams.get("symbol") || "PI").toUpperCase().trim()
 
-  // 1. Pi Network historical OHLC / market_chart from CoinGecko
+  // 1. Pi Network historical OHLC from CoinGecko -> Fallback OKX -> Fallback Gate.io
   if (symbol === "PI" || symbol === "PIUSDT" || symbol === "PI/USDT") {
     const ohlc = await fetchJson(
+      "CoinGecko-PI-OHLC",
       "https://api.coingecko.com/api/v3/coins/pi-network/ohlc?vs_currency=usd&days=14",
     )
     if (Array.isArray(ohlc) && ohlc.length > 0) {
@@ -57,17 +62,60 @@ export async function GET(request: NextRequest) {
       }))
       return NextResponse.json({
         symbol: "PI/USD",
-        source: "CoinGecko API",
+        source: "CoinGecko",
         bars,
         updatedAt: new Date().toISOString(),
       })
     }
+
+    const okxCandles = await fetchJson(
+      "OKX-PI-Candles",
+      "https://www.okx.com/api/v5/market/candles?instId=PI-USDT&bar=4H&limit=60",
+    )
+    if (okxCandles?.code === "0" && Array.isArray(okxCandles?.data) && okxCandles.data.length > 0) {
+      const bars: OhlcBar[] = okxCandles.data
+        .map((c: string[]) => ({
+          time: Math.floor(Number(c[0]) / 1000),
+          open: Number(c[1]),
+          high: Number(c[2]),
+          low: Number(c[3]),
+          close: Number(c[4]),
+        }))
+        .reverse()
+      return NextResponse.json({
+        symbol: "PI/USD",
+        source: "OKX Public API",
+        bars,
+        updatedAt: new Date().toISOString(),
+      })
+    }
+
+    const gateCandles = await fetchJson(
+      "GateIO-PI-Candles",
+      "https://api.gateio.ws/api/v4/spot/candlesticks?currency_pair=PI_USDT&interval=4h&limit=60",
+    )
+    if (Array.isArray(gateCandles) && gateCandles.length > 0) {
+      const bars: OhlcBar[] = gateCandles.map((c: string[]) => ({
+        time: Number(c[0]),
+        open: Number(c[5]),
+        high: Number(c[3]),
+        low: Number(c[4]),
+        close: Number(c[2]),
+      }))
+      return NextResponse.json({
+        symbol: "PI/USD",
+        source: "Gate.io Public API",
+        bars,
+        updatedAt: new Date().toISOString(),
+      })
+    }
+
     return NextResponse.json(
       {
         symbol: "PI/USD",
-        source: "CoinGecko API",
+        source: "Unavailable",
         bars: [],
-        error: "Real historical candle feed temporarily unavailable.",
+        error: "Price Unavailable - API Offline",
         updatedAt: new Date().toISOString(),
       },
       { status: 503 },
@@ -78,6 +126,7 @@ export async function GET(request: NextRequest) {
   const binancePair = BINANCE_PAIRS[symbol]
   if (binancePair) {
     const klines = await fetchJson(
+      `Binance-${binancePair}`,
       `https://api.binance.com/api/v3/klines?symbol=${binancePair}&interval=4h&limit=60`,
     )
     if (Array.isArray(klines) && klines.length > 0) {
@@ -100,6 +149,7 @@ export async function GET(request: NextRequest) {
   // 3. Yahoo Finance daily bars for US Stocks
   if (STOCK_SYMBOLS.has(symbol)) {
     const yData = await fetchJson(
+      `Yahoo-${symbol}`,
       `https://query1.finance.yahoo.com/v8/finance/chart/${symbol}?interval=1d&range=1mo`,
     )
     const result = yData?.chart?.result?.[0]
@@ -124,7 +174,7 @@ export async function GET(request: NextRequest) {
     if (bars.length > 0) {
       return NextResponse.json({
         symbol: `${symbol}/USD`,
-        source: "Yahoo Finance API",
+        source: "Yahoo Finance",
         bars,
         updatedAt: new Date().toISOString(),
       })
@@ -136,7 +186,7 @@ export async function GET(request: NextRequest) {
       symbol,
       source: "Unavailable",
       bars: [],
-      error: `No live candle feed returned for ${symbol}.`,
+      error: `Price Unavailable - API Offline (${symbol})`,
       updatedAt: new Date().toISOString(),
     },
     { status: 503 },

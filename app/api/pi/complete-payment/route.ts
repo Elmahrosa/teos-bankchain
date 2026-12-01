@@ -1,4 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server"
+import { PI_SESSION_COOKIE, verifyPiSessionCookie } from "@/lib/pi-auth-session"
+import { recordRealActivity } from "@/lib/server-activity"
 import { insertSupabaseRow } from "@/lib/supabase-bridge"
 
 const PI_API_URL = "https://api.minepi.com"
@@ -51,9 +53,21 @@ export async function POST(request: NextRequest) {
       action = txid ? "completed" : "cancelled"
     }
 
+    const piCookie = request.cookies.get(PI_SESSION_COOKIE)?.value
+    const piSession = piCookie ? await verifyPiSessionCookie(piCookie) : null
+    if (action === "completed" && txid && piSession) {
+      const amt = Number(payment?.amount || body?.amount || 0)
+      await recordRealActivity({
+        username: piSession.username,
+        action: String(payment?.memo || "completed Pi payment"),
+        amount: amt > 0 ? `${amt} Pi` : "Pi Tx",
+        txHash: txid,
+      })
+    }
+
     await insertSupabaseRow("audit_trail", {
-      actor_id: "pi_sdk_recovery",
-      actor_role: "system",
+      actor_id: piSession?.uid || "pi_sdk_recovery",
+      actor_role: piSession?.role || "system",
       event_type: "incomplete_payment_reconciled",
       resource_id: paymentId,
       action_summary: `Incomplete Pi payment ${paymentId} ${action}`,

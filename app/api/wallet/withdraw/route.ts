@@ -3,6 +3,7 @@ import { type NextRequest, NextResponse } from "next/server"
 import { PI_SESSION_COOKIE, verifyPiSessionCookie } from "@/lib/pi-auth-session"
 import { FOUNDER_SESSION_COOKIE, verifyFounderSession } from "@/lib/founder-session"
 import { addServerWithdrawal, getServerPlatformState } from "@/lib/server-platform-state"
+import { recordRealActivity } from "@/lib/server-activity"
 
 function validateExternalAddress(network: string, address: string): string | null {
   const clean = address.trim()
@@ -109,6 +110,15 @@ export async function POST(request: NextRequest) {
     }
 
     addServerWithdrawal(record)
+    if (!isDemo && (piSession || founderSession)) {
+      await recordRealActivity({
+        username: record.piUsername,
+        action: `withdrew to ${network}`,
+        amount: `${amount} ${asset}`,
+        txHash,
+        explorerUrl,
+      })
+    }
     return NextResponse.json({ success: true, withdrawal: record })
   } catch {
     return NextResponse.json({ error: "Invalid external withdrawal request." }, { status: 400 })

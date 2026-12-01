@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server"
+import { type NextRequest, NextResponse } from "next/server"
 
 export interface LiveAssetQuote {
   symbol: string
@@ -17,6 +17,7 @@ export interface LiveMarketPayload {
   goldUsdPerOz: number | null
   goldUsdPerGram: number | null
   goldPiPerGram: number | null
+  goldSource: string
   crypto: LiveAssetQuote[]
   stocks: LiveAssetQuote[]
   updatedAt: string
@@ -25,44 +26,81 @@ export interface LiveMarketPayload {
 
 let cachedPayload: { data: LiveMarketPayload; expiresAt: number } | null = null
 
-async function fetchJsonWithTimeout(url: string, timeoutMs = 4500) {
+async function fetchJsonWithTimeout(
+  label: string,
+  url: string,
+  headers: Record<string, string> = {},
+  timeoutMs = 5000,
+) {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
     const res = await fetch(url, {
       signal: controller.signal,
-      headers: { Accept: "application/json", "User-Agent": "TEOS-BankChain/1.0" },
+      headers: {
+        Accept: "application/json",
+        "User-Agent": "TEOS-BankChain/1.0",
+        ...headers,
+      },
       cache: "no-store",
     })
-    if (!res.ok) return null
+    if (!res.ok) {
+      const bodyPreview = await res.text().catch(() => "")
+      console.error(
+        `[Market API Error] ${label} HTTP ${res.status} (${url}): ${bodyPreview.slice(0, 180)}`,
+      )
+      return null
+    }
     return await res.json()
-  } catch {
+  } catch (err) {
+    console.error(`[Market API Error] ${label} fetch failed (${url}):`, err)
     return null
   } finally {
     clearTimeout(timer)
   }
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  const forceRefresh = request.nextUrl.searchParams.get("refresh") === "1"
   const now = Date.now()
-  if (cachedPayload && now < cachedPayload.expiresAt) {
+  if (!forceRefresh && cachedPayload && now < cachedPayload.expiresAt && cachedPayload.data.piUsd !== null) {
     return NextResponse.json(cachedPayload.data)
   }
 
-  // 1. CoinGecko Simple Price (Pi Network + BTC + ETH + USDT + PAXG Gold + SOL + XRP + TON)
+  // 1. Primary: CoinGecko API (Pi Network + BTC + ETH + USDT + PAXG Gold + SOL + XRP + TON)
   const cgIds = "pi-network,bitcoin,ethereum,tether,pax-gold,solana,ripple,the-open-network"
-  const cgHeaders: Record<string, string> = { Accept: "application/json" }
+  const cgHeaders: Record<string, string> = {}
   if (process.env.COINGECKO_API_KEY) {
     cgHeaders["x-cg-demo-api-key"] = process.env.COINGECKO_API_KEY
   }
 
-  const [cgRaw, binanceRaw, yahooStocks] = await Promise.all([
+  const cmcKey = process.env.COINMARKETCAP_API_KEY || process.env.CMC_API_KEY || ""
+
+  const [cgRaw, binanceRaw, okxPiRaw, gatePiRaw, cmcRaw, yahooStocks] = await Promise.all([
     fetchJsonWithTimeout(
+      "CoinGecko",
       `https://api.coingecko.com/api/v3/simple/price?ids=${cgIds}&vs_currencies=usd&include_24hr_change=true`,
+      cgHeaders,
     ),
     fetchJsonWithTimeout(
+      "Binance",
       'https://api.binance.com/api/v3/ticker/24hr?symbols=["BTCUSDT","ETHUSDT","PAXGUSDT","SOLUSDT","XRPUSDT","TONUSDT"]',
     ),
+    fetchJsonWithTimeout(
+      "OKX-PI",
+      "https://www.okx.com/api/v5/market/ticker?instId=PI-USDT",
+    ),
+    fetchJsonWithTimeout(
+      "GateIO-PI",
+      "https://api.gateio.ws/api/v4/spot/tickers?currency_pair=PI_USDT",
+    ),
+    cmcKey
+      ? fetchJsonWithTimeout(
+          "CoinMarketCap",
+          "https://pro-api.coinmarketcap.com/v1/cryptocurrency/quotes/latest?symbol=PI",
+          { "X-CMC_PRO_API_KEY": cmcKey },
+        )
+      : Promise.resolve(null),
     Promise.all(
       [
         { symbol: "AAPL", name: "Apple Inc." },
@@ -73,6 +111,7 @@ export async function GET() {
         { symbol: "MSFT", name: "Microsoft Corp." },
       ].map(async (st) => {
         const yData = await fetchJsonWithTimeout(
+          `Yahoo-${st.symbol}`,
           `https://query1.finance.yahoo.com/v8/finance/chart/${st.symbol}?interval=1d&range=2d`,
         )
         const meta = yData?.chart?.result?.[0]?.meta
@@ -98,12 +137,44 @@ export async function GET() {
     }
   }
 
-  const piUsd: number | null =
-    typeof cgRaw?.["pi-network"]?.usd === "number" ? cgRaw["pi-network"].usd : null
-  const piChange24hPct: number | null =
-    typeof cgRaw?.["pi-network"]?.usd_24h_change === "number"
-      ? Number(cgRaw["pi-network"].usd_24h_change.toFixed(2))
-      : null
+  // Resolve Pi Price in strict priority order:
+  // 1. CoinGecko -> 2. OKX / Gate.io / CoinMarketCap -> 3. Unavailable
+  let piUsd: number | null = null
+  let piChange24hPct: number | null = null
+  let piSource = "Price Unavailable - API Offline"
+
+  if (typeof cgRaw?.["pi-network"]?.usd === "number" && cgRaw["pi-network"].usd > 0) {
+    piUsd = cgRaw["pi-network"].usd
+    piChange24hPct =
+      typeof cgRaw?.["pi-network"]?.usd_24h_change === "number"
+        ? Number(cgRaw["pi-network"].usd_24h_change.toFixed(2))
+        : null
+    piSource = "CoinGecko"
+  } else if (okxPiRaw?.code === "0" && Array.isArray(okxPiRaw?.data) && okxPiRaw.data[0]?.last) {
+    const last = Number(okxPiRaw.data[0].last)
+    const open = Number(okxPiRaw.data[0].open24h)
+    if (Number.isFinite(last) && last > 0) {
+      piUsd = last
+      piChange24hPct =
+        Number.isFinite(open) && open > 0 ? Number((((last - open) / open) * 100).toFixed(2)) : null
+      piSource = "OKX Public API"
+    }
+  } else if (Array.isArray(gatePiRaw) && gatePiRaw[0]?.last) {
+    const last = Number(gatePiRaw[0].last)
+    const chg = Number(gatePiRaw[0].change_percentage)
+    if (Number.isFinite(last) && last > 0) {
+      piUsd = last
+      piChange24hPct = Number.isFinite(chg) ? Number(chg.toFixed(2)) : null
+      piSource = "Gate.io Public API"
+    }
+  } else if (typeof cmcRaw?.data?.PI?.quote?.USD?.price === "number") {
+    piUsd = cmcRaw.data.PI.quote.USD.price
+    const chg = cmcRaw.data.PI.quote.USD.percent_change_24h
+    piChange24hPct = typeof chg === "number" ? Number(chg.toFixed(2)) : null
+    piSource = "CoinMarketCap"
+  } else {
+    console.error("[Market API Error] All Pi price APIs failed (CoinGecko, OKX, Gate.io, CMC).")
+  }
 
   const resolveCrypto = (
     symbol: string,
@@ -127,7 +198,7 @@ export async function GET() {
           : null
     const source =
       typeof cgEntry?.usd === "number"
-        ? "CoinGecko API"
+        ? "CoinGecko"
         : typeof bnEntry?.price === "number"
           ? "Binance Public API"
           : "Unavailable"
@@ -151,7 +222,7 @@ export async function GET() {
       usdPrice: piUsd,
       change24hPct: piChange24hPct,
       piPrice: piUsd !== null ? 1 : null,
-      source: piUsd !== null ? "CoinGecko API (pi-network)" : "Unavailable",
+      source: piSource,
     },
     resolveCrypto("USDT", "Tether USD", "tether"),
     resolveCrypto("BTC", "Bitcoin", "bitcoin", "BTCUSDT"),
@@ -170,25 +241,32 @@ export async function GET() {
       st.usdPrice !== null && piUsd !== null && piUsd > 0
         ? Number((st.usdPrice / piUsd).toFixed(2))
         : null,
-    source: st.usdPrice !== null ? "Yahoo Finance API" : "Unavailable",
+    source: st.usdPrice !== null ? "Yahoo Finance" : "Unavailable",
   }))
 
-  const anyLive = crypto.some((c) => c.usdPrice !== null) || stocks.some((s) => s.usdPrice !== null)
+  const anyLive = piUsd !== null || crypto.some((c) => c.usdPrice !== null) || stocks.some((s) => s.usdPrice !== null)
 
   const payload: LiveMarketPayload = {
-    available: anyLive,
+    available: piUsd !== null,
     piUsd,
     piChange24hPct,
-    piSource: piUsd !== null ? "CoinGecko API" : "Unavailable (API rate-limited or offline)",
+    piSource,
     goldUsdPerOz,
     goldUsdPerGram,
     goldPiPerGram,
+    goldSource: goldQuote.source,
     crypto,
     stocks,
     updatedAt: new Date().toISOString(),
-    ...(anyLive ? {} : { error: "External market APIs currently unreachable." }),
+    ...(piUsd === null ? { error: "Price Unavailable - API Offline" } : {}),
+    ...(!anyLive ? { error: "Price Unavailable - API Offline" } : {}),
   }
 
-  cachedPayload = { data: payload, expiresAt: now + 25_000 }
+  if (piUsd !== null) {
+    cachedPayload = { data: payload, expiresAt: now + 25_000 }
+  } else {
+    cachedPayload = null
+  }
+
   return NextResponse.json(payload)
 }

@@ -62,6 +62,7 @@ export function useLiveMarket() {
   const { user, isAuthenticated, isDemoMode } = useAuth()
   const [market, setMarket] = useState<LiveMarketPayload | null>(null)
   const [marketLoading, setMarketLoading] = useState(true)
+  const [marketError, setMarketError] = useState<string | null>(null)
   const [telemetry, setTelemetry] = useState<PlatformTelemetry | null>(null)
   const [explorer, setExplorer] = useState<ExplorerState>({
     connected: false,
@@ -71,19 +72,35 @@ export function useLiveMarket() {
   })
   const [explorerLoading, setExplorerLoading] = useState(false)
 
-  const refreshMarket = useCallback(async () => {
+  const refreshMarket = useCallback(async (force = false) => {
+    if (force) setMarketLoading(true)
     try {
-      const res = await fetch("/api/market/live", { cache: "no-store" })
-      if (res.ok) {
-        const data: LiveMarketPayload = await res.json()
-        setMarket(data)
+      const url = force ? `/api/market/live?refresh=1&t=${Date.now()}` : "/api/market/live"
+      const res = await fetch(url, { cache: "no-store" })
+      if (!res.ok) {
+        console.error(`[useLiveMarket] /api/market/live returned HTTP ${res.status}`)
+        setMarketError("Price Unavailable - API Offline")
+        return
       }
-    } catch {
-      // handled gracefully in UI
+      const data: LiveMarketPayload = await res.json()
+      setMarket(data)
+      if (data.piUsd === null) {
+        console.error("[useLiveMarket] Pi price unavailable:", data.error || data.piSource)
+        setMarketError("Price Unavailable - API Offline")
+      } else {
+        setMarketError(null)
+      }
+    } catch (err) {
+      console.error("[useLiveMarket] Failed to fetch live market feed:", err)
+      setMarketError("Price Unavailable - API Offline")
     } finally {
       setMarketLoading(false)
     }
   }, [])
+
+  const retryMarket = useCallback(() => {
+    return refreshMarket(true)
+  }, [refreshMarket])
 
   const refreshTelemetry = useCallback(async () => {
     try {
@@ -98,8 +115,8 @@ export function useLiveMarket() {
         const data: PlatformTelemetry = await res.json()
         setTelemetry(data)
       }
-    } catch {
-      // ignore transient network errors
+    } catch (err) {
+      console.error("[useLiveMarket] Failed to fetch telemetry:", err)
     }
   }, [])
 
@@ -125,18 +142,18 @@ export function useLiveMarket() {
         const data: ExplorerState = await res.json()
         setExplorer(data)
       }
-    } catch {
-      // keep previous state
+    } catch (err) {
+      console.error("[useLiveMarket] Explorer fetch failed:", err)
     } finally {
       setExplorerLoading(false)
     }
   }, [isAuthenticated, isDemoMode, user?.piWalletAddress])
 
   useEffect(() => {
-    refreshMarket()
+    refreshMarket(false)
     refreshTelemetry()
     const timer = setInterval(() => {
-      refreshMarket()
+      refreshMarket(false)
       refreshTelemetry()
     }, 30_000)
     return () => clearInterval(timer)
@@ -149,10 +166,12 @@ export function useLiveMarket() {
   return {
     market,
     marketLoading,
+    marketError,
     telemetry,
     explorer,
     explorerLoading,
     refreshMarket,
+    retryMarket,
     refreshTelemetry,
     refreshExplorer,
   }
