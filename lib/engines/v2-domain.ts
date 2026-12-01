@@ -450,7 +450,7 @@ export function createV2InitialState() {
           id: "dev_01",
           name: "Pi Browser · iPhone 16 Pro",
           location: "Cairo, Egypt",
-          lastLogin: "Just now",
+          lastLogin: "Active Demo Session",
           current: true,
         },
         {

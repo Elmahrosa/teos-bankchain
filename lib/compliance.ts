@@ -154,39 +154,31 @@ export class ComplianceService {
     return true
   }
 
-  // Export audit logs for regulators
+  // Export audit logs for regulators from real AuditService storage
   static async exportAuditLogs(options: AuditExportOptions): Promise<Blob> {
-    await new Promise((resolve) => setTimeout(resolve, 1000))
+    const { AuditService } = await import("@/lib/audit")
+    const logs = await AuditService.getAuditLogs({
+      startDate: options.dateFrom,
+      endDate: options.dateTo,
+    })
 
-    const mockData = [
-      {
-        timestamp: new Date().toISOString(),
-        eventType: "user_login",
-        userId: "pi_uid_123",
-        piUsername: "@teos_admin",
-        userRole: "bank_admin",
-        action: "Pioneer logged in via Pi Network SDK",
-        ipAddress: "192.168.1.1",
-        metadata: { authMethod: "pi_network_sdk" },
-      },
-      {
-        timestamp: new Date().toISOString(),
-        eventType: "transaction_approved",
-        userId: "pi_uid_456",
-        piUsername: "@teos_compliance",
-        userRole: "compliance_officer",
-        action: "Transaction tx_001 approved",
-        metadata: { transactionId: "tx_001", amount: 500000, currency: "EGP" },
-      },
-    ]
+    const records = logs.map((log) => ({
+      timestamp: log.timestamp.toISOString(),
+      eventType: log.eventType,
+      userId: log.userId,
+      piUsername: log.piUsername,
+      userRole: log.userRole,
+      action: log.action,
+      resourceId: log.resourceId || "",
+    }))
 
     if (options.format === "csv") {
-      const headers = Object.keys(mockData[0]).join(",")
-      const rows = mockData.map((row) => Object.values(row).join(",")).join("\n")
-      const csv = `${headers}\n${rows}`
+      const headers = "timestamp,eventType,userId,piUsername,userRole,action,resourceId"
+      const rows = records.map((row) => Object.values(row).join(",")).join("\n")
+      const csv = rows ? `${headers}\n${rows}` : `${headers}\n`
       return new Blob([csv], { type: "text/csv" })
     } else {
-      const json = JSON.stringify(mockData, null, 2)
+      const json = JSON.stringify(records, null, 2)
       return new Blob([json], { type: "application/json" })
     }
   }

@@ -39,7 +39,9 @@ import {
   Coins,
   Landmark,
   Download,
+  RefreshCw,
 } from "lucide-react"
+import { Skeleton } from "@/components/ui/skeleton"
 
 const QUICK_ROUTES = [
   { label: "RWA", href: "/rwa" },
@@ -56,7 +58,7 @@ export function LandingView() {
   const router = useRouter()
   const { enterDemoMode, isAuthenticated } = useAuth()
   const state = useBankingStore()
-  const { market, telemetry } = useLiveMarket()
+  const { market, marketLoading, telemetry, retryMarket } = useLiveMarket()
   const { resolvedTheme, setTheme } = useTheme()
   const [mounted, setMounted] = useState(false)
   const [searchQuery, setSearchQuery] = useState("")
@@ -96,6 +98,14 @@ export function LandingView() {
   const realCountries = telemetry?.realCountryCount ?? 0
   const realTvl = telemetry?.realTvlPi ?? 0
   const onlineNow = telemetry?.activeVisitors ?? 0
+  const lastUpdatedTime = market?.updatedAt
+    ? new Date(market.updatedAt).toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: false,
+      })
+    : null
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
@@ -103,8 +113,24 @@ export function LandingView() {
       <div className="bg-[#0B1A3A] text-white text-xs py-1.5 px-4 overflow-hidden border-b border-white/10">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-4 tabular-nums">
-            <span className="font-semibold text-amber-400">
-              Pi: {piUsd !== null ? `$${piUsd.toFixed(4)} USD` : "Fetching Pi price..."}{" "}
+            <span className="font-semibold text-amber-400 inline-flex items-center gap-2">
+              Pi:{" "}
+              {piUsd !== null ? (
+                `$${piUsd.toFixed(4)} USD`
+              ) : marketLoading ? (
+                "Syncing Pi..."
+              ) : (
+                <>
+                  <span>Price Unavailable - API Offline</span>
+                  <button
+                    type="button"
+                    onClick={retryMarket}
+                    className="underline text-white hover:text-amber-300 font-semibold"
+                  >
+                    Retry
+                  </button>
+                </>
+              )}{" "}
               {piChange !== null && (
                 <span className={piChange >= 0 ? "text-emerald-400" : "text-rose-400"}>
                   {piChange >= 0 ? "▲" : "▼"} {Math.abs(piChange).toFixed(2)}%
@@ -112,17 +138,32 @@ export function LandingView() {
               )}
             </span>
             <span>
-              Gold: {market?.goldUsdPerGram ? `$${market.goldUsdPerGram}/g` : "—"}
+              Gold:{" "}
+              {market?.goldUsdPerGram
+                ? `$${market.goldUsdPerGram}/g`
+                : marketLoading
+                  ? "Syncing..."
+                  : "Unavailable"}
             </span>
             <span>
-              AAPL: {aaplQuote?.usdPrice ? `$${aaplQuote.usdPrice.toFixed(2)}` : "—"}
+              AAPL:{" "}
+              {aaplQuote?.usdPrice
+                ? `$${aaplQuote.usdPrice.toFixed(2)}`
+                : marketLoading
+                  ? "Syncing..."
+                  : "Unavailable"}
             </span>
             <span>
-              BTC: {btcQuote?.usdPrice ? `$${btcQuote.usdPrice.toLocaleString()}` : "—"}
+              BTC:{" "}
+              {btcQuote?.usdPrice
+                ? `$${btcQuote.usdPrice.toLocaleString()}`
+                : marketLoading
+                  ? "Syncing..."
+                  : "Unavailable"}
             </span>
           </div>
           <Badge className="bg-emerald-600/30 text-emerald-300 border-emerald-400/40 text-[10px]">
-            {market?.piSource || "Live Oracle"} · {market?.updatedAt ? new Date(market.updatedAt).toLocaleTimeString() : "Syncing"}
+            Source: {market?.piSource || "CoinGecko"} · Last Updated: {lastUpdatedTime || "Syncing..."}
           </Badge>
         </div>
       </div>
@@ -305,7 +346,7 @@ export function LandingView() {
               </form>
             </motion.div>
 
-            {/* Right Hero Card: Real Live Telemetry & Market Oracle */}
+            {/* Right Hero Card: Real Live Telemetry & Market API */}
             <div className="lg:col-span-5 space-y-4">
               <Card className="bg-white/10 backdrop-blur border-white/20 text-white">
                 <CardHeader className="pb-2">
@@ -314,26 +355,64 @@ export function LandingView() {
                     <Badge className="bg-emerald-500 text-white text-xs tabular-nums">{onlineNow} Online</Badge>
                   </div>
                   <CardDescription className="text-slate-200 text-xs">
-                    Real data from {market?.piSource || "Market API"} &amp; TEOS Database
+                    Real data from {market?.piSource || "CoinGecko"} &amp; TEOS Database
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <div className="rounded-xl bg-black/30 p-4 border border-white/10">
+                  <div className="rounded-xl bg-black/30 p-4 border border-white/10 space-y-2">
                     <p className="text-xs text-slate-300">Live Pi Network Price</p>
-                    <p className="text-3xl font-bold tabular-nums mt-1 text-amber-400">
-                      {piUsd !== null ? `$${piUsd.toFixed(4)} USD` : "No feed yet"}
-                    </p>
-                    <p className="text-xs text-slate-300 mt-1">
-                      24h Change:{" "}
-                      {piChange !== null ? `${piChange >= 0 ? "+" : ""}${piChange.toFixed(2)}%` : "Unavailable"} · Source: {market?.piSource || "Oracle"}
-                    </p>
+                    {marketLoading && piUsd === null ? (
+                      <div className="space-y-2 py-1">
+                        <Skeleton className="h-8 w-44 bg-white/20" />
+                        <Skeleton className="h-4 w-56 bg-white/15" />
+                      </div>
+                    ) : piUsd !== null ? (
+                      <>
+                        <p className="text-3xl font-bold tabular-nums text-amber-400">
+                          ${piUsd.toFixed(4)} USD
+                        </p>
+                        <p className="text-xs text-slate-300">
+                          24h Change:{" "}
+                          {piChange !== null ? (
+                            <span className={piChange >= 0 ? "text-emerald-300 font-semibold" : "text-rose-300 font-semibold"}>
+                              {piChange >= 0 ? "+" : ""}
+                              {piChange.toFixed(2)}%
+                            </span>
+                          ) : (
+                            "Unavailable"
+                          )}
+                        </p>
+                        <p className="text-[11px] text-slate-300">
+                          Last Updated: {lastUpdatedTime || "Just synced"} · Source: {market?.piSource || "CoinGecko"}
+                        </p>
+                      </>
+                    ) : (
+                      <div className="space-y-2.5">
+                        <p className="text-lg font-bold text-rose-300">Price Unavailable - API Offline</p>
+                        <Button
+                          type="button"
+                          onClick={retryMarket}
+                          className="min-h-12 bg-amber-400 hover:bg-amber-500 text-[#0B1A3A] font-bold"
+                        >
+                          <RefreshCw className="w-4 h-4 mr-2" />
+                          Retry
+                        </Button>
+                      </div>
+                    )}
                   </div>
                   <div className="grid grid-cols-2 gap-3 text-xs">
                     {[
                       { label: "Settled Pi TVL (DB)", value: `${realTvl.toLocaleString()} π` },
                       { label: "Countries Active", value: `${realCountries}` },
                       { label: "Verified Pioneers", value: `${realUsers}` },
-                      { label: "Gold Price (PAXG)", value: market?.goldUsdPerGram ? `$${market.goldUsdPerGram}/g` : "—" },
+                      {
+                        label: "Gold Price (PAXG)",
+                        value: market?.goldUsdPerGram
+                          ? `$${market.goldUsdPerGram}/g`
+                          : marketLoading
+                            ? "Syncing..."
+                            : "Unavailable",
+                      },
                     ].map((stat) => (
                       <div key={stat.label} className="rounded-lg bg-white/10 p-3 border border-white/10">
                         <p className="text-slate-300">{stat.label}</p>

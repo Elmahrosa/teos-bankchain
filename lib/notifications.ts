@@ -12,41 +12,8 @@ export interface Notification {
   actionUrl?: string
 }
 
-const DEFAULT_SEED_NOTIFICATIONS: Notification[] = [
-  {
-    id: "notif_seed_1",
-    type: "transaction",
-    priority: "medium",
-    title: "Incoming Pi Transfer",
-    message: "You received 5 Pi from @alex_pioneer",
-    timestamp: new Date(Date.now() - 4 * 60 * 1000),
-    read: false,
-    actionUrl: "/transactions",
-  },
-  {
-    id: "notif_seed_2",
-    type: "transaction",
-    priority: "low",
-    title: "Smart Vault Yield Credited",
-    message: "Your Vault earned 0.8 Pi in daily compounding yield",
-    timestamp: new Date(Date.now() - 28 * 60 * 1000),
-    read: false,
-    actionUrl: "/staking",
-  },
-  {
-    id: "notif_seed_3",
-    type: "compliance",
-    priority: "medium",
-    title: "RWA Milestone Alert",
-    message: "New RWA Gold is 82% funded — Upper Egypt Certified Gold Bullion Vault",
-    timestamp: new Date(Date.now() - 75 * 60 * 1000),
-    read: false,
-    actionUrl: "/rwa",
-  },
-]
-
 export class NotificationService {
-  private static notifications: Notification[] = [...DEFAULT_SEED_NOTIFICATIONS]
+  private static notifications: Notification[] = []
   private static listeners: Set<(notifications: Notification[]) => void> = new Set()
 
   static addNotification(notification: Omit<Notification, "id" | "timestamp" | "read">): void {

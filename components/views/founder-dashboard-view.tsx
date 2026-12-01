@@ -48,6 +48,13 @@ export function FounderDashboardView() {
   const [manualPair, setManualPair] = useState("PI/EGP")
   const [manualRateVal, setManualRateVal] = useState("1550")
   const [auditVerifyStatus, setAuditVerifyStatus] = useState<{ valid: boolean; checkedCount: number } | null>(null)
+  const [activityVerifyStatus, setActivityVerifyStatus] = useState<{
+    realRows: number
+    fakeRows: number
+    status: string
+    checkedAt: string
+  } | null>(null)
+  const [verifyingActivities, setVerifyingActivities] = useState(false)
   const [agentPiUsername, setAgentPiUsername] = useState("")
   const [agentList, setAgentList] = useState<Array<{ pi_uid: string; pi_username: string; role: string }>>([])
   const [assigningAgent, setAssigningAgent] = useState(false)
@@ -125,11 +132,7 @@ export function FounderDashboardView() {
   )
 
   const monthlyRevenueSeries = [
-    { month: "Jul", revenue: 142000 },
-    { month: "Aug", revenue: 161000 },
-    { month: "Sep", revenue: 184000 },
-    { month: "Oct", revenue: 205000 },
-    { month: "Nov", revenue: metrics.revenue },
+    { month: "Live TVL", revenue: telemetry?.realTvlPi ?? 0 },
   ]
 
   const handleRunAutopilotNow = (executeSwap: boolean) => {
@@ -148,6 +151,31 @@ export function FounderDashboardView() {
       description: `${res.checkedCount} SHA-256 hash-linked blocks inspected.`,
       variant: res.valid ? "default" : "destructive",
     })
+  }
+
+  const handleVerifyActivityFeed = async () => {
+    setVerifyingActivities(true)
+    try {
+      const res = await fetch("/api/activities?verify=1", { cache: "no-store" })
+      const data = await res.json()
+      const v = data?.verification
+      if (!res.ok || !v) throw new Error("Verification endpoint failed")
+      setActivityVerifyStatus(v)
+      toast({
+        title: `Activity Feed Audit: ${v.status}`,
+        description: `Real DB rows: ${v.realRows} · Fake rows: ${v.fakeRows}`,
+        variant: v.fakeRows === 0 ? "default" : "destructive",
+      })
+    } catch (err) {
+      console.error("[FounderVerifyActivity]", err)
+      toast({
+        title: "Activity Feed Verification Failed",
+        description: "Unable to query /api/activities?verify=1",
+        variant: "destructive",
+      })
+    } finally {
+      setVerifyingActivities(false)
+    }
   }
 
   const handleExportCSV = () => {
@@ -233,6 +261,10 @@ export function FounderDashboardView() {
               <Languages className="w-3.5 h-3.5 mr-1" />
               {language}
             </Button>
+            <Button variant="outline" size="sm" onClick={handleVerifyActivityFeed} disabled={verifyingActivities}>
+              <CheckCircle2 className="w-4 h-4 mr-1.5 text-emerald-600" />
+              {verifyingActivities ? "Verifying..." : "Verify Activity Feed"}
+            </Button>
             <Button variant="outline" size="sm" onClick={handleVerifyAuditChain}>
               <Shield className="w-4 h-4 mr-1.5 text-emerald-600" />
               Verify Audit Chain
@@ -247,6 +279,21 @@ export function FounderDashboardView() {
             </Button>
           </div>
         </div>
+
+        {activityVerifyStatus && (
+          <Card className={activityVerifyStatus.fakeRows === 0 ? "border-emerald-500/40 bg-emerald-500/5" : "border-destructive"}>
+            <CardContent className="py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-semibold">
+                Activity Feed Integrity: {activityVerifyStatus.status} · Real Rows:{" "}
+                <strong className="tabular-nums">{activityVerifyStatus.realRows}</strong> · Fake Rows:{" "}
+                <strong className="tabular-nums">{activityVerifyStatus.fakeRows}</strong>
+              </span>
+              <Badge variant="secondary">
+                Checked {new Date(activityVerifyStatus.checkedAt).toLocaleTimeString([], { hour12: false })}
+              </Badge>
+            </CardContent>
+          </Card>
+        )}
 
         {auditVerifyStatus && (
           <Card className={auditVerifyStatus.valid ? "border-emerald-500/40 bg-emerald-500/5" : "border-destructive"}>
@@ -378,12 +425,12 @@ export function FounderDashboardView() {
           <Card>
             <CardContent className="pt-5 flex items-center justify-between">
               <div>
-                <p className="text-xs text-muted-foreground">TEOS Pi Liquidity Pool</p>
+                <p className="text-xs text-muted-foreground">TEOS Settled TVL (DB)</p>
                 <p className="text-2xl font-bold tabular-nums mt-1">
-                  {state.liquidityPool.totalPiLocked.toLocaleString()} π
+                  {(telemetry?.realTvlPi ?? 0).toLocaleString()} π
                 </p>
                 <p className="text-xs text-emerald-600 mt-1">
-                  {state.liquidityPool.merchantsServed.toLocaleString()} merchants
+                  {telemetry?.activeVisitors ?? 0} active visitors
                 </p>
               </div>
               <Zap className="w-7 h-7 text-emerald-500" />

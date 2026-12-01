@@ -68,7 +68,7 @@ export function ClientDashboardView() {
   const router = useRouter()
   const { toast } = useToast()
   const state = useBankingStore()
-  const { market, explorer } = useLiveMarket()
+  const { market, marketLoading, explorer, retryMarket } = useLiveMarket()
   const [hydrated, setHydrated] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const [touchStartY, setTouchStartY] = useState<number | null>(null)
@@ -587,11 +587,46 @@ export function ClientDashboardView() {
                     </Button>
                   </div>
                   {!isDemoMode && (
-                    <p className="text-xs text-muted-foreground">
-                      {realUsdValue !== null
-                        ? `Live Value: $${realUsdValue.toLocaleString(undefined, { maximumFractionDigits: 2 })} USD (${market?.piSource})`
-                        : "Connect Pi Wallet & live feed for USD valuation"}
-                    </p>
+                    <div className="text-xs text-muted-foreground space-y-1">
+                      <p>
+                        {realUsdValue !== null
+                          ? `Live Value: $${realUsdValue.toLocaleString(undefined, { maximumFractionDigits: 2 })} USD`
+                          : marketLoading
+                            ? "Syncing live Pi price..."
+                            : "Price Unavailable - API Offline"}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                        <span>
+                          Pi: {market?.piUsd != null ? `$${market.piUsd.toFixed(4)} USD` : marketLoading ? "Syncing..." : "Unavailable"}
+                        </span>
+                        <span>·</span>
+                        <span>
+                          Gold (PAXG): {market?.goldUsdPerGram != null ? `$${market.goldUsdPerGram}/g` : "Unavailable"}
+                        </span>
+                        <span>·</span>
+                        <span>Source: {market?.piSource || "CoinGecko"}</span>
+                        {market?.updatedAt && (
+                          <>
+                            <span>·</span>
+                            <span>
+                              Last Updated:{" "}
+                              {new Date(market.updatedAt).toLocaleTimeString([], {
+                                hour: "2-digit",
+                                minute: "2-digit",
+                                second: "2-digit",
+                                hour12: false,
+                              })}
+                            </span>
+                          </>
+                        )}
+                        {market?.piUsd == null && !marketLoading && (
+                          <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={retryMarket}>
+                            <RefreshCw className="w-3 h-3 mr-1" />
+                            Retry
+                          </Button>
+                        )}
+                      </div>
+                    </div>
                   )}
                 </div>
                 <button type="button" onClick={() => setZkDialogOpen(true)}>

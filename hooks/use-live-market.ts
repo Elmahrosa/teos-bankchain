@@ -72,7 +72,7 @@ export function useLiveMarket() {
   })
   const [explorerLoading, setExplorerLoading] = useState(false)
 
-  const refreshMarket = useCallback(async (force = false) => {
+  const executeMarketFetch = useCallback(async (force: boolean) => {
     if (force) setMarketLoading(true)
     try {
       const url = force ? `/api/market/live?refresh=1&t=${Date.now()}` : "/api/market/live"
@@ -98,9 +98,13 @@ export function useLiveMarket() {
     }
   }, [])
 
+  const refreshMarket = useCallback(() => {
+    return executeMarketFetch(false)
+  }, [executeMarketFetch])
+
   const retryMarket = useCallback(() => {
-    return refreshMarket(true)
-  }, [refreshMarket])
+    return executeMarketFetch(true)
+  }, [executeMarketFetch])
 
   const refreshTelemetry = useCallback(async () => {
     try {
@@ -150,10 +154,10 @@ export function useLiveMarket() {
   }, [isAuthenticated, isDemoMode, user?.piWalletAddress])
 
   useEffect(() => {
-    refreshMarket(false)
+    refreshMarket()
     refreshTelemetry()
     const timer = setInterval(() => {
-      refreshMarket(false)
+      refreshMarket()
       refreshTelemetry()
     }, 30_000)
     return () => clearInterval(timer)

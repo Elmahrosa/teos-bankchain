@@ -63,7 +63,7 @@ import { useToast } from "@/hooks/use-toast"
 export function Header({ founderMode = false }: { founderMode?: boolean }) {
   const { user, isAuthenticated, isDemoMode, enterDemoMode, logout, hasPermission } = useAuth()
   const state = useBankingStore()
-  const { market } = useLiveMarket()
+  const { market, marketLoading, retryMarket } = useLiveMarket()
   const router = useRouter()
   const pathname = usePathname()
   const { toast } = useToast()
@@ -91,7 +91,7 @@ export function Header({ founderMode = false }: { founderMode?: boolean }) {
     user?.role === "operations"
 
   const prefs = state.v3?.preferencesV10
-  const usdRate = market?.piUsd ?? prefs?.piUsdRate ?? null
+  const usdRate = market?.piUsd ?? null
   const piChange = market?.piChange24hPct
   const btcQuote = market?.crypto?.find((c) => c.symbol === "BTC")
   const ethQuote = market?.crypto?.find((c) => c.symbol === "ETH")
@@ -193,8 +193,24 @@ export function Header({ founderMode = false }: { founderMode?: boolean }) {
       {/* Real-Time 30s Live Market Ticker */}
       <div className="bg-[#0B1A3A] text-white text-[11px] px-4 py-1 flex items-center justify-between gap-4 overflow-x-auto whitespace-nowrap border-b border-white/10">
         <div className="flex items-center gap-4 tabular-nums">
-          <span className="font-semibold text-amber-400">
-            Pi: {usdRate !== null ? `$${usdRate.toFixed(4)} USD` : "Feed unavailable"}{" "}
+          <span className="font-semibold text-amber-400 inline-flex items-center gap-1.5">
+            Pi:{" "}
+            {usdRate !== null ? (
+              `$${usdRate.toFixed(4)} USD`
+            ) : marketLoading ? (
+              "Syncing..."
+            ) : (
+              <>
+                <span>Price Unavailable - API Offline</span>
+                <button
+                  type="button"
+                  onClick={retryMarket}
+                  className="underline text-white hover:text-amber-300 font-semibold"
+                >
+                  Retry
+                </button>
+              </>
+            )}{" "}
             {piChange !== null && piChange !== undefined && (
               <span className={piChange >= 0 ? "text-emerald-400" : "text-rose-400"}>
                 {piChange >= 0 ? "▲" : "▼"} {Math.abs(piChange).toFixed(2)}%
@@ -202,16 +218,23 @@ export function Header({ founderMode = false }: { founderMode?: boolean }) {
             )}
           </span>
           <span>
-            Gold: {market?.goldPiPerGram !== null && market?.goldPiPerGram !== undefined ? `${market.goldPiPerGram} Pi/g` : market?.goldUsdPerGram ? `$${market.goldUsdPerGram}/g` : "—"}
+            Gold:{" "}
+            {market?.goldPiPerGram !== null && market?.goldPiPerGram !== undefined
+              ? `${market.goldPiPerGram} Pi/g`
+              : market?.goldUsdPerGram
+                ? `$${market.goldUsdPerGram}/g`
+                : marketLoading
+                  ? "Syncing..."
+                  : "Unavailable"}
           </span>
           <span>
-            BTC: {btcQuote?.usdPrice ? `$${btcQuote.usdPrice.toLocaleString()}` : "—"}
+            BTC: {btcQuote?.usdPrice ? `$${btcQuote.usdPrice.toLocaleString()}` : "Unavailable"}
           </span>
           <span className="hidden sm:inline">
-            ETH: {ethQuote?.usdPrice ? `$${ethQuote.usdPrice.toLocaleString()}` : "—"}
+            ETH: {ethQuote?.usdPrice ? `$${ethQuote.usdPrice.toLocaleString()}` : "Unavailable"}
           </span>
           <span className="hidden md:inline">
-            AAPL: {aaplQuote?.usdPrice ? `$${aaplQuote.usdPrice.toFixed(2)}` : "—"}
+            AAPL: {aaplQuote?.usdPrice ? `$${aaplQuote.usdPrice.toFixed(2)}` : "Unavailable"}
           </span>
         </div>
         <div className="flex items-center gap-2 shrink-0">
@@ -221,7 +244,15 @@ export function Header({ founderMode = false }: { founderMode?: boolean }) {
             </Badge>
           )}
           <span className="hidden md:inline text-[10px] text-slate-300">
-            {market?.piSource || "Live Oracle"} · {market?.updatedAt ? new Date(market.updatedAt).toLocaleTimeString() : "Syncing..."}
+            Source: {market?.piSource || "CoinGecko"} · Last Updated:{" "}
+            {market?.updatedAt
+              ? new Date(market.updatedAt).toLocaleTimeString([], {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                  second: "2-digit",
+                  hour12: false,
+                })
+              : "Syncing..."}
           </span>
         </div>
       </div>

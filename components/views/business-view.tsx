@@ -459,7 +459,13 @@ export function BusinessView() {
                   onClick={() => {
                     const amt = Number.parseFloat(withdrawAmount) || 50
                     setPayoutHistory((prev) => [
-                      { id: `po_${Date.now()}`, amountPi: amt, destination: `${biz.merchantPiUsername} Pi Wallet`, timeLabel: "Just now", status: "Completed" },
+                      {
+                        id: `po_${Date.now()}`,
+                        amountPi: amt,
+                        destination: `${biz.merchantPiUsername} Pi Wallet`,
+                        timeLabel: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }),
+                        status: "Completed",
+                      },
                       ...prev,
                     ])
                     setShowConfetti(true)

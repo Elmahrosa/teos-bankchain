@@ -16,20 +16,16 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Progress } from "@/components/ui/progress"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { FinancialDisclaimer } from "@/components/financial-disclaimer"
 import { HeartHandshake, Utensils, Heart, Hash, ArrowLeft, Trophy, Sparkles } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 
-const TOP_DONORS = [
+const DEMO_DONORS = [
   { rank: 1, handle: "@cairo_whale", amountPi: 250 },
   { rank: 2, handle: "@dubai_pioneer", amountPi: 185 },
-  { rank: 3, handle: "@sara_egypt", amountPi: 140 },
+  { rank: 3, handle: "@napa_alpha", amountPi: 140 },
   { rank: 4, handle: "@riyadh_merchant", amountPi: 110 },
-  { rank: 5, handle: "@jakarta_pi", amountPi: 95 },
-  { rank: 6, handle: "@lagos_builder", amountPi: 80 },
-  { rank: 7, handle: "@manila_node", amountPi: 65 },
-  { rank: 8, handle: "@alex_pioneer", amountPi: 50 },
-  { rank: 9, handle: "@paris_vault", amountPi: 40 },
-  { rank: 10, handle: "@demo_user", amountPi: 25 },
+  { rank: 5, handle: "@demo_user", amountPi: 25 },
 ]
 
 export function ImpactView() {
@@ -38,21 +34,23 @@ export function ImpactView() {
   const state = useBankingStore()
   const { toast } = useToast()
 
-  const [campaign, setCampaign] = useState("OMNI PI Egypt & Global Food Relief")
+  const [campaign, setCampaign] = useState("TEOS Global Food & Medical Relief")
   const [amountPi, setAmountPi] = useState("5")
   const [showConfetti, setShowConfetti] = useState(false)
 
-  const totalDonated = state.impactDonations.reduce((s, d) => s + d.amountPi, 0)
-  const totalMeals = state.impactDonations.reduce((s, d) => s + d.mealsFunded, 0)
-  const totalHearts = state.impactDonations.reduce((s, d) => s + d.heartsHelped, 0)
-  const charity2 = state.v3?.charity2Pool || {
-    totalRaisedPi: 1250,
-    targets: [
-      { id: "c2_gaza", title: "Gaza Food Relief", raisedPi: 500 },
-      { id: "c2_egypt", title: "Egypt Orphans Support", raisedPi: 400 },
-      { id: "c2_nigeria", title: "Nigeria School Fund", raisedPi: 350 },
-    ],
-  }
+  const totalDonated = isDemoMode ? state.impactDonations.reduce((s, d) => s + d.amountPi, 0) : 0
+  const totalMeals = isDemoMode ? state.impactDonations.reduce((s, d) => s + d.mealsFunded, 0) : 0
+  const totalHearts = isDemoMode ? state.impactDonations.reduce((s, d) => s + d.heartsHelped, 0) : 0
+  const charity2 = isDemoMode && state.v3?.charity2Pool
+    ? state.v3.charity2Pool
+    : {
+        totalRaisedPi: 0,
+        targets: [
+          { id: "c2_gaza", title: "Gaza Food Relief", raisedPi: 0 },
+          { id: "c2_egypt", title: "Egypt Orphans Support", raisedPi: 0 },
+          { id: "c2_nigeria", title: "Nigeria School Fund", raisedPi: 0 },
+        ],
+      }
 
   const handleDonate = (e: React.FormEvent) => {
     e.preventDefault()
@@ -251,44 +249,63 @@ export function ImpactView() {
             <CardDescription>Immutable OMNI PI donation proofs</CardDescription>
           </CardHeader>
           <CardContent className="space-y-2.5">
-            {state.impactDonations.map((d) => (
-              <div key={d.id} className="p-3 border rounded-lg flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div>
-                  <p className="font-semibold">
-                    {d.donor} → {d.campaign}
-                  </p>
-                  <p className="font-mono text-muted-foreground">TxHash: {d.txHash}</p>
-                </div>
-                <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
-                  {d.amountPi} π · {d.mealsFunded} meals
-                </Badge>
+            {!isDemoMode ? (
+              <div className="rounded-xl border border-dashed p-6 text-center text-xs text-muted-foreground">
+                No verified real-mode donations logged yet. Connect Pi Wallet to donate transparently on-chain.
               </div>
-            ))}
+            ) : (
+              state.impactDonations.map((d) => (
+                <div key={d.id} className="p-3 border rounded-lg flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div>
+                    <p className="font-semibold">
+                      {d.donor} → {d.campaign}
+                    </p>
+                    <p className="font-mono text-muted-foreground">TxHash: {d.txHash}</p>
+                  </div>
+                  <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                    {d.amountPi} π · {d.mealsFunded} meals
+                  </Badge>
+                </div>
+              ))
+            )}
           </CardContent>
         </Card>
       </div>
 
-      {/* Top 10 Donor Wall */}
+      {/* Donor Wall */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base flex items-center gap-2">
-            <Trophy className="w-5 h-5 text-amber-500" />
-            Top 10 OMNI PI Donor Wall
-          </CardTitle>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle className="text-base flex items-center gap-2">
+              <Trophy className="w-5 h-5 text-amber-500" />
+              Verified Humanitarian Donor Wall
+            </CardTitle>
+            {isDemoMode && <Badge className="bg-amber-500 text-slate-950 font-bold">DEMO - NOT REAL MONEY</Badge>}
+          </div>
         </CardHeader>
-        <CardContent className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
-          {TOP_DONORS.map((donor) => (
-            <div key={donor.rank} className="rounded-lg border p-3 flex items-center justify-between text-xs">
-              <span className="font-semibold">
-                #{donor.rank} {donor.handle}
-              </span>
-              <Badge variant="secondary" className="tabular-nums font-bold">
-                {donor.amountPi} π
-              </Badge>
+        <CardContent>
+          {isDemoMode ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+              {DEMO_DONORS.map((donor) => (
+                <div key={donor.rank} className="rounded-lg border p-3 flex items-center justify-between text-xs">
+                  <span className="font-semibold">
+                    #{donor.rank} {donor.handle}
+                  </span>
+                  <Badge variant="secondary" className="tabular-nums font-bold">
+                    {donor.amountPi} π
+                  </Badge>
+                </div>
+              ))}
             </div>
-          ))}
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              No donor entries recorded yet in Real Mode. Verified Pi donors appear automatically after on-chain settlement.
+            </p>
+          )}
         </CardContent>
       </Card>
+
+      <FinancialDisclaimer />
     </div>
   )
 

@@ -2471,7 +2471,7 @@ class BankingStoreManager {
           {
             id: `ff_${Date.now().toString(36)}`,
             message: `Revoked session token for device ${deviceId}`,
-            timestamp: "Just now",
+            timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }),
             severity: "blocked",
           },
           ...this.state.shieldSecurity.fraudFeed,
@@ -2497,7 +2497,7 @@ class BankingStoreManager {
           {
             id: `ff_${Date.now().toString(36)}`,
             message: "EMERGENCY LOCKDOWN ACTIVATED: All cards frozen, vaults locked, transfers paused for 24h",
-            timestamp: "Just now",
+            timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }),
             severity: "blocked",
           },
           ...this.state.shieldSecurity.fraudFeed,
@@ -3467,7 +3467,15 @@ class BankingStoreManager {
           p.id === postId
             ? {
                 ...p,
-                comments: [...p.comments, { id: `c_${Date.now()}`, author: "@demo_user", text: text.trim(), createdAt: "Just now" }],
+                comments: [
+                  ...p.comments,
+                  {
+                    id: `c_${Date.now()}`,
+                    author: "@demo_user",
+                    text: text.trim(),
+                    createdAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }),
+                  },
+                ],
               }
             : p,
         ),
