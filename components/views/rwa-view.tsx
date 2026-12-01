@@ -67,7 +67,7 @@ export function RwaView() {
     if (!isDemoMode) {
       toast({
         title: "Pi SDK Mainnet Payment Required",
-        description: "Real Foreign RWA deeds require Pi Wallet Mainnet payment signature; test fractional ownership in Demo Mode.",
+        description: "Real RWA deeds require Pi Wallet Mainnet payment signature; test fractional ownership in Demo Mode.",
       })
       return
     }
@@ -102,14 +102,14 @@ export function RwaView() {
             Real-World Asset (RWA) Tokenization Marketplace
           </h1>
           <p className="text-sm text-muted-foreground">
-            100% Foreign Verified Assets (Napa Valley USA, Egypt Gold, Nile Solar, Dubai Marina UAE) · Live USD conversion:{" "}
+            100% Verified Real-World Assets (Napa Valley USA, Egypt Gold, Nile Solar, Dubai Marina UAE) · Live USD conversion:{" "}
             {livePiUsd !== null ? `1 π = $${livePiUsd.toFixed(4)} USD` : "Oracle unavailable"}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="outline" className="border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-xs px-3 py-1">
             <Globe className="w-3.5 h-3.5 mr-1.5" />
-            Foreign Assets Only
+            Verified Global Assets
           </Badge>
           {isDemoMode && <Badge className="bg-amber-400 text-[#0B1A3A] font-bold">DEMO - NOT REAL MONEY</Badge>}
           <Badge variant="secondary" className="text-xs px-3 py-1">

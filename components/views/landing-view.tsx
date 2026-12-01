@@ -308,7 +308,7 @@ export function LandingView() {
               </h1>
 
               <p className="text-base sm:text-lg text-slate-200 leading-relaxed max-w-2xl">
-                Trade Foreign Real-World Assets (Napa Valley, Upper Egypt Gold, Nile Solar, Dubai Marina), Swap Crypto,
+                Trade Real-World Assets (Napa Valley, Upper Egypt Gold, Nile Solar, Dubai Marina), Swap Crypto,
                 Trade Stocks, Stake with Smart Contracts, and vote in the TEOS DAO — secured by Pi Network SDK.
               </p>
 
@@ -531,13 +531,13 @@ export function LandingView() {
           </div>
         </section>
 
-        {/* Featured Foreign Real-World Assets (Zero Indonesian RWA) */}
+        {/* Featured Real-World Assets */}
         <section className="border-t border-border bg-card/50">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
                 <h2 className="text-xl sm:text-2xl font-bold tracking-tight">
-                  Verified Foreign Real-World Assets (1 Token = 1 π)
+                  Verified Real-World Assets (1 Token = 1 π)
                 </h2>
                 <p className="text-sm text-muted-foreground">
                   Fractional ownership across USA vineyards, Upper Egypt certified gold, Nile Delta clean solar &amp; Dubai Marina real estate
@@ -585,7 +585,7 @@ export function LandingView() {
           </div>
         </section>
 
-        {/* Super App Modules Directory (Foreign RWA Only) */}
+        {/* Super App Modules Directory */}
         <section className="border-t border-border bg-muted/30">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-4">
@@ -602,7 +602,7 @@ export function LandingView() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {[
-                { href: "/rwa", icon: Sprout, title: "Foreign RWA Market", sub: "Napa Valley USA, Upper Egypt Gold, Nile Solar & Dubai Marina tokens" },
+                { href: "/rwa", icon: Sprout, title: "RWA Market", sub: "Napa Valley USA, Upper Egypt Gold, Nile Solar & Dubai Marina tokens" },
                 { href: "/exchange", icon: Coins, title: "TEOS Exchange", sub: "Swap Pi <-> USDT, BTC, ETH, USD, EUR with 0.1% transparent fee" },
                 { href: "/shop", icon: ShoppingBag, title: "TEOS Shop", sub: "Electronics, merch & merchant products paid directly with Pi" },
                 { href: "/travel", icon: Plane, title: "TEOS Travel", sub: "Book Cairo -> Dubai flights, hotels & 2 Pi travel insurance" },
