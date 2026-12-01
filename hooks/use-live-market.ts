@@ -74,25 +74,30 @@ export function useLiveMarket() {
 
   const executeMarketFetch = useCallback(async (force: boolean) => {
     if (force) setMarketLoading(true)
+    const startedAt = Date.now()
     try {
-      const url = force ? `/api/market/live?refresh=1&t=${Date.now()}` : "/api/market/live"
+      const url = force ? `/api/market/prices?refresh=1&t=${Date.now()}` : "/api/market/prices"
       const res = await fetch(url, { cache: "no-store" })
       if (!res.ok) {
-        console.error(`[useLiveMarket] /api/market/live returned HTTP ${res.status}`)
-        setMarketError("Price Unavailable - API Offline")
+        console.error(`[useLiveMarket] /api/market/prices returned HTTP ${res.status}`)
+        setMarketError("Offline - Tap to Retry")
         return
       }
       const data: LiveMarketPayload = await res.json()
+      // Normalize client latency if server returned cached 0ms
+      if (!data.latencyMs) {
+        data.latencyMs = Date.now() - startedAt
+      }
       setMarket(data)
-      if (data.piUsd === null) {
-        console.error("[useLiveMarket] Pi price unavailable:", data.error || data.piSource)
-        setMarketError("Price Unavailable - API Offline")
+      if (data.status === "OFFLINE" || data.pi?.price === null) {
+        console.error("[useLiveMarket] Market feed OFFLINE:", data.error || data.piSource)
+        setMarketError("Offline - Tap to Retry")
       } else {
         setMarketError(null)
       }
     } catch (err) {
-      console.error("[useLiveMarket] Failed to fetch live market feed:", err)
-      setMarketError("Price Unavailable - API Offline")
+      console.error("[useLiveMarket] Failed to fetch /api/market/prices:", err)
+      setMarketError("Offline - Tap to Retry")
     } finally {
       setMarketLoading(false)
     }

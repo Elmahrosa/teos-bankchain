@@ -592,24 +592,36 @@ export function ClientDashboardView() {
                         {realUsdValue !== null
                           ? `Live Value: $${realUsdValue.toLocaleString(undefined, { maximumFractionDigits: 2 })} USD`
                           : marketLoading
-                            ? "Syncing live Pi price..."
-                            : "Price Unavailable - API Offline"}
+                            ? "Loading live Pi price..."
+                            : "Offline - Tap to Retry"}
                       </p>
                       <div className="flex flex-wrap items-center gap-2 text-[11px]">
                         <span>
-                          Pi: {market?.piUsd != null ? `$${market.piUsd.toFixed(4)} USD` : marketLoading ? "Syncing..." : "Unavailable"}
+                          Pi:{" "}
+                          {market?.pi?.price != null
+                            ? `$${market.pi.price.toFixed(4)} USD`
+                            : market?.piUsd != null
+                              ? `$${market.piUsd.toFixed(4)} USD`
+                              : marketLoading
+                                ? "Loading..."
+                                : "Offline - Tap to Retry"}
                         </span>
                         <span>·</span>
                         <span>
-                          Gold (PAXG): {market?.goldUsdPerGram != null ? `$${market.goldUsdPerGram}/g` : "Unavailable"}
+                          Gold (PAXG):{" "}
+                          {market?.paxg?.pricePerGram != null
+                            ? `$${market.paxg.pricePerGram.toFixed(2)}/g`
+                            : market?.goldUsdPerGram != null
+                              ? `$${market.goldUsdPerGram}/g`
+                              : "Offline - Tap to Retry"}
                         </span>
                         <span>·</span>
-                        <span>Source: {market?.piSource || "CoinGecko"}</span>
+                        <span>Source: {market?.pi?.source || market?.piSource || "CoinGecko"}</span>
                         {market?.updatedAt && (
                           <>
-                            <span>·</span>
+                            <span>|</span>
                             <span>
-                              Last Updated:{" "}
+                              Updated:{" "}
                               {new Date(market.updatedAt).toLocaleTimeString([], {
                                 hour: "2-digit",
                                 minute: "2-digit",
@@ -619,8 +631,13 @@ export function ClientDashboardView() {
                             </span>
                           </>
                         )}
-                        {market?.piUsd == null && !marketLoading && (
-                          <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={retryMarket}>
+                        {market?.status === "CACHED" && (
+                          <Badge variant="outline" className="text-[10px] py-0 border-amber-500/40 text-amber-600 dark:text-amber-300">
+                            Cached 30s ago
+                          </Badge>
+                        )}
+                        {(market?.status === "OFFLINE" || (market?.pi?.price == null && market?.piUsd == null)) && !marketLoading && (
+                          <Button type="button" size="sm" variant="outline" className="min-h-8 h-8 px-2 text-xs" onClick={retryMarket}>
                             <RefreshCw className="w-3 h-3 mr-1" />
                             Retry
                           </Button>

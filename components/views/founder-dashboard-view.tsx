@@ -56,6 +56,16 @@ export function FounderDashboardView() {
     checkedAt: string
   } | null>(null)
   const [verifyingActivities, setVerifyingActivities] = useState(false)
+  const [verifyingMarketFeed, setVerifyingMarketFeed] = useState(false)
+  const [marketFeedDebug, setMarketFeedDebug] = useState<{
+    httpStatus: number
+    clientLatencyMs: number
+    serverLatencyMs: number
+    feedStatus: string
+    rawJson: string
+    attempts: Array<{ provider: string; ok: boolean; httpStatus: number | null; latencyMs: number; error: string | null }>
+    checkedAt: string
+  } | null>(null)
   const [agentPiUsername, setAgentPiUsername] = useState("")
   const [agentList, setAgentList] = useState<Array<{ pi_uid: string; pi_username: string; role: string }>>([])
   const [assigningAgent, setAssigningAgent] = useState(false)
@@ -179,6 +189,54 @@ export function FounderDashboardView() {
     }
   }
 
+  const handleVerifyMarketFeed = async () => {
+    setVerifyingMarketFeed(true)
+    const start = Date.now()
+    try {
+      const res = await fetch(`/api/market/prices?refresh=1&t=${Date.now()}`, { cache: "no-store" })
+      const clientLatencyMs = Date.now() - start
+      const rawText = await res.text()
+      let parsed: any = null
+      try {
+        parsed = JSON.parse(rawText)
+      } catch {
+        parsed = null
+      }
+      setMarketFeedDebug({
+        httpStatus: res.status,
+        clientLatencyMs,
+        serverLatencyMs: Number(parsed?.latencyMs || 0),
+        feedStatus: String(parsed?.status || (res.ok ? "UNKNOWN" : "OFFLINE")),
+        rawJson: parsed ? JSON.stringify(parsed, null, 2) : rawText,
+        attempts: Array.isArray(parsed?.debug?.attempts) ? parsed.debug.attempts : [],
+        checkedAt: new Date().toISOString(),
+      })
+      toast({
+        title: `Market Feed: ${parsed?.status || res.status}`,
+        description: `HTTP ${res.status} · Pi: ${parsed?.pi?.price ?? "Unavailable"} (${parsed?.pi?.source || "Offline"}) · ${clientLatencyMs}ms`,
+        variant: parsed?.status === "OFFLINE" || !res.ok ? "destructive" : "default",
+      })
+    } catch (err) {
+      const clientLatencyMs = Date.now() - start
+      setMarketFeedDebug({
+        httpStatus: 0,
+        clientLatencyMs,
+        serverLatencyMs: 0,
+        feedStatus: "OFFLINE",
+        rawJson: err instanceof Error ? err.message : "Network error",
+        attempts: [],
+        checkedAt: new Date().toISOString(),
+      })
+      toast({
+        title: "Market Feed Verification Failed",
+        description: "Unable to reach /api/market/prices",
+        variant: "destructive",
+      })
+    } finally {
+      setVerifyingMarketFeed(false)
+    }
+  }
+
   const handleExportCSV = () => {
     const exportData = [
       { metric: "Total Users", value: metrics.totalUsers, growth: `${metrics.growth}%` },
@@ -262,6 +320,10 @@ export function FounderDashboardView() {
               <Languages className="w-3.5 h-3.5 mr-1" />
               {language}
             </Button>
+            <Button variant="outline" size="sm" onClick={handleVerifyMarketFeed} disabled={verifyingMarketFeed}>
+              <RefreshCw className={`w-4 h-4 mr-1.5 text-amber-500 ${verifyingMarketFeed ? "animate-spin" : ""}`} />
+              {verifyingMarketFeed ? "Testing Feed..." : "Verify Market Feed"}
+            </Button>
             <Button variant="outline" size="sm" onClick={handleVerifyActivityFeed} disabled={verifyingActivities}>
               <CheckCircle2 className="w-4 h-4 mr-1.5 text-emerald-600" />
               {verifyingActivities ? "Verifying..." : "Verify Activity Feed"}
@@ -280,6 +342,53 @@ export function FounderDashboardView() {
             </Button>
           </div>
         </div>
+
+        {marketFeedDebug && (
+          <Card className={marketFeedDebug.feedStatus === "OFFLINE" ? "border-destructive bg-destructive/5" : "border-amber-500/40 bg-amber-500/5"}>
+            <CardHeader className="pb-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <CardTitle className="text-sm">
+                  /api/market/prices Debug Telemetry · Status: {marketFeedDebug.feedStatus}
+                </CardTitle>
+                <div className="flex flex-wrap gap-2 text-xs">
+                  <Badge variant="secondary">HTTP {marketFeedDebug.httpStatus}</Badge>
+                  <Badge variant="secondary">Client Latency: {marketFeedDebug.clientLatencyMs}ms</Badge>
+                  <Badge variant="secondary">Upstream Latency: {marketFeedDebug.serverLatencyMs}ms</Badge>
+                </div>
+              </div>
+              <CardDescription className="text-xs">
+                Checked at {new Date(marketFeedDebug.checkedAt).toLocaleTimeString([], { hour12: false })} — Upstream API waterfall results below
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3 text-xs">
+              {marketFeedDebug.attempts.length > 0 && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                  {marketFeedDebug.attempts.map((a, idx) => (
+                    <div
+                      key={`${a.provider}-${idx}`}
+                      className={`rounded-lg border p-2.5 flex items-center justify-between gap-2 ${
+                        a.ok ? "border-emerald-500/30 bg-emerald-500/5" : "border-destructive/40 bg-destructive/5"
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <p className="font-bold truncate">{a.provider}</p>
+                        <p className="text-[11px] text-muted-foreground truncate">
+                          {a.ok ? `OK (${a.latencyMs}ms)` : a.error || "Failed"}
+                        </p>
+                      </div>
+                      <Badge className={a.ok ? "bg-emerald-600 text-white" : "bg-destructive text-white"}>
+                        {a.httpStatus ?? "ERR"}
+                      </Badge>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <pre className="max-h-64 overflow-auto rounded-lg border bg-slate-950 text-slate-100 p-3 font-mono text-[11px] whitespace-pre-wrap break-all">
+                {marketFeedDebug.rawJson}
+              </pre>
+            </CardContent>
+          </Card>
+        )}
 
         {activityVerifyStatus && (
           <Card className={activityVerifyStatus.fakeRows === 0 ? "border-emerald-500/40 bg-emerald-500/5" : "border-destructive"}>

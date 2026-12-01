@@ -41,7 +41,6 @@ import {
   Download,
   RefreshCw,
 } from "lucide-react"
-import { Skeleton } from "@/components/ui/skeleton"
 
 const QUICK_ROUTES = [
   { label: "RWA", href: "/rwa" },
@@ -90,16 +89,21 @@ export function LandingView() {
     else router.push("/client-dashboard")
   }
 
-  const piUsd = market?.piUsd ?? null
-  const piChange = market?.piChange24hPct ?? null
+  const piUsd = market?.pi?.price ?? market?.piUsd ?? null
+  const piChange = market?.pi?.change24hPct ?? market?.piChange24hPct ?? null
+  const piSource = market?.pi?.source || market?.piSource || "CoinGecko"
+  const paxgGramUsd = market?.paxg?.pricePerGram ?? market?.goldUsdPerGram ?? null
+  const paxgSource = market?.paxg?.source || market?.goldSource || "CoinGecko"
   const btcQuote = market?.crypto?.find((c) => c.symbol === "BTC")
   const aaplQuote = market?.stocks?.find((s) => s.symbol === "AAPL")
   const realUsers = telemetry?.realUserCount ?? 0
   const realCountries = telemetry?.realCountryCount ?? 0
   const realTvl = telemetry?.realTvlPi ?? 0
   const onlineNow = telemetry?.activeVisitors ?? 0
-  const lastUpdatedTime = market?.updatedAt
-    ? new Date(market.updatedAt).toLocaleTimeString([], {
+  const isCached = market?.status === "CACHED"
+  const isOffline = market?.status === "OFFLINE" || (!marketLoading && piUsd === null)
+  const lastUpdatedTime = (market?.pi?.updatedAt || market?.updatedAt)
+    ? new Date(market?.pi?.updatedAt || market!.updatedAt).toLocaleTimeString([], {
         hour: "2-digit",
         minute: "2-digit",
         second: "2-digit",
@@ -118,14 +122,14 @@ export function LandingView() {
               {piUsd !== null ? (
                 `$${piUsd.toFixed(4)} USD`
               ) : marketLoading ? (
-                "Syncing Pi..."
+                "Loading..."
               ) : (
                 <>
-                  <span>Price Unavailable - API Offline</span>
+                  <span>Offline - Tap to Retry</span>
                   <button
                     type="button"
                     onClick={retryMarket}
-                    className="underline text-white hover:text-amber-300 font-semibold"
+                    className="underline text-white hover:text-amber-300 font-semibold min-h-8 px-1"
                   >
                     Retry
                   </button>
@@ -139,18 +143,18 @@ export function LandingView() {
             </span>
             <span>
               Gold:{" "}
-              {market?.goldUsdPerGram
-                ? `$${market.goldUsdPerGram}/g`
+              {paxgGramUsd !== null
+                ? `$${paxgGramUsd.toFixed(2)}/g`
                 : marketLoading
-                  ? "Syncing..."
-                  : "Unavailable"}
+                  ? "Loading..."
+                  : "Offline - Tap to Retry"}
             </span>
             <span>
               AAPL:{" "}
               {aaplQuote?.usdPrice
                 ? `$${aaplQuote.usdPrice.toFixed(2)}`
                 : marketLoading
-                  ? "Syncing..."
+                  ? "Loading..."
                   : "Unavailable"}
             </span>
             <span>
@@ -158,13 +162,20 @@ export function LandingView() {
               {btcQuote?.usdPrice
                 ? `$${btcQuote.usdPrice.toLocaleString()}`
                 : marketLoading
-                  ? "Syncing..."
+                  ? "Loading..."
                   : "Unavailable"}
             </span>
           </div>
-          <Badge className="bg-emerald-600/30 text-emerald-300 border-emerald-400/40 text-[10px]">
-            Source: {market?.piSource || "CoinGecko"} · Last Updated: {lastUpdatedTime || "Syncing..."}
-          </Badge>
+          <div className="flex items-center gap-2">
+            {isCached && (
+              <Badge className="bg-amber-500/30 text-amber-200 border-amber-400/40 text-[10px]">
+                Cached 30s ago
+              </Badge>
+            )}
+            <Badge className="bg-emerald-600/30 text-emerald-300 border-emerald-400/40 text-[10px]">
+              Source: {piSource} | Updated: {lastUpdatedTime || "--:--:--"}
+            </Badge>
+          </div>
         </div>
       </div>
 
@@ -282,9 +293,15 @@ export function LandingView() {
               </div>
 
               <h1 className="text-3xl sm:text-5xl font-bold tracking-tight leading-tight">
-                The Bank of the <span className="text-amber-400">Pi Economy</span>. Trusted by{" "}
-                <span className="tabular-nums">{realUsers}</span> Pioneers in{" "}
-                <span className="tabular-nums">{realCountries}</span> Countries.
+                The Bank of the <span className="text-amber-400">Pi Economy</span>.{" "}
+                {realUsers > 0 ? (
+                  <>
+                    Trusted by <span className="tabular-nums">{realUsers}</span> Pioneers in{" "}
+                    <span className="tabular-nums">{realCountries}</span> Countries.
+                  </>
+                ) : (
+                  "Built for Verified Pioneers Worldwide."
+                )}
               </h1>
 
               <p className="text-base sm:text-lg text-slate-200 leading-relaxed max-w-2xl">
@@ -350,23 +367,43 @@ export function LandingView() {
             <div className="lg:col-span-5 space-y-4">
               <Card className="bg-white/10 backdrop-blur border-white/20 text-white">
                 <CardHeader className="pb-2">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <CardTitle className="text-base">Live Pi Market &amp; Platform Telemetry</CardTitle>
-                    <Badge className="bg-emerald-500 text-white text-xs tabular-nums">{onlineNow} Online</Badge>
+                    <div className="flex items-center gap-1.5">
+                      {isCached && (
+                        <Badge className="bg-amber-400 text-[#0B1A3A] text-[10px] font-bold">
+                          Cached 30s ago
+                        </Badge>
+                      )}
+                      <Badge className="bg-emerald-500 text-white text-xs tabular-nums">{onlineNow} Online</Badge>
+                    </div>
                   </div>
                   <CardDescription className="text-slate-200 text-xs">
-                    Real data from {market?.piSource || "CoinGecko"} &amp; TEOS Database
+                    Server Route: /api/market/prices · {market?.status || (marketLoading ? "LOADING" : "OFFLINE")}
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="rounded-xl bg-black/30 p-4 border border-white/10 space-y-2">
-                    <p className="text-xs text-slate-300">Live Pi Network Price</p>
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs text-slate-300">Live Pi Network Price</p>
+                      {isCached && (
+                        <span className="text-[11px] font-semibold text-amber-300">Cached 30s ago</span>
+                      )}
+                    </div>
                     {marketLoading && piUsd === null ? (
-                      <div className="space-y-2 py-1">
-                        <Skeleton className="h-8 w-44 bg-white/20" />
-                        <Skeleton className="h-4 w-56 bg-white/15" />
+                      <div className="flex items-center justify-between gap-3 py-1">
+                        <p className="text-sm font-semibold text-slate-200">Loading live Pi price...</p>
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={retryMarket}
+                          className="min-h-12 bg-amber-400 hover:bg-amber-500 text-[#0B1A3A] font-bold"
+                        >
+                          <RefreshCw className="w-4 h-4 mr-1.5 animate-spin" />
+                          Retry
+                        </Button>
                       </div>
-                    ) : piUsd !== null ? (
+                    ) : !isOffline && piUsd !== null ? (
                       <>
                         <p className="text-3xl font-bold tabular-nums text-amber-400">
                           ${piUsd.toFixed(4)} USD
@@ -383,12 +420,12 @@ export function LandingView() {
                           )}
                         </p>
                         <p className="text-[11px] text-slate-300">
-                          Last Updated: {lastUpdatedTime || "Just synced"} · Source: {market?.piSource || "CoinGecko"}
+                          Source: {piSource} | Updated: {lastUpdatedTime || "--:--:--"}
                         </p>
                       </>
                     ) : (
                       <div className="space-y-2.5">
-                        <p className="text-lg font-bold text-rose-300">Price Unavailable - API Offline</p>
+                        <p className="text-lg font-bold text-rose-300">Offline - Tap to Retry</p>
                         <Button
                           type="button"
                           onClick={retryMarket}
@@ -401,24 +438,62 @@ export function LandingView() {
                     )}
                   </div>
                   <div className="grid grid-cols-2 gap-3 text-xs">
-                    {[
-                      { label: "Settled Pi TVL (DB)", value: `${realTvl.toLocaleString()} π` },
-                      { label: "Countries Active", value: `${realCountries}` },
-                      { label: "Verified Pioneers", value: `${realUsers}` },
-                      {
-                        label: "Gold Price (PAXG)",
-                        value: market?.goldUsdPerGram
-                          ? `$${market.goldUsdPerGram}/g`
-                          : marketLoading
-                            ? "Syncing..."
-                            : "Unavailable",
-                      },
-                    ].map((stat) => (
-                      <div key={stat.label} className="rounded-lg bg-white/10 p-3 border border-white/10">
-                        <p className="text-slate-300">{stat.label}</p>
-                        <p className="text-sm font-bold tabular-nums mt-0.5">{stat.value}</p>
-                      </div>
-                    ))}
+                    <div className="rounded-lg bg-white/10 p-3 border border-white/10">
+                      <p className="text-slate-300">Settled Pi TVL (DB)</p>
+                      {realTvl > 0 ? (
+                        <p className="text-sm font-bold tabular-nums mt-0.5">{realTvl.toLocaleString()} π</p>
+                      ) : (
+                        <Link href="/login" className="text-xs font-semibold text-amber-300 underline block mt-1">
+                          No data yet - Connect Pi Wallet
+                        </Link>
+                      )}
+                    </div>
+
+                    <div className="rounded-lg bg-white/10 p-3 border border-white/10">
+                      <p className="text-slate-300">Countries Active</p>
+                      {realCountries > 0 ? (
+                        <p className="text-sm font-bold tabular-nums mt-0.5">{realCountries}</p>
+                      ) : (
+                        <Link href="/login" className="text-xs font-semibold text-amber-300 underline block mt-1">
+                          No data yet - Connect Pi Wallet
+                        </Link>
+                      )}
+                    </div>
+
+                    <div className="rounded-lg bg-white/10 p-3 border border-white/10">
+                      <p className="text-slate-300">Verified Pioneers</p>
+                      {realUsers > 0 ? (
+                        <p className="text-sm font-bold tabular-nums mt-0.5">{realUsers}</p>
+                      ) : (
+                        <Link href="/login" className="text-xs font-semibold text-amber-300 underline block mt-1">
+                          No data yet - Connect Pi Wallet
+                        </Link>
+                      )}
+                    </div>
+
+                    <div className="rounded-lg bg-white/10 p-3 border border-white/10">
+                      <p className="text-slate-300">Gold Price (PAXG)</p>
+                      {paxgGramUsd !== null ? (
+                        <>
+                          <p className="text-sm font-bold tabular-nums mt-0.5 text-amber-300">
+                            ${paxgGramUsd.toFixed(2)}/g
+                          </p>
+                          <p className="text-[10px] text-slate-300 mt-0.5 truncate">
+                            Source: {paxgSource} | Updated: {lastUpdatedTime || "--:--:--"}
+                          </p>
+                        </>
+                      ) : marketLoading ? (
+                        <p className="text-xs text-slate-200 mt-1">Loading...</p>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={retryMarket}
+                          className="text-xs font-semibold text-rose-300 underline mt-1 text-left"
+                        >
+                          Offline - Tap to Retry
+                        </button>
+                      )}
+                    </div>
                   </div>
                   <p className="text-[11px] text-slate-300 leading-snug">
                     TEOS is not a bank. Pi is not fiat. Connect Pi Wallet for real funds or launch Demo Mode (not real money).

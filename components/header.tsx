@@ -198,10 +198,10 @@ export function Header({ founderMode = false }: { founderMode?: boolean }) {
             {usdRate !== null ? (
               `$${usdRate.toFixed(4)} USD`
             ) : marketLoading ? (
-              "Syncing..."
+              "Loading..."
             ) : (
               <>
-                <span>Price Unavailable - API Offline</span>
+                <span>Offline - Tap to Retry</span>
                 <button
                   type="button"
                   onClick={retryMarket}
@@ -219,19 +219,19 @@ export function Header({ founderMode = false }: { founderMode?: boolean }) {
           </span>
           <span>
             Gold:{" "}
-            {market?.goldPiPerGram !== null && market?.goldPiPerGram !== undefined
-              ? `${market.goldPiPerGram} Pi/g`
+            {market?.paxg?.pricePerGram !== null && market?.paxg?.pricePerGram !== undefined
+              ? `$${market.paxg.pricePerGram.toFixed(2)}/g`
               : market?.goldUsdPerGram
                 ? `$${market.goldUsdPerGram}/g`
                 : marketLoading
-                  ? "Syncing..."
-                  : "Unavailable"}
+                  ? "Loading..."
+                  : "Offline - Tap to Retry"}
           </span>
           <span>
-            BTC: {btcQuote?.usdPrice ? `$${btcQuote.usdPrice.toLocaleString()}` : "Unavailable"}
+            BTC: {btcQuote?.usdPrice ? `$${btcQuote.usdPrice.toLocaleString()}` : "Offline"}
           </span>
           <span className="hidden sm:inline">
-            ETH: {ethQuote?.usdPrice ? `$${ethQuote.usdPrice.toLocaleString()}` : "Unavailable"}
+            ETH: {ethQuote?.usdPrice ? `$${ethQuote.usdPrice.toLocaleString()}` : "Offline"}
           </span>
           <span className="hidden md:inline">
             AAPL: {aaplQuote?.usdPrice ? `$${aaplQuote.usdPrice.toFixed(2)}` : "Unavailable"}
@@ -243,8 +243,13 @@ export function Header({ founderMode = false }: { founderMode?: boolean }) {
               DEMO - NOT REAL MONEY
             </Badge>
           )}
+          {market?.status === "CACHED" && (
+            <Badge className="bg-amber-500/25 text-amber-200 border-amber-400/40 text-[10px] py-0">
+              Cached 30s ago
+            </Badge>
+          )}
           <span className="hidden md:inline text-[10px] text-slate-300">
-            Source: {market?.piSource || "CoinGecko"} · Last Updated:{" "}
+            Source: {market?.pi?.source || market?.piSource || "CoinGecko"} | Updated:{" "}
             {market?.updatedAt
               ? new Date(market.updatedAt).toLocaleTimeString([], {
                   hour: "2-digit",
@@ -252,7 +257,7 @@ export function Header({ founderMode = false }: { founderMode?: boolean }) {
                   second: "2-digit",
                   hour12: false,
                 })
-              : "Syncing..."}
+              : "--:--:--"}
           </span>
         </div>
       </div>
