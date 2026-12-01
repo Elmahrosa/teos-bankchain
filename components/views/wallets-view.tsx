@@ -10,6 +10,8 @@ import type { Currency, Wallet as WalletTypeDef, WalletType } from "@/lib/wallet
 import { useLiveMarket } from "@/hooks/use-live-market"
 import { ExternalWithdrawButton } from "@/components/external-withdraw-dialog"
 import { FinancialDisclaimer } from "@/components/financial-disclaimer"
+import { TeosContractBadge } from "@/components/teos-contract-badge"
+import { TeosWalletPanel } from "@/components/teos-wallet-panel"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -638,6 +640,10 @@ export function WalletsView() {
             </div>
           </CardContent>
         </Card>
+
+        <TeosContractBadge compact />
+
+        <TeosWalletPanel />
 
         <FinancialDisclaimer />
       </div>

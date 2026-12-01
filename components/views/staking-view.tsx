@@ -7,6 +7,8 @@ import { bankingStore, useBankingStore } from "@/lib/banking-store"
 import { useLiveMarket } from "@/hooks/use-live-market"
 import { FinancialDisclaimer } from "@/components/financial-disclaimer"
 import { ExternalWithdrawButton } from "@/components/external-withdraw-dialog"
+import { TeosContractBadge } from "@/components/teos-contract-badge"
+import { TeosStakingPanel } from "@/components/teos-staking-panel"
 import { ConfettiCelebration } from "@/components/confetti-celebration"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -280,6 +282,11 @@ export function StakingView() {
             )}
           </CardContent>
         </Card>
+
+        <div className="space-y-3 pt-2">
+          <TeosContractBadge compact />
+          <TeosStakingPanel />
+        </div>
 
         <FinancialDisclaimer />
       </div>

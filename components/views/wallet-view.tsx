@@ -9,6 +9,8 @@ import { bankingStore, useBankingStore, type MultiCryptoWalletItem } from "@/lib
 import { useLiveMarket } from "@/hooks/use-live-market"
 import { FinancialDisclaimer } from "@/components/financial-disclaimer"
 import { ExternalWithdrawButton } from "@/components/external-withdraw-dialog"
+import { TeosContractBadge } from "@/components/teos-contract-badge"
+import { TeosWalletPanel } from "@/components/teos-wallet-panel"
 import { QrSvg } from "@/components/confetti-celebration"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -209,6 +211,10 @@ export function MultiCryptoWalletView() {
             ))}
           </div>
         )}
+
+        <TeosContractBadge compact />
+
+        <TeosWalletPanel />
 
         <FinancialDisclaimer />
       </div>

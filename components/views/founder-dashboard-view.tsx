@@ -10,6 +10,7 @@ import { DashboardExportService } from "@/lib/dashboard-export"
 import { useLiveMarket } from "@/hooks/use-live-market"
 import { FounderV2Command } from "@/components/dashboard/founder-v2-command"
 import { FounderV4V10Controls } from "@/components/dashboard/founder-v4-v10-controls"
+import { FounderTeosPanel } from "@/components/dashboard/founder-teos-panel"
 import {
   Users,
   DollarSign,
@@ -748,6 +749,9 @@ export function FounderDashboardView() {
 
         {/* V4-V10 Ultimate Founder Controls */}
         <FounderV4V10Controls />
+
+        {/* Official $TEOS Smartcontract God Mode */}
+        <FounderTeosPanel />
 
         {/* Gemini AI Risk & Strategy Analyst */}
         <AIComplianceAnalyst

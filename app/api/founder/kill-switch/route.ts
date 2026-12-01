@@ -15,14 +15,19 @@ export async function POST(request: NextRequest) {
 
   try {
     const body = await request.json()
-    const paused = Boolean(body?.paused)
+    const paused = Boolean(body?.paused ?? body?.enabled)
     const reason = typeof body?.reason === "string" ? body.reason : ""
-    const updated = setServerKillSwitch(paused, reason)
+    const actor = process.env.FOUNDER_PI_USERNAME
+      ? `@${process.env.FOUNDER_PI_USERNAME.replace(/^@/, "")}`
+      : "Founder (Verified Cookie + PIN)"
+    const updated = setServerKillSwitch(paused, reason, actor)
     return NextResponse.json({
       success: true,
       globalKillSwitch: updated.globalKillSwitch,
       killSwitchReason: updated.killSwitchReason,
       killSwitchUpdatedAt: updated.killSwitchUpdatedAt,
+      killSwitchUpdatedBy: updated.killSwitchUpdatedBy,
+      killSwitchHistory: updated.killSwitchHistory,
     })
   } catch {
     return NextResponse.json({ error: "Invalid kill-switch payload." }, { status: 400 })
