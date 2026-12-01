@@ -32,7 +32,7 @@ export function MultiCryptoWalletView() {
   const { isAuthenticated, isDemoMode, user, enterDemoMode } = useAuth()
   const state = useBankingStore()
   const { toast } = useToast()
-  const { market, explorer, refreshMarket } = useLiveMarket()
+  const { market, explorer, retryMarket } = useLiveMarket()
 
   const [sendCoin, setSendCoin] = useState<MultiCryptoWalletItem | null>(null)
   const [receiveCoin, setReceiveCoin] = useState<MultiCryptoWalletItem | null>(null)
@@ -115,18 +115,26 @@ export function MultiCryptoWalletView() {
               {isDemoMode ? (
                 <Badge className="bg-amber-400 text-[#0B1A3A] font-bold">DEMO - NOT REAL MONEY</Badge>
               ) : (
-                <Badge className="bg-emerald-600 text-white">Live CoinGecko + Binance Oracle</Badge>
+                <Badge className="bg-emerald-600 text-white">
+                  {market?.piSource ? `Live ${market.piSource} (${market.mode || "Server"})` : "Dual-Mode Market Oracle"}
+                </Badge>
               )}
             </div>
             <p className="text-sm text-muted-foreground mt-1">
               {!isAuthenticated
                 ? "No data yet - Connect Pi Wallet to inspect real balances."
-                : `Total Valued Portfolio: ${totalPiValue.toFixed(2)} π ($${totalUsdValue.toLocaleString(undefined, { maximumFractionDigits: 2 })} USD) · Updated ${market?.updatedAt ? new Date(market.updatedAt).toLocaleTimeString() : "—"}`}
+                : `Total Valued Portfolio: ${totalPiValue.toFixed(2)} π ($${totalUsdValue.toLocaleString(undefined, { maximumFractionDigits: 2 })} USD) · Source: ${
+                    market?.pi?.source || market?.piSource || "Offline"
+                  } | Updated: ${
+                    market?.updatedAt
+                      ? new Date(market.updatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false })
+                      : "--:--:--"
+                  } | Mode: ${market?.mode || "Server"}`}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" className="min-h-12" onClick={refreshMarket}>
-              <RefreshCw className="w-4 h-4 mr-1.5" /> Refresh Rates
+            <Button variant="outline" className="min-h-12" onClick={retryMarket}>
+              <RefreshCw className="w-4 h-4 mr-1.5" /> Retry Rates
             </Button>
             <ExternalWithdrawButton
               defaultAsset="PI"

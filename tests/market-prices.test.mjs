@@ -12,6 +12,7 @@ afterEach(() => {
   globalThis.fetch = originalFetch
   const g = globalThis
   g.__teosMarketPricesCache = null
+  g.__teosFxCache = null
   g.__teosClientMarketCache = null
   g.__teosLastSuccessTime = null
   clearClientMarketCache()
@@ -114,6 +115,14 @@ describe("V11.3 dual-mode Server + Client Fallback", () => {
           { status: 200, headers: { "Content-Type": "application/json" } },
         )
       }
+      if (target.includes("open.er-api.com/v6/latest/USD")) {
+        return new Response(
+          JSON.stringify({
+            rates: { IDR: 18350, EGP: 54.4, NGN: 1370, PHP: 63.7, SAR: 3.75, EUR: 0.92, AED: 3.67 },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        )
+      }
       return new Response("Unexpected", { status: 404 })
     }
 
@@ -123,6 +132,8 @@ describe("V11.3 dual-mode Server + Client Fallback", () => {
     assert.equal(first.payload.pi.price, 0.0495)
     assert.equal(first.payload.pi.source, "CoinGecko")
     assert.equal(first.payload.paxg.price, 3655.0)
+    assert.equal(first.payload.fx?.rates?.EGP, 54.4)
+    assert.equal(first.payload.fx?.rates?.IDR, 18350)
     assert.equal(first.diagnostics.mode, "Client Fallback")
     assert.ok(first.diagnostics.lastError?.includes("timeout"))
     assert.ok(first.diagnostics.lastSuccessTime)

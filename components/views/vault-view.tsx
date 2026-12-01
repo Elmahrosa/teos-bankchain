@@ -23,7 +23,7 @@ export function GoldVaultView() {
   const { isDemoMode, user } = useAuth()
   const state = useBankingStore()
   const { toast } = useToast()
-  const { market } = useLiveMarket()
+  const { market, marketLoading, retryMarket } = useLiveMarket()
   const gv = state.v3.goldVault
 
   const [grams, setGrams] = useState("2")
@@ -32,8 +32,8 @@ export function GoldVaultView() {
   const [showConfetti, setShowConfetti] = useState(false)
 
   const parsedGrams = Number.parseFloat(grams) || 1
-  const liveGoldUsdPerGram = market?.goldUsdPerGram ?? null
-  const liveGoldPiPerGram = market?.goldPiPerGram ?? null
+  const liveGoldUsdPerGram = market?.paxg?.pricePerGram ?? market?.goldUsdPerGram ?? null
+  const liveGoldPiPerGram = market?.paxg?.piPerGram ?? market?.goldPiPerGram ?? null
   const gramsHeld = isDemoMode ? gv.gramsOwned : 0
   const totalPiValue = liveGoldPiPerGram !== null ? gramsHeld * liveGoldPiPerGram : null
   const totalUsdValue = liveGoldUsdPerGram !== null ? gramsHeld * liveGoldUsdPerGram : null
@@ -56,13 +56,28 @@ export function GoldVaultView() {
               {isDemoMode && <Badge className="bg-amber-400 text-[#0B1A3A] font-bold">DEMO - NOT REAL MONEY</Badge>}
             </div>
             <p className="text-sm text-muted-foreground mt-1">
-              Real-time LBMA/PAXG spot pricing via Binance &amp; CoinGecko:{" "}
+              Real-time LBMA/PAXG spot pricing:{" "}
               {liveGoldUsdPerGram !== null
-                ? `$${liveGoldUsdPerGram.toFixed(2)}/g USD (${liveGoldPiPerGram !== null ? `${liveGoldPiPerGram.toFixed(2)} π/g` : "Pi rate unavailable"})`
-                : "Gold oracle unavailable right now"}
+                ? `$${liveGoldUsdPerGram.toFixed(2)}/g USD (${liveGoldPiPerGram !== null ? `${liveGoldPiPerGram.toFixed(2)} π/g` : "Pi rate unavailable"}) · Source: ${
+                    market?.paxg?.source || market?.goldSource || "CoinGecko"
+                  } | Updated: ${
+                    market?.updatedAt
+                      ? new Date(market.updatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false })
+                      : "--:--:--"
+                  } | Mode: ${market?.mode || "Server"}`
+                : marketLoading
+                  ? "Loading live PAXG gold price..."
+                  : "Unavailable · Source: Offline"}
             </p>
           </div>
-          <ExternalWithdrawButton defaultAsset="PI" />
+          <div className="flex flex-wrap items-center gap-2">
+            {liveGoldUsdPerGram === null && !marketLoading && (
+              <Button variant="outline" className="min-h-12" onClick={retryMarket}>
+                Retry Gold Feed
+              </Button>
+            )}
+            <ExternalWithdrawButton defaultAsset="PI" />
+          </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

@@ -1,26 +1,48 @@
 "use client"
 
 import { useState } from "react"
-import { useBankingStore } from "@/lib/banking-store"
+import { useLiveMarket } from "@/hooks/use-live-market"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
-import { ArrowLeftRight, Clock } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { ArrowLeftRight, Clock, RefreshCw } from "lucide-react"
+
+const CURRENCIES = [
+  { code: "USD", label: "US Dollar", decimals: 2 },
+  { code: "EGP", label: "Egyptian Pound", decimals: 2 },
+  { code: "SAR", label: "Saudi Riyal", decimals: 2 },
+  { code: "IDR", label: "Indonesian Rupiah", decimals: 0 },
+  { code: "NGN", label: "Nigerian Naira", decimals: 0 },
+  { code: "PHP", label: "Philippine Peso", decimals: 2 },
+  { code: "EUR", label: "Euro", decimals: 2 },
+  { code: "AED", label: "UAE Dirham", decimals: 2 },
+] as const
 
 export function PiConverterWidget() {
-  const state = useBankingStore()
-  const [piAmount, setPiAmount] = useState("10")
+  const { market, marketLoading, retryMarket } = useLiveMarket()
+  const [piAmount, setPiAmount] = useState("100")
 
   const amount = Math.max(0, Number.parseFloat(piAmount) || 0)
-  const usdRate = state.v3?.preferencesV10?.piUsdRate || 20.5
+  const piUsd = market?.pi?.price ?? market?.piUsd ?? null
+  const piSource = market?.pi?.source || market?.piSource || "Offline"
+  const mode = market?.mode || (piUsd !== null ? "Server" : "Offline")
+  const fxRates = market?.fx?.rates ?? null
+  const fxSource = market?.fx?.source ?? null
+  const updatedStr = market?.updatedAt
+    ? new Date(market.updatedAt).toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: false,
+      })
+    : null
 
-  const rows = [
-    { code: "USD", label: "US Dollar", value: (amount * usdRate).toLocaleString(undefined, { maximumFractionDigits: 2 }), rate: `1 Pi = $${usdRate}` },
-    { code: "IDR", label: "Indonesian Rupiah", value: Math.round(amount * 314159).toLocaleString(), rate: "1 Pi = 314,159 IDR" },
-    { code: "EGP", label: "Egyptian Pound", value: (amount * 48.2).toLocaleString(undefined, { maximumFractionDigits: 2 }), rate: "1 Pi = 48.2 EGP" },
-    { code: "NGN", label: "Nigerian Naira", value: Math.round(amount * 78500).toLocaleString(), rate: "1 Pi = 78,500 NGN" },
-    { code: "PHP", label: "Philippine Peso", value: Math.round(amount * 2890).toLocaleString(), rate: "1 Pi = 2,890 PHP" },
-  ]
+  const formatRateValue = (val: number, decimals: number) =>
+    val.toLocaleString(undefined, {
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals,
+    })
 
   return (
     <Card className="border-primary/20">
@@ -29,14 +51,27 @@ export function PiConverterWidget() {
           <div>
             <CardTitle className="text-base flex items-center gap-2">
               <ArrowLeftRight className="w-4 h-4 text-[#593B8B]" />
-              Pi Currency Converter
+              Live Pi Multi-Currency Converter
             </CardTitle>
-            <CardDescription className="text-xs">Instant global conversion across major Pi corridors</CardDescription>
+            <CardDescription className="text-xs">
+              100% live {piSource !== "Offline" ? `${piSource}${fxSource ? ` + ${fxSource}` : ""}` : "market"} rates — zero hardcoded FX
+            </CardDescription>
           </div>
-          <Badge variant="outline" className="text-[11px] gap-1">
-            <Clock className="w-3 h-3 text-emerald-600" />
-            Rate updated 2 min ago
-          </Badge>
+          <div className="flex items-center gap-2">
+            {piUsd !== null ? (
+              <Badge variant="outline" className="text-[11px] gap-1">
+                <Clock className="w-3 h-3 text-emerald-600" />
+                Source: {piSource} | Updated: {updatedStr || "--:--:--"} | Mode: {mode}
+              </Badge>
+            ) : marketLoading ? (
+              <Badge variant="outline" className="text-[11px]">Loading live FX...</Badge>
+            ) : (
+              <Button type="button" size="sm" variant="outline" className="min-h-8 h-8 text-xs" onClick={retryMarket}>
+                <RefreshCw className="w-3 h-3 mr-1" />
+                Unavailable - Retry
+              </Button>
+            )}
+          </div>
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -47,25 +82,45 @@ export function PiConverterWidget() {
           <Input
             type="number"
             min="0"
-            step="0.5"
+            step="1"
             value={piAmount}
             onChange={(e) => setPiAmount(e.target.value)}
             className="text-lg font-bold tabular-nums h-11 bg-background"
             aria-label="Pi amount to convert"
           />
-          <span className="text-sm font-semibold text-muted-foreground shrink-0">Pi</span>
+          <span className="text-sm font-semibold text-muted-foreground shrink-0">
+            Pi {piUsd !== null ? `($${(amount * piUsd).toFixed(2)} USD)` : ""}
+          </span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
-          {rows.map((row) => (
-            <div key={row.code} className="rounded-lg border p-2.5 bg-card">
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span className="font-bold text-foreground">{row.code}</span>
-                <span className="text-[10px]">{row.rate}</span>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          {CURRENCIES.map((cur) => {
+            const usdFx = cur.code === "USD" ? 1 : fxRates?.[cur.code]
+            const perPi = piUsd !== null && typeof usdFx === "number" ? piUsd * usdFx : null
+            const converted = perPi !== null ? amount * perPi : null
+
+            return (
+              <div key={cur.code} className="rounded-lg border p-2.5 bg-card">
+                <div className="flex items-center justify-between gap-1 text-xs text-muted-foreground">
+                  <span className="font-bold text-foreground">{cur.code}</span>
+                  <span className="text-[10px] truncate tabular-nums">
+                    {perPi !== null
+                      ? `1 π = ${perPi >= 1 ? perPi.toFixed(2) : perPi.toFixed(4)} ${cur.code}`
+                      : marketLoading
+                        ? "Loading..."
+                        : "Unavailable"}
+                  </span>
+                </div>
+                <p className="text-sm font-bold tabular-nums mt-1 truncate">
+                  {converted !== null
+                    ? formatRateValue(converted, cur.decimals)
+                    : marketLoading
+                      ? "Loading..."
+                      : "Unavailable"}
+                </p>
               </div>
-              <p className="text-sm font-bold tabular-nums mt-1 truncate">{row.value}</p>
-            </div>
-          ))}
+            )
+          })}
         </div>
       </CardContent>
     </Card>

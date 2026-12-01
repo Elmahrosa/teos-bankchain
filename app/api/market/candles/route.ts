@@ -45,12 +45,14 @@ async function fetchJson(label: string, url: string, timeoutMs = 5000) {
 
 export async function GET(request: NextRequest) {
   const symbol = (request.nextUrl.searchParams.get("symbol") || "PI").toUpperCase().trim()
+  const rawDays = Number.parseInt(request.nextUrl.searchParams.get("days") || "14", 10)
+  const days = rawDays === 7 || rawDays === 30 ? rawDays : 14
 
   // 1. Pi Network historical OHLC from CoinGecko -> Fallback OKX -> Fallback Gate.io
   if (symbol === "PI" || symbol === "PIUSDT" || symbol === "PI/USDT") {
     const ohlc = await fetchJson(
       "CoinGecko-PI-OHLC",
-      "https://api.coingecko.com/api/v3/coins/pi-network/ohlc?vs_currency=usd&days=14",
+      `https://api.coingecko.com/api/v3/coins/pi-network/ohlc?vs_currency=usd&days=${days}`,
     )
     if (Array.isArray(ohlc) && ohlc.length > 0) {
       const bars: OhlcBar[] = ohlc.map((row: number[]) => ({

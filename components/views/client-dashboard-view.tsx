@@ -178,14 +178,30 @@ export function ClientDashboardView() {
       const data = await res.json()
       setAiAdvice({ ...data, source: "gemini" })
     } catch {
-      const piBalance = state.wallets.find((w) => w.currency === "PI")?.balance || 0
-      setAiAdvice({
-        headline: "Pi Yield & Cross-Border Liquidity Optimization",
-        spendingSummary: `Your consolidated net worth spans ${totals.EGP.toLocaleString()} EGP across ${state.wallets.length} active vaults.`,
-        savingsProjectionPi: `+${(piBalance * 0.114).toFixed(1)} π projected annual yield by allocating 10% into Napa Valley / Upper Egypt Gold RWA.`,
-        actionTip: "Use EGP→Pi→SAR corridor for MENA remittances to save ~94% vs SWIFT wire fees.",
-        source: "local",
-      })
+      if (isDemoMode) {
+        const piBalance = state.wallets.find((w) => w.currency === "PI")?.balance || 0
+        setAiAdvice({
+          headline: "DEMO Portfolio & Liquidity Summary (Not Real Money)",
+          spendingSummary: `Demo net worth spans ${totals.EGP.toLocaleString()} EGP across ${state.wallets.length} sandbox vaults.`,
+          savingsProjectionPi: `Demo Pi allocation: ${piBalance.toLocaleString()} π across RWA & Staking modules.`,
+          actionTip: "Switch to Real Pi Wallet login on /login for live Mainnet settlement.",
+          source: "local",
+        })
+      } else {
+        const piUsd = market?.pi?.price ?? market?.piUsd ?? null
+        const usdPart =
+          piUsd !== null ? ` (~$${(realPiBalance * piUsd).toLocaleString(undefined, { maximumFractionDigits: 2 })} USD at $${piUsd.toFixed(4)}/π)` : ""
+        setAiAdvice({
+          headline: "Real On-Chain Pi Portfolio Telemetry",
+          spendingSummary: `Verified Pi Horizon balance: ${realPiBalance.toLocaleString()} π${usdPart} across ${explorer.transactions.length} on-chain records.`,
+          savingsProjectionPi:
+            realPiBalance > 0
+              ? `Live oracle source: ${market?.pi?.source || market?.piSource || "Offline"} (${market?.mode || "Server"}).`
+              : "No data yet - Connect Pi Wallet & fund on Mainnet to track real USD portfolio value.",
+          actionTip: "Verify your SPL $TEOS holdings on Solana Mainnet or settle cross-border Pi transfers.",
+          source: "local",
+        })
+      }
     } finally {
       setLoadingAdvice(false)
     }

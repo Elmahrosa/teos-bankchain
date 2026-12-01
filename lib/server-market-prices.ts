@@ -28,12 +28,20 @@ export interface ProviderAttempt {
   error: string | null
 }
 
+export interface FxRatesQuote {
+  base: "USD"
+  rates: Record<string, number>
+  source: string
+  updatedAt: string
+}
+
 export interface MarketPricesPayload {
   pi: AssetPriceQuote
   paxg: PaxgPriceQuote
   btc: AssetPriceQuote
   eth: AssetPriceQuote
   usdt: AssetPriceQuote
+  fx?: FxRatesQuote | null
   status: "LIVE" | "CACHED" | "OFFLINE"
   mode?: "Server" | "Client Fallback" | "Offline"
   cacheAgeSeconds: number
@@ -58,10 +66,15 @@ export interface MarketPricesPayload {
 }
 
 const CACHE_TTL_MS = 30_000
+const FX_CACHE_TTL_MS = 300_000
 
 const g = globalThis as typeof globalThis & {
   __teosMarketPricesCache?: {
     payload: MarketPricesPayload
+    fetchedAtMs: number
+  } | null
+  __teosFxCache?: {
+    fx: FxRatesQuote
     fetchedAtMs: number
   } | null
 }
@@ -113,10 +126,41 @@ async function fetchProviderJson(
   }
 }
 
+async function fetchRealUsdFxRates(attempts: ProviderAttempt[]): Promise<FxRatesQuote | null> {
+  const cachedFx = g.__teosFxCache
+  if (cachedFx && Date.now() - cachedFx.fetchedAtMs < FX_CACHE_TTL_MS) {
+    return cachedFx.fx
+  }
+  const res = await fetchProviderJson("Open-ER-API FX", "https://open.er-api.com/v6/latest/USD", {}, 2200)
+  attempts.push(res.attempt)
+  const rawRates = res.data?.rates as Record<string, number> | undefined
+  if (!rawRates || typeof rawRates.IDR !== "number" || typeof rawRates.EGP !== "number") {
+    return null
+  }
+  const fx: FxRatesQuote = {
+    base: "USD",
+    rates: {
+      USD: 1,
+      IDR: rawRates.IDR,
+      EGP: rawRates.EGP,
+      NGN: rawRates.NGN,
+      PHP: rawRates.PHP,
+      SAR: rawRates.SAR,
+      EUR: rawRates.EUR,
+      AED: rawRates.AED,
+    },
+    source: "ExchangeRate-API",
+    updatedAt: new Date().toISOString(),
+  }
+  g.__teosFxCache = { fx, fetchedAtMs: Date.now() }
+  return fx
+}
+
 export async function getMarketPricesSnapshot(forceRefresh = false): Promise<MarketPricesPayload> {
   const now = Date.now()
   if (forceRefresh) {
     g.__teosMarketPricesCache = null
+    g.__teosFxCache = null
   }
   const cached = g.__teosMarketPricesCache
   if (!forceRefresh && cached && cached.payload.pi.price !== null && now - cached.fetchedAtMs < CACHE_TTL_MS) {
@@ -139,10 +183,13 @@ export async function getMarketPricesSnapshot(forceRefresh = false): Promise<Mar
     cgHeaders["x-cg-demo-api-key"] = process.env.COINGECKO_API_KEY.trim()
   }
 
-  // 1. CoinGecko primary (Pi + PAXG + BTC + ETH + USDT + extra coins)
+  // 1. CoinGecko primary + Live USD Fiat FX in parallel (no added critical-path latency)
   const cgIds = "pi-network,pax-gold,bitcoin,ethereum,tether,solana,ripple,the-open-network"
   const cgUrl = `https://api.coingecko.com/api/v3/simple/price?ids=${cgIds}&vs_currencies=usd&include_24hr_change=true`
-  const cgRes = await fetchProviderJson("CoinGecko", cgUrl, cgHeaders, 3000)
+  const [cgRes, fxQuote] = await Promise.all([
+    fetchProviderJson("CoinGecko", cgUrl, cgHeaders, 3000),
+    fetchRealUsdFxRates(attempts),
+  ])
   attempts.push(cgRes.attempt)
   const cgData = cgRes.data as Record<string, { usd?: number; usd_24h_change?: number }> | null
 
@@ -389,6 +436,7 @@ export async function getMarketPricesSnapshot(forceRefresh = false): Promise<Mar
     btc,
     eth,
     usdt,
+    fx: fxQuote,
     status,
     mode: isLive ? "Server" : "Offline",
     cacheAgeSeconds: 0,

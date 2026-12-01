@@ -1,5 +1,6 @@
 import type {
   AssetPriceQuote,
+  FxRatesQuote,
   LiveAssetQuote,
   MarketPricesPayload,
   PaxgPriceQuote,
@@ -28,6 +29,7 @@ const COINGECKO_CLIENT_URL =
   "https://api.coingecko.com/api/v3/simple/price?ids=pi-network,pax-gold,bitcoin,ethereum,tether&vs_currencies=usd&include_24hr_change=true"
 const OKX_API_PI_URL = "https://api.okx.com/api/v5/market/ticker?instId=PI-USDT"
 const OKX_WWW_PI_URL = "https://www.okx.com/api/v5/market/ticker?instId=PI-USDT"
+const FX_CLIENT_URL = "https://open.er-api.com/v6/latest/USD"
 
 interface ClientCacheEntry {
   payload: MarketPricesPayload
@@ -211,7 +213,10 @@ export async function fetchDualModeMarketPrices(options?: {
   let usdtPrice: number | null = null
   let usdtChg: number | null = null
 
-  const cgRes = await fetchWithTimeout(COINGECKO_CLIENT_URL, clientTimeoutMs, "Client CoinGecko")
+  const [cgRes, fxRes] = await Promise.all([
+    fetchWithTimeout(COINGECKO_CLIENT_URL, clientTimeoutMs, "Client CoinGecko"),
+    fetchWithTimeout(FX_CLIENT_URL, Math.min(clientTimeoutMs, 3500), "Client ExchangeRate-API"),
+  ])
   lastStatusCode = cgRes.status || lastStatusCode
   attempts.push({
     provider: "Client CoinGecko",
@@ -221,6 +226,34 @@ export async function fetchDualModeMarketPrices(options?: {
     latencyMs: cgRes.latencyMs,
     error: cgRes.error,
   })
+  attempts.push({
+    provider: "Client ExchangeRate-API",
+    url: FX_CLIENT_URL,
+    ok: fxRes.ok,
+    httpStatus: fxRes.status || null,
+    latencyMs: fxRes.latencyMs,
+    error: fxRes.error,
+  })
+
+  let clientFx: FxRatesQuote | null = null
+  const rawFxRates = fxRes.ok ? (fxRes.data?.rates as Record<string, number> | undefined) : undefined
+  if (rawFxRates && typeof rawFxRates.IDR === "number" && typeof rawFxRates.EGP === "number") {
+    clientFx = {
+      base: "USD",
+      rates: {
+        USD: 1,
+        IDR: rawFxRates.IDR,
+        EGP: rawFxRates.EGP,
+        NGN: rawFxRates.NGN,
+        PHP: rawFxRates.PHP,
+        SAR: rawFxRates.SAR,
+        EUR: rawFxRates.EUR,
+        AED: rawFxRates.AED,
+      },
+      source: "ExchangeRate-API",
+      updatedAt,
+    }
+  }
 
   if (cgRes.ok && cgRes.data) {
     const cg = cgRes.data as Record<string, { usd?: number; usd_24h_change?: number }>
@@ -363,6 +396,7 @@ export async function fetchDualModeMarketPrices(options?: {
     btc: btcQuote,
     eth: ethQuote,
     usdt: usdtQuote,
+    fx: clientFx,
     status,
     mode,
     cacheAgeSeconds: 0,

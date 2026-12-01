@@ -14,7 +14,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { ArrowUpDown, ArrowLeftRight, CheckCircle2, BellRing, Trash2, AlertCircle } from "lucide-react"
+import { ArrowUpDown, ArrowLeftRight, CheckCircle2, BellRing, Trash2, AlertCircle, RefreshCw } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 
 interface AutoLimitOrder {
@@ -33,7 +33,7 @@ export function ExchangeView() {
   const { isDemoMode } = useAuth()
   const state = useBankingStore()
   const { toast } = useToast()
-  const { market, telemetry, explorer } = useLiveMarket()
+  const { market, marketLoading, telemetry, explorer, retryMarket } = useLiveMarket()
 
   const [fromSym, setFromSym] = useState<string>("PI")
   const [toSym, setToSym] = useState<string>("USDT")
@@ -169,11 +169,24 @@ export function ExchangeView() {
               )}
             </div>
             <p className="text-sm text-muted-foreground mt-1">
-              Real CoinGecko &amp; Binance quotes · Balance: {piBal.toLocaleString()} π · Source: {market?.piSource || "Checking oracle..."}
+              Live CoinGecko / OKX / Gate.io oracle · Balance: {piBal.toLocaleString()} π ·{" "}
+              {livePiUsd !== null
+                ? `Source: ${market?.pi?.source || market?.piSource || "CoinGecko"} | Updated: ${
+                    market?.updatedAt
+                      ? new Date(market.updatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false })
+                      : "--:--:--"
+                  } | Mode: ${market?.mode || "Server"}`
+                : marketLoading
+                  ? "Loading live rate..."
+                  : "Source: Offline"}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {state.v3.preferencesV10.exchangePaused && <Badge variant="destructive">Exchange Paused by Founder</Badge>}
+            <Button variant="outline" size="sm" className="min-h-12" onClick={retryMarket}>
+              <RefreshCw className="w-4 h-4 mr-1.5" />
+              Retry Feed
+            </Button>
             <ExternalWithdrawButton defaultAsset={toSym} availableBalance={piBal} />
           </div>
         </div>
@@ -261,9 +274,15 @@ export function ExchangeView() {
                 </div>
               </div>
 
-              <div className="rounded-lg bg-muted/40 px-3.5 py-2.5 text-xs flex items-center justify-between">
-                <span>1 Pi = {livePiUsd !== null ? `$${livePiUsd.toFixed(4)} USD` : "Oracle unavailable"}</span>
-                <span className="font-mono text-muted-foreground">Fee: {(parsedPay * feePct).toFixed(4)} {fromSym}</span>
+              <div className="rounded-lg bg-muted/40 px-3.5 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  1 Pi = {livePiUsd !== null ? `$${livePiUsd.toFixed(4)} USD` : "Unavailable"}
+                  {fromUsd !== null && fromUsd !== undefined ? ` · Est. $${(parsedPay * fromUsd).toFixed(2)}` : ""}
+                </span>
+                <span className="font-mono text-muted-foreground">
+                  Fee: {(parsedPay * feePct).toFixed(4)} {fromSym}
+                  {fromUsd !== null && fromUsd !== undefined ? ` ($${(parsedPay * feePct * fromUsd).toFixed(4)})` : ""}
+                </span>
               </div>
 
               <Button
@@ -286,7 +305,7 @@ export function ExchangeView() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <CardTitle className="text-base">Real-Time Market Chart (TradingView Lightweight Charts)</CardTitle>
-                  <CardDescription>Real OHLCV bars from CoinGecko &amp; Binance Public API (zero random charts)</CardDescription>
+                  <CardDescription>Real OHLCV bars via CoinGecko / OKX / Gate.io (zero random charts)</CardDescription>
                 </div>
                 <div className="flex flex-wrap gap-1">
                   {CHART_SYMBOLS.map((sym) => (
