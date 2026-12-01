@@ -279,7 +279,7 @@ export function Header({ founderMode = false }: { founderMode?: boolean }) {
                   <span className="w-8 h-8 rounded-lg bg-[#0B1A3A] flex items-center justify-center">
                     <Building2 className="h-4 w-4 text-amber-400" />
                   </span>
-                  TEOS BankChain V10
+                  TEOS BankChain v11.3.1
                 </SheetTitle>
               </SheetHeader>
               <nav className="flex-1 overflow-y-auto p-3 space-y-1">

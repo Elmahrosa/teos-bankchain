@@ -215,7 +215,7 @@ export function LandingView() {
             </span>
             <div>
               <span className="font-bold text-base tracking-tight block leading-none">TEOS BankChain</span>
-              <span className="text-[11px] text-muted-foreground">Global Financial System V10</span>
+              <span className="text-[11px] text-muted-foreground">Global Financial System V11.3.1</span>
             </div>
           </Link>
 
@@ -291,19 +291,19 @@ export function LandingView() {
                 </Badge>
                 <Badge variant="outline" className="border-emerald-400/50 bg-emerald-500/20 text-emerald-200 px-3 py-1 text-xs">
                   <ShieldCheck className="w-3.5 h-3.5 mr-1" />
-                  TEOS V10 COMPLETE
+                  TEOS V11.3.1 COMPLETE
                 </Badge>
               </div>
 
               <h1 className="text-3xl sm:text-5xl font-bold tracking-tight leading-tight">
                 The Bank of the <span className="text-amber-400">Pi Economy</span>.{" "}
-                {realUsers > 0 ? (
+                {realUsers > 0 && realCountries > 0 ? (
                   <>
                     Trusted by <span className="tabular-nums">{realUsers}</span> Pioneers in{" "}
                     <span className="tabular-nums">{realCountries}</span> Countries.
                   </>
                 ) : (
-                  "Built for Verified Pioneers Worldwide."
+                  "Trusted by Pioneers Worldwide. Connect Pi Wallet to see live stats."
                 )}
               </h1>
 
@@ -378,7 +378,9 @@ export function LandingView() {
                           Cached 30s ago
                         </Badge>
                       )}
-                      <Badge className="bg-emerald-500 text-white text-xs tabular-nums">{onlineNow} Online</Badge>
+                      <Badge className="bg-emerald-500 text-white text-xs tabular-nums">
+                        {onlineNow > 0 ? `${onlineNow} Online` : "Live Telemetry"}
+                      </Badge>
                     </div>
                   </div>
                   <CardDescription className="text-slate-200 text-xs">
@@ -590,7 +592,7 @@ export function LandingView() {
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
-                <h2 className="text-xl sm:text-2xl font-bold tracking-tight">Explore TEOS V10 Super App Modules</h2>
+                <h2 className="text-xl sm:text-2xl font-bold tracking-tight">Explore TEOS v11.3.1 Super App Modules</h2>
                 <p className="text-sm text-muted-foreground">
                   40+ banking, investing, shopping, AI banker, and Web3 modules powered by Pi Network
                 </p>
