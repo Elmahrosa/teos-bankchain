@@ -60,7 +60,7 @@ import { bankingStore, useBankingStore } from "@/lib/banking-store"
 import { useToast } from "@/hooks/use-toast"
 
 const ONBOARDING_STEPS = [
-  { title: "Welcome to TEOS V10 BankChain", desc: "Your complete Pi Network Global Financial System with 40+ modules and Demo Mode." },
+  { title: "Welcome to TEOS V11.3.1 BankChain", desc: "Your complete Pi Network Global Financial System with 40+ modules and Demo Mode." },
   { title: "Explore Global Dashboard & AI Banker", desc: "Track net worth across Pi/USD/IDR, view your Chart.js asset pie chart, and chat or speak with TEOS AI." },
   { title: "Invest in Foreign RWA & Stocks", desc: "Own fractional Napa Valley Vineyards, Upper Egypt Gold, Nile Solar, Dubai Marina & Apple/NVIDIA stocks." },
   { title: "Spend Everywhere with Pi", desc: "Pay in TEOS Shop, book Flights on TEOS Travel, or tap your Dark Blue + Gold TEOS VISA Card." },
@@ -179,7 +179,7 @@ export function AppShell({
       ],
     },
     {
-      heading: "Global Financial V10",
+      heading: "Global Financial V11.3.1",
       items: [
         { label: "TEOS IPO Coin", href: "/ipo", icon: Coins, show: true },
         { label: "TEOS DAO Governance", href: "/dao", icon: Vote, show: true },
@@ -234,7 +234,7 @@ export function AppShell({
               <Building2 className="h-4 w-4 text-amber-400" />
             </span>
             <span className="font-bold text-base tracking-tight text-sidebar-foreground whitespace-nowrap">
-              TEOS V10
+              TEOS V11.3.1
             </span>
           </Link>
           <Badge variant="outline" className="text-[10px] border-emerald-500/40 text-emerald-600">
@@ -274,7 +274,7 @@ export function AppShell({
         {(user || effectiveFounder) && (
           <div className="p-3 border-t border-sidebar-border space-y-2 shrink-0">
             <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-1.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300 text-center">
-              TEOS V10 COMPLETE · READY FOR MAINNET
+              TEOS V11.3.1 COMPLETE · READY FOR MAINNET
             </div>
             <div className="min-w-0 space-y-0.5 px-1">
               <p className="text-xs font-semibold text-sidebar-foreground truncate">
@@ -413,7 +413,7 @@ export function AppShell({
               Daily Pioneer Login Reward!
             </DialogTitle>
             <DialogDescription>
-              Claim your daily +1 Pi &amp; +10 XP bonus for returning to TEOS V10 BankChain today.
+              Claim your daily +1 Pi &amp; +10 XP bonus for returning to TEOS V11.3.1 BankChain today.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

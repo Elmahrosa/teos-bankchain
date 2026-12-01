@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import Link from "next/link"
 import { TeosPageShell } from "@/components/teos-page-shell"
 import { bankingStore, useBankingStore } from "@/lib/banking-store"
 import { useLiveMarket } from "@/hooks/use-live-market"
@@ -77,29 +78,45 @@ export function CentralBankView() {
           <Card>
             <CardContent className="pt-5">
               <p className="text-xs text-muted-foreground">Active Countries (Telemetry)</p>
-              <p className="text-3xl font-bold mt-1 tabular-nums">
-                {telemetry ? `${telemetry.realCountryCount} Active` : "—"}
-              </p>
+              {telemetry && telemetry.realCountryCount > 0 ? (
+                <p className="text-3xl font-bold mt-1 tabular-nums">{telemetry.realCountryCount} Active</p>
+              ) : (
+                <Link href="/login" className="text-sm font-semibold text-amber-600 dark:text-amber-400 underline block mt-2">
+                  No data yet - Connect Pi Wallet
+                </Link>
+              )}
               <p className="text-[11px] text-muted-foreground mt-1">Target expansion: 50+ corridors</p>
             </CardContent>
           </Card>
           <Card>
             <CardContent className="pt-5">
               <p className="text-xs text-muted-foreground">Registered Pioneers</p>
-              <p className="text-3xl font-bold mt-1 text-[#593B8B] dark:text-[#c4a7f7] tabular-nums">
-                {telemetry ? telemetry.realUserCount.toLocaleString() : "—"}
-              </p>
+              {telemetry && telemetry.realUserCount > 0 ? (
+                <p className="text-3xl font-bold mt-1 text-[#593B8B] dark:text-[#c4a7f7] tabular-nums">
+                  {telemetry.realUserCount.toLocaleString()}
+                </p>
+              ) : (
+                <Link href="/login" className="text-sm font-semibold text-amber-600 dark:text-amber-400 underline block mt-2">
+                  No data yet - Connect Pi Wallet
+                </Link>
+              )}
               <p className="text-[11px] text-muted-foreground mt-1">
-                {telemetry ? `${telemetry.activeVisitors} live online now` : "Real platform telemetry"}
+                {telemetry && telemetry.activeVisitors > 0 ? `${telemetry.activeVisitors} live online now` : "Real platform telemetry"}
               </p>
             </CardContent>
           </Card>
           <Card>
             <CardContent className="pt-5">
               <p className="text-xs text-muted-foreground">Settled Platform TVL</p>
-              <p className="text-3xl font-bold mt-1 text-emerald-600 tabular-nums">
-                {telemetry ? `${telemetry.realTvlPi.toLocaleString()} π` : "—"}
-              </p>
+              {telemetry && telemetry.realTvlPi > 0 ? (
+                <p className="text-3xl font-bold mt-1 text-emerald-600 tabular-nums">
+                  {telemetry.realTvlPi.toLocaleString()} π
+                </p>
+              ) : (
+                <Link href="/login" className="text-sm font-semibold text-amber-600 dark:text-amber-400 underline block mt-2">
+                  No data yet - Connect Pi Wallet
+                </Link>
+              )}
               <p className="text-[11px] text-muted-foreground mt-1">Verified real settlement volume</p>
             </CardContent>
           </Card>

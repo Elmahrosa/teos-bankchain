@@ -34,7 +34,7 @@ export function AboutView() {
         </div>
 
         <div className="text-center space-y-4 py-6">
-          <Badge className="bg-[#593B8B] text-white">TEOS V10 — Pi Network Financial Ecosystem</Badge>
+          <Badge className="bg-[#593B8B] text-white">TEOS V11.3.1 — Pi Network Financial Ecosystem</Badge>
           <h1 className="text-4xl md:text-5xl font-bold text-balance">About TEOS BankChain</h1>
           <p className="text-lg text-muted-foreground text-balance max-w-3xl mx-auto">
             Built for the Pi Economy with 100% Pi Wallet authentication, live CoinGecko &amp; Horizon feeds, Foreign
@@ -45,25 +45,47 @@ export function AboutView() {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <Card>
             <CardContent className="pt-5 text-center">
-              <p className="text-3xl font-bold text-[#593B8B] tabular-nums">
-                {telemetry ? `${telemetry.realCountryCount} Countries` : "—"}
-              </p>
+              {telemetry && telemetry.realCountryCount > 0 ? (
+                <p className="text-3xl font-bold text-[#593B8B] tabular-nums">
+                  {telemetry.realCountryCount} Countries
+                </p>
+              ) : (
+                <Link href="/login" className="text-sm font-semibold text-amber-600 dark:text-amber-400 underline block py-2">
+                  No data yet - Connect Pi Wallet
+                </Link>
+              )}
               <p className="text-xs text-muted-foreground mt-1">Active Telemetry Regions</p>
             </CardContent>
           </Card>
           <Card>
             <CardContent className="pt-5 text-center">
-              <p className="text-3xl font-bold text-emerald-600 tabular-nums">
-                {telemetry ? telemetry.realUserCount.toLocaleString() : "—"}
+              {telemetry && telemetry.realUserCount > 0 ? (
+                <p className="text-3xl font-bold text-emerald-600 tabular-nums">
+                  {telemetry.realUserCount.toLocaleString()}
+                </p>
+              ) : (
+                <Link href="/login" className="text-sm font-semibold text-amber-600 dark:text-amber-400 underline block py-2">
+                  No data yet - Connect Pi Wallet
+                </Link>
+              )}
+              <p className="text-xs text-muted-foreground mt-1">
+                {telemetry && telemetry.activeVisitors > 0
+                  ? `Registered Pioneers (${telemetry.activeVisitors} live)`
+                  : "Registered Pioneers"}
               </p>
-              <p className="text-xs text-muted-foreground mt-1">Registered Pioneers ({telemetry?.activeVisitors ?? 0} live)</p>
             </CardContent>
           </Card>
           <Card>
             <CardContent className="pt-5 text-center">
-              <p className="text-3xl font-bold text-amber-500 tabular-nums">
-                {telemetry ? `${telemetry.realTvlPi.toLocaleString()} π` : "—"}
-              </p>
+              {telemetry && telemetry.realTvlPi > 0 ? (
+                <p className="text-3xl font-bold text-amber-500 tabular-nums">
+                  {telemetry.realTvlPi.toLocaleString()} π
+                </p>
+              ) : (
+                <Link href="/login" className="text-sm font-semibold text-amber-600 dark:text-amber-400 underline block py-2">
+                  No data yet - Connect Pi Wallet
+                </Link>
+              )}
               <p className="text-xs text-muted-foreground mt-1">Verified Settled Volume</p>
             </CardContent>
           </Card>

@@ -447,7 +447,7 @@ export function DashboardV5ToV8Modules({
     <div className="space-y-6">
       <ConfettiCelebration active={showConfetti} />
 
-      {/* V5-V10 Hero Balance (Real Horizon Explorer vs Explicit Demo Mode) */}
+      {/* V5-V11.3.1 Hero Balance (Real Horizon Explorer vs Explicit Demo Mode) */}
       <Card className="border-[#593B8B]/30 bg-gradient-to-br from-[#0B1A3A] via-[#152854] to-[#3B2364] text-white shadow-md">
         <CardContent className="pt-6 pb-6 space-y-5">
           <div className="flex flex-wrap items-start justify-between gap-4">

@@ -884,7 +884,7 @@ export function FounderDashboardView() {
         {/* V2 Founder Global Map, AI Insight, Announcements & Emergency Controls */}
         <FounderV2Command />
 
-        {/* V4-V10 Ultimate Founder Controls */}
+        {/* V4-V11.3.1 Ultimate Founder Controls */}
         <FounderV4V10Controls />
 
         {/* Official $TEOS Smartcontract God Mode */}

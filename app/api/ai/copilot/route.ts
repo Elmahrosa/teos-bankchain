@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
 
     const ai = getGeminiClient()
 
-    const systemInstruction = `You are TEOS Autonomous AI Wealth Copilot for TEOS BankChain V10 (Pi Network Exclusive Banking & Foreign RWA Ecosystem).
+    const systemInstruction = `You are TEOS Autonomous AI Wealth Copilot for TEOS BankChain V11.3.1 (Pi Network Exclusive Banking & Foreign RWA Ecosystem).
 Analyze the Pioneer's live portfolio and produce a crisp institutional-grade wealth audit plus exactly 3 executable 1-click actions.
 
 Strict Compliance Rules:

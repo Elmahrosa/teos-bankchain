@@ -55,7 +55,7 @@ export function FounderV4V10Controls() {
       aiBankerGreeting: aiGreeting,
       emergencyBroadcastBanner: bannerText,
     })
-    toast({ title: "TEOS V10 Global Controls Updated", description: `Pi Rate = $${rateNum} · Settings persisted.` })
+    toast({ title: "TEOS V11.3.1 Global Controls Updated", description: `Pi Rate = $${rateNum} · Settings persisted.` })
   }
 
   const handleToggleServerKillSwitch = async (enabled: boolean) => {
@@ -126,7 +126,7 @@ export function FounderV4V10Controls() {
           <div>
             <CardTitle className="text-base flex items-center gap-2">
               <Crown className="w-5 h-5 text-amber-500" />
-              Founder Ultimate Controls (TEOS V4–V10 Real God Mode)
+              Founder Ultimate Controls (TEOS V4–V11.3.1 Real God Mode)
             </CardTitle>
             <CardDescription>
               Real-Time Telemetry · Server Kill Switch · Foreign RWA Issuance · Merchants · Claims · Support Inbox

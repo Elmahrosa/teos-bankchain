@@ -79,7 +79,7 @@ export function SiteFooter({ compact = false }: { compact?: boolean }) {
             TEOS BankChain - Powered by Pi Network · Pi Auth Only · Zero Emails
           </p>
           <p className="leading-relaxed">
-            TEOS V10 Global Financial System. All Pi transactions subject to Pi Network Terms.
+            TEOS V11.3.1 Global Financial System. All Pi transactions subject to Pi Network Terms.
           </p>
         </div>
       </div>

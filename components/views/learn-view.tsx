@@ -210,7 +210,7 @@ export function LearnView() {
         </CardContent>
       </Card>
 
-      {/* 4 V4/V10 Learning Paths */}
+      {/* 4 V4/V11.3.1 Learning Paths */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         {V4_ACADEMY_TRACKS.map((track) => {
           const done = completedSlugs.includes(track.slug)

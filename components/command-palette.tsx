@@ -93,7 +93,7 @@ const COMMAND_GROUPS = [
     ],
   },
   {
-    heading: "Global Financial V10",
+    heading: "Global Financial V11.3.1",
     items: [
       { label: "TEOS Global IPO Coin", href: "/ipo", keywords: "teos coin stake token sale", icon: Coins },
       { label: "TEOS DAO Governance", href: "/dao", keywords: "vote proposal", icon: Vote },
@@ -154,7 +154,7 @@ export function CommandPalette() {
       open={open}
       onOpenChange={setOpen}
       title="TEOS BankChain Quick Command"
-      description="Jump to any TEOS V1–V10 module or trigger an instant action"
+      description="Jump to any TEOS V1–V11.3.1 module or trigger an instant action"
     >
       <CommandInput placeholder="Type a module, RWA asset, stock, or action..." />
       <CommandList className="max-h-[380px]">

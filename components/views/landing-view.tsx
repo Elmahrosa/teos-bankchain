@@ -276,7 +276,7 @@ export function LandingView() {
       </header>
 
       <main className="flex-1">
-        {/* V10 Hero Section */}
+        {/* V11.3.1 Hero Section */}
         <section className="relative overflow-hidden border-b border-border bg-gradient-to-br from-[#0B1A3A] via-[#172852] to-[#3B2364] text-white">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             <motion.div
@@ -592,7 +592,7 @@ export function LandingView() {
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
-                <h2 className="text-xl sm:text-2xl font-bold tracking-tight">Explore TEOS v11.3.1 Super App Modules</h2>
+                <h2 className="text-xl sm:text-2xl font-bold tracking-tight">Explore TEOS V11.3.1 Super App Modules</h2>
                 <p className="text-sm text-muted-foreground">
                   40+ banking, investing, shopping, AI banker, and Web3 modules powered by Pi Network
                 </p>
