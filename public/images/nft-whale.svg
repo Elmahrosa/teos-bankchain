@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500">
+  <defs>
+    <linearGradient id="g_nft-whale" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B1A3A"/>
+      <stop offset="100%" stop-color="#064E3B"/>
+    </linearGradient>
+    <radialGradient id="r_nft-whale" cx="50%" cy="42%" r="55%">
+      <stop offset="0%" stop-color="#34D399" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#34D399" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#g_nft-whale)"/>
+  <rect width="800" height="500" fill="url(#r_nft-whale)"/>
+  <g stroke="#34D399" stroke-opacity="0.16" stroke-width="1" fill="none">
+    <line x1="0" y1="125" x2="800" y2="125"/>
+    <line x1="0" y1="375" x2="800" y2="375"/>
+    <line x1="200" y1="0" x2="200" y2="500"/>
+    <line x1="600" y1="0" x2="600" y2="500"/>
+  </g>
+  <polygon points="400,85 520,212 400,340 280,212" fill="#0F172A" stroke="#34D399" stroke-width="3"/>
+   <circle cx="400" cy="212" r="46" fill="#172554" stroke="#FBBF24" stroke-width="2.5"/>
+   <text x="400" y="225" text-anchor="middle" fill="#FBBF24" font-family="serif" font-size="38" font-weight="700">&#x03C0;</text>
+  <text x="48" y="428" fill="#F8FAFC" font-family="system-ui, -apple-system, sans-serif" font-size="24" font-weight="700" letter-spacing="-0.3">RWA Whale Crest · Epic</text>
+  <text x="48" y="458" fill="#34D399" font-family="ui-monospace, monospace" font-size="14" font-weight="600" letter-spacing="1.2">TEOS NFT · PI NETWORK</text>
+</svg>

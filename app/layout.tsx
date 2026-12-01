@@ -5,6 +5,7 @@ import { AuthProvider } from "@/contexts/auth-context"
 import { ThemeProvider } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/toaster"
 import { AIChatAssistant } from "@/components/ai-chat-assistant"
+import { CommandPalette } from "@/components/command-palette"
 import "./globals.css"
 
 const jakarta = Plus_Jakarta_Sans({
@@ -24,7 +25,12 @@ const jetbrains = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "TEOS BankChain — Pi Network Digital Banking",
   description:
-    "Secure digital banking powered by Pi Network with KYC/AML compliance, ISO-20022 settlement, and AI risk intelligence for Egypt & MENA.",
+    "Next-generation digital banking layer built on Pi Network delivering KYC/AML compliance, ISO-20022 settlement, multi-currency wallets, and AI-powered risk intelligence for Egypt and the MENA region.",
+  openGraph: {
+    title: "TEOS BankChain — Pi Network Digital Banking",
+    description:
+      "Next-generation digital banking layer built on Pi Network delivering KYC/AML compliance, ISO-20022 settlement, multi-currency wallets, and AI-powered risk intelligence for Egypt and the MENA region.",
+  },
   manifest: "/manifest.json",
 }
 
@@ -55,6 +61,7 @@ try {
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <AuthProvider>
             {children}
+            <CommandPalette />
             <AIChatAssistant />
             <Toaster />
           </AuthProvider>

@@ -128,18 +128,22 @@ export class AuditService {
     transactions: any[]
     compliance: any
   }> {
+    const logs = await this.getAuditLogs({ startDate, endDate })
+    const txLogs = logs.filter((l) => l.eventType.startsWith("transaction_"))
+    const flaggedLogs = logs.filter((l) => l.eventType === "suspicious_activity")
+    const loginLogs = logs.filter((l) => l.eventType === "user_login")
     return {
       summary: {
-        totalTransactions: 1250,
-        totalVolume: 15750000,
-        flaggedTransactions: 3,
+        totalTransactions: txLogs.length,
+        totalVolume: 0,
+        flaggedTransactions: flaggedLogs.length,
         period: { start: startDate, end: endDate },
       },
-      transactions: [],
+      transactions: txLogs,
       compliance: {
-        amlChecks: 1250,
-        kycVerifications: 847,
-        suspiciousActivityReports: 3,
+        amlChecks: logs.length,
+        kycVerifications: loginLogs.length,
+        suspiciousActivityReports: flaggedLogs.length,
       },
     }
   }

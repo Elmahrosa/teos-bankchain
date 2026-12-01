@@ -16,49 +16,36 @@ export class NotificationService {
   private static notifications: Notification[] = []
   private static listeners: Set<(notifications: Notification[]) => void> = new Set()
 
-  /**
-   * Add notification
-   */
   static addNotification(notification: Omit<Notification, "id" | "timestamp" | "read">): void {
     const newNotification: Notification = {
       ...notification,
-      id: `notif_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      id: `notif_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`,
       timestamp: new Date(),
       read: false,
     }
 
-    this.notifications.unshift(newNotification)
+    this.notifications = [newNotification, ...this.notifications]
     this.notifyListeners()
   }
 
-  /**
-   * Get all notifications
-   */
   static getNotifications(): Notification[] {
     return this.notifications
   }
 
-  /**
-   * Get unread count
-   */
   static getUnreadCount(): number {
     return this.notifications.filter((n) => !n.read).length
   }
 
-  /**
-   * Mark notification as read
-   */
   static markAsRead(id: string): void {
-    const notification = this.notifications.find((n) => n.id === id)
-    if (notification) {
-      notification.read = true
-      this.notifyListeners()
-    }
+    this.notifications = this.notifications.map((n) => (n.id === id ? { ...n, read: true } : n))
+    this.notifyListeners()
   }
 
-  /**
-   * Subscribe to notification updates
-   */
+  static markAllAsRead(): void {
+    this.notifications = this.notifications.map((n) => ({ ...n, read: true }))
+    this.notifyListeners()
+  }
+
   static subscribe(listener: (notifications: Notification[]) => void): () => void {
     this.listeners.add(listener)
     return () => this.listeners.delete(listener)
@@ -68,9 +55,6 @@ export class NotificationService {
     this.listeners.forEach((listener) => listener(this.notifications))
   }
 
-  /**
-   * System health notification
-   */
   static notifySystemHealth(issue: string, priority: NotificationPriority = "high"): void {
     this.addNotification({
       type: "system_health",
@@ -81,9 +65,6 @@ export class NotificationService {
     })
   }
 
-  /**
-   * Transaction notification
-   */
   static notifyTransaction(message: string, priority: NotificationPriority = "medium"): void {
     this.addNotification({
       type: "transaction",

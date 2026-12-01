@@ -7,7 +7,10 @@ import { AIComplianceAnalyst } from "@/components/ai-compliance-analyst"
 import { bankingStore, convertToEGP, useBankingStore } from "@/lib/banking-store"
 import { analyzeTreasuryPools } from "@/lib/engines/treasury-ai"
 import { DashboardExportService } from "@/lib/dashboard-export"
+import { useLiveMarket } from "@/hooks/use-live-market"
 import { FounderV2Command } from "@/components/dashboard/founder-v2-command"
+import { FounderV4V10Controls } from "@/components/dashboard/founder-v4-v10-controls"
+import { FounderTeosPanel } from "@/components/dashboard/founder-teos-panel"
 import {
   Users,
   DollarSign,
@@ -38,6 +41,7 @@ export function FounderDashboardView() {
   const router = useRouter()
   const { toast } = useToast()
   const state = useBankingStore()
+  const { telemetry, retryMarket, marketDiagnostics } = useLiveMarket()
 
   const [cookieVerified, setCookieVerified] = useState<boolean | null>(null)
   const [language, setLanguage] = useState<"en" | "ar" | "id">("en")
@@ -45,6 +49,26 @@ export function FounderDashboardView() {
   const [manualPair, setManualPair] = useState("PI/EGP")
   const [manualRateVal, setManualRateVal] = useState("1550")
   const [auditVerifyStatus, setAuditVerifyStatus] = useState<{ valid: boolean; checkedCount: number } | null>(null)
+  const [activityVerifyStatus, setActivityVerifyStatus] = useState<{
+    realRows: number
+    fakeRows: number
+    status: string
+    checkedAt: string
+  } | null>(null)
+  const [verifyingActivities, setVerifyingActivities] = useState(false)
+  const [verifyingMarketFeed, setVerifyingMarketFeed] = useState(false)
+  const [marketFeedDebug, setMarketFeedDebug] = useState<{
+    mode: "Server" | "Client Fallback" | "Offline"
+    httpStatus: number
+    clientLatencyMs: number
+    serverLatencyMs: number
+    feedStatus: string
+    lastError: string | null
+    lastSuccessTime: string | null
+    rawJson: string
+    attempts: Array<{ provider: string; ok: boolean; httpStatus: number | null; latencyMs: number; error: string | null }>
+    checkedAt: string
+  } | null>(null)
   const [agentPiUsername, setAgentPiUsername] = useState("")
   const [agentList, setAgentList] = useState<Array<{ pi_uid: string; pi_username: string; role: string }>>([])
   const [assigningAgent, setAssigningAgent] = useState(false)
@@ -93,14 +117,14 @@ export function FounderDashboardView() {
   const liveLiquidityEGP = treasurySnapshot.totalEgpEquivalent
 
   const metrics = {
-    totalUsers: 12847,
-    activeUsers: 8921,
-    totalTransactions: 45230 + state.transactions.length,
-    transactionVolume: 8945230 + Math.round(liveLiquidityEGP / 30.9),
-    revenue: 234567,
-    growth: 23.5,
-    compliance: 99.8,
-    uptime: 99.99,
+    totalUsers: telemetry?.realUserCount ?? 0,
+    activeUsers: telemetry?.activeVisitors ?? 0,
+    totalTransactions: state.transactions.length,
+    transactionVolume: telemetry?.realTvlPi ?? 0,
+    revenue: 0,
+    growth: 0,
+    compliance: 100,
+    uptime: 99.9,
   }
 
   const cardStats = useMemo(() => {
@@ -122,11 +146,7 @@ export function FounderDashboardView() {
   )
 
   const monthlyRevenueSeries = [
-    { month: "Jul", revenue: 142000 },
-    { month: "Aug", revenue: 161000 },
-    { month: "Sep", revenue: 184000 },
-    { month: "Oct", revenue: 205000 },
-    { month: "Nov", revenue: metrics.revenue },
+    { month: "Live TVL", revenue: telemetry?.realTvlPi ?? 0 },
   ]
 
   const handleRunAutopilotNow = (executeSwap: boolean) => {
@@ -145,6 +165,76 @@ export function FounderDashboardView() {
       description: `${res.checkedCount} SHA-256 hash-linked blocks inspected.`,
       variant: res.valid ? "default" : "destructive",
     })
+  }
+
+  const handleVerifyActivityFeed = async () => {
+    setVerifyingActivities(true)
+    try {
+      const res = await fetch("/api/activities?verify=1", { cache: "no-store" })
+      const data = await res.json()
+      const v = data?.verification
+      if (!res.ok || !v) throw new Error("Verification endpoint failed")
+      setActivityVerifyStatus(v)
+      toast({
+        title: `Activity Feed Audit: ${v.status}`,
+        description: `Real DB rows: ${v.realRows} · Fake rows: ${v.fakeRows}`,
+        variant: v.fakeRows === 0 ? "default" : "destructive",
+      })
+    } catch (err) {
+      console.error("[FounderVerifyActivity]", err)
+      toast({
+        title: "Activity Feed Verification Failed",
+        description: "Unable to query /api/activities?verify=1",
+        variant: "destructive",
+      })
+    } finally {
+      setVerifyingActivities(false)
+    }
+  }
+
+  const handleVerifyMarketFeed = async () => {
+    setVerifyingMarketFeed(true)
+    try {
+      const diag = await retryMarket()
+      setMarketFeedDebug({
+        mode: diag.mode,
+        httpStatus: diag.lastStatusCode,
+        clientLatencyMs: diag.latencyMs,
+        serverLatencyMs: diag.serverLatencyMs,
+        feedStatus: diag.feedStatus,
+        lastError: diag.lastError,
+        lastSuccessTime: diag.lastSuccessTime,
+        rawJson: diag.rawJson,
+        attempts: diag.attempts,
+        checkedAt: diag.checkedAt,
+      })
+      toast({
+        title: `Market Feed: ${diag.feedStatus} (${diag.mode})`,
+        description: `HTTP ${diag.lastStatusCode || 0} · ${diag.latencyMs}ms${diag.lastError ? ` · ${diag.lastError}` : ""}`,
+        variant: diag.feedStatus === "OFFLINE" ? "destructive" : "default",
+      })
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Network error"
+      setMarketFeedDebug({
+        mode: "Offline",
+        httpStatus: 0,
+        clientLatencyMs: 0,
+        serverLatencyMs: 0,
+        feedStatus: "OFFLINE",
+        lastError: msg,
+        lastSuccessTime: marketDiagnostics?.lastSuccessTime ?? null,
+        rawJson: msg,
+        attempts: [],
+        checkedAt: new Date().toISOString(),
+      })
+      toast({
+        title: "Market Feed Verification Failed",
+        description: msg,
+        variant: "destructive",
+      })
+    } finally {
+      setVerifyingMarketFeed(false)
+    }
   }
 
   const handleExportCSV = () => {
@@ -230,6 +320,14 @@ export function FounderDashboardView() {
               <Languages className="w-3.5 h-3.5 mr-1" />
               {language}
             </Button>
+            <Button variant="outline" size="sm" onClick={handleVerifyMarketFeed} disabled={verifyingMarketFeed}>
+              <RefreshCw className={`w-4 h-4 mr-1.5 text-amber-500 ${verifyingMarketFeed ? "animate-spin" : ""}`} />
+              {verifyingMarketFeed ? "Testing Feed..." : "Verify Market Feed"}
+            </Button>
+            <Button variant="outline" size="sm" onClick={handleVerifyActivityFeed} disabled={verifyingActivities}>
+              <CheckCircle2 className="w-4 h-4 mr-1.5 text-emerald-600" />
+              {verifyingActivities ? "Verifying..." : "Verify Activity Feed"}
+            </Button>
             <Button variant="outline" size="sm" onClick={handleVerifyAuditChain}>
               <Shield className="w-4 h-4 mr-1.5 text-emerald-600" />
               Verify Audit Chain
@@ -244,6 +342,96 @@ export function FounderDashboardView() {
             </Button>
           </div>
         </div>
+
+        {marketFeedDebug && (
+          <Card className={marketFeedDebug.feedStatus === "OFFLINE" ? "border-destructive bg-destructive/5" : "border-amber-500/40 bg-amber-500/5"}>
+            <CardHeader className="pb-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <CardTitle className="text-sm">
+                  Market Feed Diagnostics · Status: {marketFeedDebug.feedStatus}
+                </CardTitle>
+                <div className="flex flex-wrap gap-2 text-xs">
+                  <Badge className="bg-[#593B8B] text-white">Mode: {marketFeedDebug.mode}</Badge>
+                  <Badge variant="secondary">Last Status Code: {marketFeedDebug.httpStatus}</Badge>
+                  <Badge variant="secondary">Latency: {marketFeedDebug.clientLatencyMs}ms</Badge>
+                </div>
+              </div>
+              <CardDescription className="text-xs">
+                Checked at {new Date(marketFeedDebug.checkedAt).toLocaleTimeString([], { hour12: false })} — Server vs Client Fallback telemetry
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+                <div className="rounded-lg border bg-background/80 p-2.5">
+                  <p className="text-[11px] text-muted-foreground">Mode Used</p>
+                  <p className="font-bold mt-0.5">{marketFeedDebug.mode}</p>
+                </div>
+                <div className="rounded-lg border bg-background/80 p-2.5">
+                  <p className="text-[11px] text-muted-foreground">Last Status Code</p>
+                  <p className="font-bold tabular-nums mt-0.5">{marketFeedDebug.httpStatus || "0 (Timeout/Net)"}</p>
+                </div>
+                <div className="rounded-lg border bg-background/80 p-2.5">
+                  <p className="text-[11px] text-muted-foreground">Latency (ms)</p>
+                  <p className="font-bold tabular-nums mt-0.5">{marketFeedDebug.clientLatencyMs} ms</p>
+                </div>
+                <div className="rounded-lg border bg-background/80 p-2.5">
+                  <p className="text-[11px] text-muted-foreground">Last Success Time</p>
+                  <p className="font-bold tabular-nums mt-0.5">
+                    {marketFeedDebug.lastSuccessTime
+                      ? new Date(marketFeedDebug.lastSuccessTime).toLocaleTimeString([], { hour12: false })
+                      : "None yet"}
+                  </p>
+                </div>
+                <div className="rounded-lg border bg-background/80 p-2.5">
+                  <p className="text-[11px] text-muted-foreground">Last Error</p>
+                  <p className="font-semibold text-destructive truncate mt-0.5" title={marketFeedDebug.lastError || "None"}>
+                    {marketFeedDebug.lastError || "None"}
+                  </p>
+                </div>
+              </div>
+              {marketFeedDebug.attempts.length > 0 && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                  {marketFeedDebug.attempts.map((a, idx) => (
+                    <div
+                      key={`${a.provider}-${idx}`}
+                      className={`rounded-lg border p-2.5 flex items-center justify-between gap-2 ${
+                        a.ok ? "border-emerald-500/30 bg-emerald-500/5" : "border-destructive/40 bg-destructive/5"
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <p className="font-bold truncate">{a.provider}</p>
+                        <p className="text-[11px] text-muted-foreground truncate">
+                          {a.ok ? `OK (${a.latencyMs}ms)` : a.error || "Failed"}
+                        </p>
+                      </div>
+                      <Badge className={a.ok ? "bg-emerald-600 text-white" : "bg-destructive text-white"}>
+                        {a.httpStatus ?? "ERR"}
+                      </Badge>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <pre className="max-h-64 overflow-auto rounded-lg border bg-slate-950 text-slate-100 p-3 font-mono text-[11px] whitespace-pre-wrap break-all">
+                {marketFeedDebug.rawJson}
+              </pre>
+            </CardContent>
+          </Card>
+        )}
+
+        {activityVerifyStatus && (
+          <Card className={activityVerifyStatus.fakeRows === 0 ? "border-emerald-500/40 bg-emerald-500/5" : "border-destructive"}>
+            <CardContent className="py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-semibold">
+                Activity Feed Integrity: {activityVerifyStatus.status} · Real Rows:{" "}
+                <strong className="tabular-nums">{activityVerifyStatus.realRows}</strong> · Fake Rows:{" "}
+                <strong className="tabular-nums">{activityVerifyStatus.fakeRows}</strong>
+              </span>
+              <Badge variant="secondary">
+                Checked {new Date(activityVerifyStatus.checkedAt).toLocaleTimeString([], { hour12: false })}
+              </Badge>
+            </CardContent>
+          </Card>
+        )}
 
         {auditVerifyStatus && (
           <Card className={auditVerifyStatus.valid ? "border-emerald-500/40 bg-emerald-500/5" : "border-destructive"}>
@@ -375,12 +563,12 @@ export function FounderDashboardView() {
           <Card>
             <CardContent className="pt-5 flex items-center justify-between">
               <div>
-                <p className="text-xs text-muted-foreground">TEOS Pi Liquidity Pool</p>
+                <p className="text-xs text-muted-foreground">TEOS Settled TVL (DB)</p>
                 <p className="text-2xl font-bold tabular-nums mt-1">
-                  {state.liquidityPool.totalPiLocked.toLocaleString()} π
+                  {(telemetry?.realTvlPi ?? 0).toLocaleString()} π
                 </p>
                 <p className="text-xs text-emerald-600 mt-1">
-                  {state.liquidityPool.merchantsServed.toLocaleString()} merchants
+                  {telemetry?.activeVisitors ?? 0} active visitors
                 </p>
               </div>
               <Zap className="w-7 h-7 text-emerald-500" />
@@ -695,6 +883,12 @@ export function FounderDashboardView() {
 
         {/* V2 Founder Global Map, AI Insight, Announcements & Emergency Controls */}
         <FounderV2Command />
+
+        {/* V4-V11.3.1 Ultimate Founder Controls */}
+        <FounderV4V10Controls />
+
+        {/* Official $TEOS Smartcontract God Mode */}
+        <FounderTeosPanel />
 
         {/* Gemini AI Risk & Strategy Analyst */}
         <AIComplianceAnalyst

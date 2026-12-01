@@ -50,19 +50,25 @@ import {
   HandCoins,
   Fingerprint,
   RefreshCw,
+  ExternalLink,
 } from "lucide-react"
-import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { Skeleton } from "@/components/ui/skeleton"
 import { SmartVaultSection } from "@/components/dashboard/smart-vault-section"
 import { VirtualCardV2Section } from "@/components/dashboard/virtual-card-v2-section"
 import { SocialBankingSection } from "@/components/dashboard/social-banking-section"
+import { DashboardV5ToV8Modules } from "@/components/dashboard/dashboard-v5-v8-modules"
+import { TradingViewChart } from "@/components/charts/tradingview-chart"
+import { FinancialDisclaimer } from "@/components/financial-disclaimer"
+import { ExternalWithdrawButton } from "@/components/external-withdraw-dialog"
+import { useLiveMarket } from "@/hooks/use-live-market"
 import { useToast } from "@/hooks/use-toast"
 
 export function ClientDashboardView() {
-  const { isAuthenticated, isLoading, user } = useAuth()
+  const { isAuthenticated, isLoading, isDemoMode, user } = useAuth()
   const router = useRouter()
   const { toast } = useToast()
   const state = useBankingStore()
+  const { market, marketLoading, explorer, retryMarket } = useLiveMarket()
   const [hydrated, setHydrated] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const [touchStartY, setTouchStartY] = useState<number | null>(null)
@@ -140,19 +146,8 @@ export function ClientDashboardView() {
   const totals = useMemo(() => bankingStore.getConsolidatedTotals(), [state.wallets, state.manualFxOverrides])
 
   const portfolioDisplayValue = totals[displayCurrency]
-
-  const cashflowSeries = useMemo(() => {
-    const base = Math.round(totals.EGP * 0.86)
-    return [
-      { day: "Mon", balance: Math.round(base * 0.91) },
-      { day: "Tue", balance: Math.round(base * 0.93) },
-      { day: "Wed", balance: Math.round(base * 0.96) },
-      { day: "Thu", balance: Math.round(base * 0.95) },
-      { day: "Fri", balance: Math.round(base * 0.99) },
-      { day: "Sat", balance: Math.round(totals.EGP * 0.98) },
-      { day: "Sun", balance: Math.round(totals.EGP) },
-    ]
-  }, [totals.EGP])
+  const realPiBalance = explorer.balancePi ?? 0
+  const realUsdValue = market?.piUsd != null ? realPiBalance * market.piUsd : null
 
   const highestGodLockStatus = useMemo(() => {
     const locked = state.transactions.find((t) => t.godLock?.status === "LOCKED")
@@ -183,14 +178,30 @@ export function ClientDashboardView() {
       const data = await res.json()
       setAiAdvice({ ...data, source: "gemini" })
     } catch {
-      const piBalance = state.wallets.find((w) => w.currency === "PI")?.balance || 0
-      setAiAdvice({
-        headline: "Pi Yield & Cross-Border Liquidity Optimization",
-        spendingSummary: `Your consolidated net worth spans ${totals.EGP.toLocaleString()} EGP across ${state.wallets.length} active vaults.`,
-        savingsProjectionPi: `+${(piBalance * 0.114).toFixed(1)} π projected annual yield by allocating 10% into Luragung RWA / Pi Pool.`,
-        actionTip: "Use EGP→Pi→SAR corridor for MENA remittances to save ~94% vs SWIFT wire fees.",
-        source: "local",
-      })
+      if (isDemoMode) {
+        const piBalance = state.wallets.find((w) => w.currency === "PI")?.balance || 0
+        setAiAdvice({
+          headline: "DEMO Portfolio & Liquidity Summary (Not Real Money)",
+          spendingSummary: `Demo net worth spans ${totals.EGP.toLocaleString()} EGP across ${state.wallets.length} sandbox vaults.`,
+          savingsProjectionPi: `Demo Pi allocation: ${piBalance.toLocaleString()} π across RWA & Staking modules.`,
+          actionTip: "Switch to Real Pi Wallet login on /login for live Mainnet settlement.",
+          source: "local",
+        })
+      } else {
+        const piUsd = market?.pi?.price ?? market?.piUsd ?? null
+        const usdPart =
+          piUsd !== null ? ` (~$${(realPiBalance * piUsd).toLocaleString(undefined, { maximumFractionDigits: 2 })} USD at $${piUsd.toFixed(4)}/π)` : ""
+        setAiAdvice({
+          headline: "Real On-Chain Pi Portfolio Telemetry",
+          spendingSummary: `Verified Pi Horizon balance: ${realPiBalance.toLocaleString()} π${usdPart} across ${explorer.transactions.length} on-chain records.`,
+          savingsProjectionPi:
+            realPiBalance > 0
+              ? `Live oracle source: ${market?.pi?.source || market?.piSource || "Offline"} (${market?.mode || "Server"}).`
+              : "No data yet - Connect Pi Wallet & fund on Mainnet to track real USD portfolio value.",
+          actionTip: "Verify your SPL $TEOS holdings on Solana Mainnet or settle cross-border Pi transfers.",
+          source: "local",
+        })
+      }
     } finally {
       setLoadingAdvice(false)
     }
@@ -556,18 +567,30 @@ export function ClientDashboardView() {
           </div>
         </div>
 
+        {/* V5-V8 Global Dashboard 2.0 Showcase */}
+        <DashboardV5ToV8Modules onOpenSend={() => setTransferOpen(true)} />
+
         {/* Hero Balance + Tokenized Virtual Card */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <Card className="lg:col-span-7 border-primary/20 bg-gradient-to-br from-primary/10 via-card to-card">
             <CardContent className="pt-6 pb-6 space-y-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="space-y-1">
-                  <p className="text-xs font-medium text-muted-foreground">{t.totalBalance}</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-xs font-medium text-muted-foreground">
+                      {isDemoMode ? t.totalBalance : "On-Chain Pi Portfolio"}
+                    </p>
+                    {isDemoMode && (
+                      <Badge className="bg-amber-400 text-[#0B1A3A] text-[10px] font-bold">DEMO - NOT REAL MONEY</Badge>
+                    )}
+                  </div>
                   <div className="flex items-center gap-2">
                     <p className="text-3xl sm:text-4xl font-bold tracking-tight tabular-nums">
-                      {balanceVisible
-                        ? `${portfolioDisplayValue.toLocaleString(undefined, { maximumFractionDigits: 2 })} ${displayCurrency}`
-                        : "••••••••"}
+                      {!balanceVisible
+                        ? "••••••••"
+                        : isDemoMode
+                          ? `${portfolioDisplayValue.toLocaleString(undefined, { maximumFractionDigits: 2 })} ${displayCurrency}`
+                          : `${realPiBalance.toLocaleString()} π`}
                     </p>
                     <Button
                       variant="ghost"
@@ -579,6 +602,73 @@ export function ClientDashboardView() {
                       {balanceVisible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </Button>
                   </div>
+                  {!isDemoMode && (
+                    <div className="text-xs text-muted-foreground space-y-1">
+                      <p>
+                        {realUsdValue !== null
+                          ? `Live Value: $${realUsdValue.toLocaleString(undefined, { maximumFractionDigits: 2 })} USD`
+                          : marketLoading
+                            ? "Loading live Pi price..."
+                            : "Unavailable - Retry"}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                        <span>
+                          Pi:{" "}
+                          {market?.pi?.price != null
+                            ? `$${market.pi.price.toFixed(4)} USD`
+                            : market?.piUsd != null
+                              ? `$${market.piUsd.toFixed(4)} USD`
+                              : marketLoading
+                                ? "Loading..."
+                                : "Unavailable"}
+                        </span>
+                        <span>·</span>
+                        <span>
+                          Gold (PAXG):{" "}
+                          {market?.paxg?.pricePerGram != null
+                            ? `$${market.paxg.pricePerGram.toFixed(2)}/g`
+                            : market?.goldUsdPerGram != null
+                              ? `$${market.goldUsdPerGram}/g`
+                              : marketLoading
+                                ? "Loading..."
+                                : "Unavailable"}
+                        </span>
+                        <span>·</span>
+                        <span>
+                          Source: {market?.pi?.price != null || market?.piUsd != null ? market?.pi?.source || market?.piSource || "CoinGecko" : "Offline"}
+                        </span>
+                        {market?.updatedAt && (
+                          <>
+                            <span>|</span>
+                            <span>
+                              Updated:{" "}
+                              {new Date(market.updatedAt).toLocaleTimeString([], {
+                                hour: "2-digit",
+                                minute: "2-digit",
+                                second: "2-digit",
+                                hour12: false,
+                              })}
+                            </span>
+                            <span>|</span>
+                            <span>
+                              Mode: {market?.mode || (market?.pi?.price != null ? "Server" : "Offline")}
+                            </span>
+                          </>
+                        )}
+                        {market?.status === "CACHED" && (
+                          <Badge variant="outline" className="text-[10px] py-0 border-amber-500/40 text-amber-600 dark:text-amber-300">
+                            Cached 30s ago
+                          </Badge>
+                        )}
+                        {(market?.status === "OFFLINE" || (market?.pi?.price == null && market?.piUsd == null)) && !marketLoading && (
+                          <Button type="button" size="sm" variant="outline" className="min-h-8 h-8 px-2 text-xs" onClick={retryMarket}>
+                            <RefreshCw className="w-3 h-3 mr-1" />
+                            Retry
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </div>
                 <button type="button" onClick={() => setZkDialogOpen(true)}>
                   <Badge variant="secondary" className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 cursor-pointer">
@@ -588,50 +678,69 @@ export function ClientDashboardView() {
                 </button>
               </div>
 
-              {/* Consolidated 4-Currency Simultaneous Strip */}
-              <div className="rounded-lg border bg-background/80 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="text-muted-foreground font-medium">Simultaneous Net Worth:</span>
-                <div className="flex flex-wrap gap-3 font-mono font-semibold tabular-nums">
-                  <span>{balanceVisible ? `${totals.EGP.toLocaleString()} EGP` : "••• EGP"}</span>
-                  <span>·</span>
-                  <span>{balanceVisible ? `$${totals.USD.toLocaleString()} USD` : "$•••"}</span>
-                  <span>·</span>
-                  <span>{balanceVisible ? `${totals.SAR.toLocaleString()} SAR` : "••• SAR"}</span>
-                  <span>·</span>
-                  <span className="text-primary">{balanceVisible ? `${totals.PI.toLocaleString()} π` : "••• π"}</span>
-                </div>
-              </div>
-
-              {/* Per-Wallet Mini Strip */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                {state.wallets.slice(0, 4).map((w) => (
-                  <div key={w.id} className="rounded-lg border bg-background/70 px-3 py-2">
-                    <p className="text-[11px] font-medium text-muted-foreground">{w.currency}</p>
-                    <p className="text-sm font-bold tabular-nums mt-0.5">
-                      {balanceVisible ? w.balance.toLocaleString(undefined, { maximumFractionDigits: 2 }) : "••••"}
-                    </p>
+              {isDemoMode ? (
+                <>
+                  <div className="rounded-lg border bg-background/80 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="text-muted-foreground font-medium">Demo Multi-Currency Strip:</span>
+                    <div className="flex flex-wrap gap-3 font-mono font-semibold tabular-nums">
+                      <span>{balanceVisible ? `${totals.EGP.toLocaleString()} EGP` : "••• EGP"}</span>
+                      <span>·</span>
+                      <span>{balanceVisible ? `$${totals.USD.toLocaleString()} USD` : "$•••"}</span>
+                      <span>·</span>
+                      <span>{balanceVisible ? `${totals.SAR.toLocaleString()} SAR` : "••• SAR"}</span>
+                      <span>·</span>
+                      <span className="text-primary">{balanceVisible ? `${totals.PI.toLocaleString()} π` : "••• π"}</span>
+                    </div>
                   </div>
-                ))}
-              </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    {state.wallets.slice(0, 4).map((w) => (
+                      <div key={w.id} className="rounded-lg border bg-background/70 px-3 py-2">
+                        <p className="text-[11px] font-medium text-muted-foreground">{w.currency} (Demo)</p>
+                        <p className="text-sm font-bold tabular-nums mt-0.5">
+                          {balanceVisible ? w.balance.toLocaleString(undefined, { maximumFractionDigits: 2 }) : "••••"}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <div className="rounded-lg border bg-background/80 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="text-muted-foreground">
+                    Source: <strong>{explorer.source || "Pi Mainnet / Horizon API"}</strong>
+                  </span>
+                  {explorer.explorerAccountUrl && (
+                    <a
+                      href={explorer.explorerAccountUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 font-semibold text-[#593B8B] dark:text-amber-300 hover:underline"
+                    >
+                      Verify on Explorer <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
+                </div>
+              )}
 
               {/* Quick Actions */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
-                <Button onClick={() => router.push("/deposit")} className="h-10 whitespace-nowrap">
+                <Button onClick={() => router.push("/deposit")} className="min-h-12 whitespace-nowrap">
                   <ArrowDownLeft className="w-4 h-4 mr-1.5" />
                   {t.deposit}
                 </Button>
-                <Button variant="outline" onClick={() => setTransferOpen(true)} className="h-10 bg-background whitespace-nowrap">
+                <Button variant="outline" onClick={() => setTransferOpen(true)} className="min-h-12 bg-background whitespace-nowrap">
                   <Send className="w-4 h-4 mr-1.5" />
                   {t.send}
                 </Button>
-                <Button variant="outline" onClick={() => router.push("/wallets")} className="h-10 bg-background whitespace-nowrap">
+                <Button variant="outline" onClick={() => router.push("/exchange")} className="min-h-12 bg-background whitespace-nowrap">
                   <ArrowLeftRight className="w-4 h-4 mr-1.5" />
                   {t.swap}
                 </Button>
-                <Button variant="outline" onClick={() => router.push("/withdraw")} className="h-10 bg-background whitespace-nowrap">
-                  <ArrowUpRight className="w-4 h-4 mr-1.5" />
-                  {t.withdraw}
-                </Button>
+                <ExternalWithdrawButton
+                  defaultAsset="PI"
+                  availableBalance={isDemoMode ? totals.PI : realPiBalance}
+                  buttonLabel={t.withdraw}
+                />
               </div>
             </CardContent>
           </Card>
@@ -645,85 +754,77 @@ export function ClientDashboardView() {
                   <span className="text-sm font-semibold">{t.virtualCard}</span>
                 </div>
                 <Badge
-                  variant={state.virtualCard.status === "active" ? "secondary" : "destructive"}
+                  variant={isDemoMode && state.virtualCard.status === "active" ? "secondary" : "outline"}
                   className={
-                    state.virtualCard.status === "active"
-                      ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
-                      : ""
+                    isDemoMode
+                      ? "bg-amber-400 text-[#0B1A3A] font-bold"
+                      : "border-slate-700 text-slate-300"
                   }
                 >
-                  {state.virtualCard.status === "active" ? "Active" : "Frozen"}
+                  {isDemoMode ? "DEMO CARD" : "Partner KYC Pending"}
                 </Badge>
               </div>
 
-              <div className="space-y-1">
-                <p className="text-xs text-slate-400">ML-KEM Tokenized PAN (Last-4 Stored)</p>
-                <p className="text-xl font-mono tracking-wider tabular-nums">
-                  {cardRevealed ? state.virtualCard.fullNumber : state.virtualCard.maskedNumber}
-                </p>
-                <div className="flex flex-wrap items-center gap-4 text-xs text-slate-300 pt-1.5">
-                  <span>EXP {state.virtualCard.expiry}</span>
-                  <span>CVV {cardRevealed ? state.virtualCard.cvv : "•••"}</span>
-                  <span>
-                    Limit {state.virtualCard.dailyLimit.toLocaleString()} {state.virtualCard.currency}/d
-                  </span>
-                </div>
-              </div>
+              {isDemoMode ? (
+                <>
+                  <div className="space-y-1">
+                    <p className="text-xs text-slate-400">Demo Tokenized PAN</p>
+                    <p className="text-xl font-mono tracking-wider tabular-nums">
+                      {cardRevealed ? state.virtualCard.fullNumber : state.virtualCard.maskedNumber}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-4 text-xs text-slate-300 pt-1.5">
+                      <span>EXP {state.virtualCard.expiry}</span>
+                      <span>CVV {cardRevealed ? state.virtualCard.cvv : "•••"}</span>
+                      <span>
+                        Limit {state.virtualCard.dailyLimit.toLocaleString()} {state.virtualCard.currency}/d
+                      </span>
+                    </div>
+                  </div>
 
-              {/* Primary Card Controls */}
-              <div className="flex items-center gap-2">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  className="flex-1 bg-slate-800 text-slate-100 hover:bg-slate-700"
-                  onClick={handleRevealRequest}
-                >
-                  {cardRevealed ? <EyeOff className="h-3.5 w-3.5 mr-1" /> : <Fingerprint className="h-3.5 w-3.5 mr-1" />}
-                  {cardRevealed ? "Hide" : "Reveal (PIN)"}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  className="bg-slate-800 text-slate-100 hover:bg-slate-700"
-                  onClick={handleCopyCard}
-                  aria-label="Copy card number"
-                >
-                  <Copy className="h-3.5 w-3.5" />
-                </Button>
-                <Button
-                  size="sm"
-                  variant={state.virtualCard.status === "active" ? "destructive" : "default"}
-                  className="flex-1"
-                  onClick={handleToggleFreeze}
-                >
-                  <Snowflake className="h-3.5 w-3.5 mr-1" />
-                  {state.virtualCard.status === "active" ? "Freeze" : "Unfreeze"}
-                </Button>
-              </div>
-
-              {/* Tokenized One-Time Card + Limits Row */}
-              <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-800">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="h-8 text-xs border-slate-700 bg-slate-800/70 text-slate-200 hover:bg-slate-800"
-                  onClick={handleCreateOneTimeCard}
-                >
-                  <Plus className="w-3.5 h-3.5 mr-1" />
-                  One-Time Card ({state.virtualCards.filter((c) => c.type === "one-time").length})
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="h-8 text-xs text-slate-300 hover:text-white"
-                  onClick={() => setCardControlsOpen(true)}
-                >
-                  Limits &amp; MCC
-                </Button>
-              </div>
-              {state.virtualCards.filter((c) => c.type === "one-time").length > 0 && (
-                <div className="text-[11px] font-mono text-amber-300 bg-slate-800/70 rounded px-2.5 py-1.5 truncate">
-                  Latest One-Time: {state.virtualCards.find((c) => c.type === "one-time")?.maskedNumber} (Single-Use)
+                  <div className="flex items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      className="flex-1 min-h-11 bg-slate-800 text-slate-100 hover:bg-slate-700"
+                      onClick={handleRevealRequest}
+                    >
+                      {cardRevealed ? <EyeOff className="h-3.5 w-3.5 mr-1" /> : <Fingerprint className="h-3.5 w-3.5 mr-1" />}
+                      {cardRevealed ? "Hide" : "Reveal (PIN)"}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      className="min-h-11 bg-slate-800 text-slate-100 hover:bg-slate-700"
+                      onClick={handleCopyCard}
+                      aria-label="Copy card number"
+                    >
+                      <Copy className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant={state.virtualCard.status === "active" ? "destructive" : "default"}
+                      className="flex-1 min-h-11"
+                      onClick={handleToggleFreeze}
+                    >
+                      <Snowflake className="h-3.5 w-3.5 mr-1" />
+                      {state.virtualCard.status === "active" ? "Freeze" : "Unfreeze"}
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 text-xs text-slate-300 space-y-2">
+                  <p className="font-semibold text-amber-300">TEOS VISA Issuing — Partner Onboarding</p>
+                  <p className="text-slate-400">
+                    Real card PANs activate once licensed card-issuing integration completes. Use Pi Wallet &amp; External Withdraw anytime.
+                  </p>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="w-full min-h-11 border-slate-700 text-slate-100 hover:bg-slate-800"
+                    onClick={() => router.push("/card")}
+                  >
+                    Open Card Preferences
+                  </Button>
                 </div>
               )}
             </CardContent>
@@ -856,44 +957,11 @@ export function ClientDashboardView() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <Card className="lg:col-span-7">
             <CardHeader>
-              <CardTitle className="text-base">{t.cashflow}</CardTitle>
-              <CardDescription>Consolidated liquidity curve (EGP equivalent)</CardDescription>
+              <CardTitle className="text-base">Live Pi Market Price (TradingView Chart)</CardTitle>
+              <CardDescription>Real 30-day CoinGecko OHLCV market candles (PI/USD)</CardDescription>
             </CardHeader>
-            <CardContent className="h-64">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={cashflowSeries} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="teosLiquidity" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.32} />
-                      <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                  <XAxis dataKey="day" tick={{ fontSize: 12 }} stroke="hsl(var(--muted-foreground))" />
-                  <YAxis
-                    tickFormatter={(v) => `${Math.round(v / 1000)}k`}
-                    tick={{ fontSize: 12 }}
-                    stroke="hsl(var(--muted-foreground))"
-                    width={48}
-                  />
-                  <Tooltip
-                    formatter={(val: number) => [`${val.toLocaleString()} EGP`, "Portfolio Value"]}
-                    contentStyle={{
-                      backgroundColor: "hsl(var(--card))",
-                      borderColor: "hsl(var(--border))",
-                      borderRadius: "8px",
-                    }}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="balance"
-                    stroke="hsl(var(--primary))"
-                    strokeWidth={2}
-                    fillOpacity={1}
-                    fill="url(#teosLiquidity)"
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
+            <CardContent>
+              <TradingViewChart symbol="PI" height={250} />
             </CardContent>
           </Card>
 
@@ -1063,8 +1131,12 @@ export function ClientDashboardView() {
           <CardHeader>
             <div className="flex items-center justify-between">
               <div>
-                <CardTitle className="text-base">{t.recentTransactions}</CardTitle>
-                <CardDescription>{t.latestActivity}</CardDescription>
+                <CardTitle className="text-base">
+                  {isDemoMode ? `${t.recentTransactions} (Demo)` : "Verified On-Chain Transactions"}
+                </CardTitle>
+                <CardDescription>
+                  {isDemoMode ? t.latestActivity : explorer.source || "Pi Mainnet / Stellar Horizon Explorer"}
+                </CardDescription>
               </div>
               <Button variant="ghost" size="sm" onClick={() => router.push("/transactions")}>
                 {t.viewAll}
@@ -1072,45 +1144,72 @@ export function ClientDashboardView() {
             </div>
           </CardHeader>
           <CardContent className="space-y-2.5">
-            {state.transactions.slice(0, 5).map((tx) => {
-              const isCredit = tx.type === "deposit"
-              return (
-                <div key={tx.id} className="flex items-center justify-between p-3 border rounded-lg">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div
-                      className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${
-                        isCredit ? "bg-emerald-500/10" : "bg-primary/10"
-                      }`}
-                    >
-                      {isCredit ? (
-                        <ArrowDownLeft className="w-4 h-4 text-emerald-600" />
-                      ) : (
-                        <ArrowUpRight className="w-4 h-4 text-primary" />
-                      )}
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium truncate">{tx.description}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {new Date(tx.createdAt).toLocaleDateString()} · {tx.reference} · Fraud {tx.riskScore}/100
+            {!isDemoMode ? (
+              explorer.transactions.length === 0 ? (
+                <div className="rounded-lg border border-dashed p-6 text-center text-xs text-muted-foreground">
+                  {explorer.message || "No data yet - Connect Pi Wallet to load live transactions."}
+                </div>
+              ) : (
+                explorer.transactions.slice(0, 5).map((tx) => (
+                  <div key={tx.hash} className="flex flex-wrap items-center justify-between gap-2 p-3 border rounded-lg text-xs">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-mono font-semibold truncate">{tx.hash}</p>
+                      <p className="text-muted-foreground truncate">
+                        {new Date(tx.createdAt).toLocaleString()} · Fee {tx.feeCharged}
                       </p>
                     </div>
-                  </div>
-                  <div className="text-right shrink-0 ml-3">
-                    <p
-                      className={`text-sm font-bold tabular-nums ${
-                        isCredit ? "text-emerald-600 dark:text-emerald-400" : "text-foreground"
-                      }`}
+                    <a
+                      href={tx.explorerUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 font-semibold text-[#593B8B] dark:text-amber-300 hover:underline"
                     >
-                      {isCredit ? "+" : "-"}
-                      {tx.amount.toLocaleString()} {tx.currency}
-                    </p>
-                    <Badge variant="outline" className="mt-1 text-[10px] capitalize">
-                      {tx.status.replace("_", " ")}
-                    </Badge>
+                      Explorer <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
                   </div>
-                </div>
+                ))
               )
-            })}
+            ) : (
+              state.transactions.slice(0, 5).map((tx) => {
+                const isCredit = tx.type === "deposit"
+                return (
+                  <div key={tx.id} className="flex items-center justify-between p-3 border rounded-lg">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div
+                        className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${
+                          isCredit ? "bg-emerald-500/10" : "bg-primary/10"
+                        }`}
+                      >
+                        {isCredit ? (
+                          <ArrowDownLeft className="w-4 h-4 text-emerald-600" />
+                        ) : (
+                          <ArrowUpRight className="w-4 h-4 text-primary" />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium truncate">{tx.description}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {new Date(tx.createdAt).toLocaleDateString()} · {tx.reference} · Fraud {tx.riskScore}/100
+                        </p>
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0 ml-3">
+                      <p
+                        className={`text-sm font-bold tabular-nums ${
+                          isCredit ? "text-emerald-600 dark:text-emerald-400" : "text-foreground"
+                        }`}
+                      >
+                        {isCredit ? "+" : "-"}
+                        {tx.amount.toLocaleString()} {tx.currency}
+                      </p>
+                      <Badge variant="outline" className="mt-1 text-[10px] capitalize">
+                        {tx.status.replace("_", " ")}
+                      </Badge>
+                    </div>
+                  </div>
+                )
+              })
+            )}
           </CardContent>
         </Card>
 
@@ -1118,6 +1217,8 @@ export function ClientDashboardView() {
         <SmartVaultSection />
         <VirtualCardV2Section />
         <SocialBankingSection />
+
+        <FinancialDisclaimer />
       </div>
 
       {/* Quick Send Transfer Dialog */}

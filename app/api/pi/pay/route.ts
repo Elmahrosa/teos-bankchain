@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { checkDeveloperApiQuota } from "@/lib/api-sandbox"
+import { getServerPlatformState } from "@/lib/server-platform-state"
 
 const piMerchantPayments = new Map<
   string,
@@ -7,6 +8,16 @@ const piMerchantPayments = new Map<
 >()
 
 export async function POST(request: NextRequest) {
+  const platformState = getServerPlatformState()
+  if (platformState.globalKillSwitch) {
+    return NextResponse.json(
+      {
+        error: `Global Kill Switch active: ${platformState.killSwitchReason || "All Pi payments paused by Founder."}`,
+      },
+      { status: 423 },
+    )
+  }
+
   const apiKey = request.headers.get("x-api-key")
   const quota = checkDeveloperApiQuota(apiKey)
   if (!quota.allowed) {

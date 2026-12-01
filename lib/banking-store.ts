@@ -43,8 +43,14 @@ import {
   type VaultLeaderboardEntry,
   type VirtualCardV2,
 } from "@/lib/engines/v2-domain"
+import {
+  createV3ToV10InitialState,
+  FOREIGN_RWA_ASSETS,
+  type V3ToV10State,
+} from "@/lib/engines/v3-v10-domain"
 
 export * from "@/lib/engines/v2-domain"
+export * from "@/lib/engines/v3-v10-domain"
 
 export interface UnifiedTransaction {
   id: string
@@ -205,6 +211,9 @@ export interface RwaAsset {
   pricePerTokenPi: number
   annualYieldPct: number
   imagePromptTag: string
+  imageUrl?: string
+  fallbackUrl?: string
+  alt?: string
 }
 
 export interface AcademyCourseProgress {
@@ -313,6 +322,7 @@ export interface BankingState {
   businessSuite: BusinessSuiteState
   socialBanking: SocialBankingState
   platformControls: PlatformControlsState
+  v3: V3ToV10State
 }
 
 export const FX_RATES: Record<string, number> = {
@@ -322,13 +332,14 @@ export const FX_RATES: Record<string, number> = {
   "SAR/EGP": 8.23,
   "USD/SAR": 3.75,
   "SAR/USD": 0.2667,
-  "PI/USD": 50,
-  "USD/PI": 0.02,
-  "PI/EGP": 1545,
-  "EGP/PI": 0.000647,
-  "PI/SAR": 187.5,
-  "SAR/PI": 0.00533,
+  "PI/USD": 20.5,
+  "USD/PI": 0.04878,
+  "PI/EGP": 633.45,
+  "EGP/PI": 0.001578,
+  "PI/SAR": 76.87,
+  "SAR/PI": 0.013,
   "PI/IDR": 314159,
+  "PI/AED": 75.28,
   "PI/NGN": 78500,
   "PI/PHP": 2890,
   "PI/VND": 1265000,
@@ -800,12 +811,12 @@ function createInitialState(): BankingState {
       },
       {
         id: "loan_002",
-        borrowerName: "Budi Santoso (@budi_luragung)",
+        borrowerName: "Ahmad Mansour (@ahmad_pi)",
         amountPi: 75,
         termMonths: 3,
         aiScore: 92,
         aiRationale: "Top-tier Pi Merchant velocity + 320 Pi average vault balance.",
-        purpose: "Rice Harvest Working Capital",
+        purpose: "Solar Cold-Storage Capital",
         status: "approved",
         repaymentSchedule: [
           { month: 1, duePi: 25.4, status: "paid" },
@@ -815,47 +826,7 @@ function createInitialState(): BankingState {
         createdAt: new Date(now - 15 * 86400000).toISOString(),
       },
     ],
-    rwaAssets: [
-      {
-        id: "rwa_rice_01",
-        slug: "luragung-rice-field",
-        title: "Luragung Organic Rice Field (10 Hectares)",
-        location: "Kuningan, West Java, Indonesia",
-        category: "Agriculture",
-        totalTokens: 1000,
-        soldTokens: 642,
-        userTokensOwned: 5,
-        pricePerTokenPi: 1,
-        annualYieldPct: 11.4,
-        imagePromptTag: "rice-field",
-      },
-      {
-        id: "rwa_gold_02",
-        slug: "egypt-gold-reserve",
-        title: "Upper Egypt Certified Gold Bullion Vault",
-        location: "Aswan & Cairo Vault, Egypt",
-        category: "Commodities",
-        totalTokens: 1000,
-        soldTokens: 815,
-        userTokensOwned: 2,
-        pricePerTokenPi: 1,
-        annualYieldPct: 7.8,
-        imagePromptTag: "gold-vault",
-      },
-      {
-        id: "rwa_solar_03",
-        slug: "nile-solar-microgrid",
-        title: "Nile Delta Solar Clean Microgrid",
-        location: "Tanta, Egypt",
-        category: "Renewable Energy",
-        totalTokens: 1000,
-        soldTokens: 490,
-        userTokensOwned: 3,
-        pricePerTokenPi: 1,
-        annualYieldPct: 13.2,
-        imagePromptTag: "solar-grid",
-      },
-    ],
+    rwaAssets: FOREIGN_RWA_ASSETS.map((a) => ({ ...a })),
     academyCourses: [
       {
         slug: "what-is-pi",
@@ -977,6 +948,7 @@ function createInitialState(): BankingState {
       biometricEnabled: true,
     },
     ...createV2InitialState(),
+    v3: createV3ToV10InitialState(),
   }
 }
 
@@ -1076,6 +1048,48 @@ class BankingStoreManager {
           businessSuite: { ...base.businessSuite, ...(parsed.businessSuite || {}) },
           socialBanking: { ...base.socialBanking, ...(parsed.socialBanking || {}) },
           platformControls: { ...base.platformControls, ...(parsed.platformControls || {}) },
+          rwaAssets:
+            !Array.isArray(parsed.rwaAssets) ||
+            parsed.rwaAssets.length < 4 ||
+            parsed.rwaAssets.some(
+              (a: any) =>
+                !a.imageUrl ||
+                String(a.imageUrl).includes("unsplash.com") ||
+                String(a.imageUrl).includes("picsum.photos") ||
+                String(a.slug || "").toLowerCase().includes("luragung") ||
+                String(a.title || "").toLowerCase().includes("luragung") ||
+                String(a.location || "").toLowerCase().includes("indonesia"),
+            )
+              ? base.rwaAssets
+              : parsed.rwaAssets,
+          v3: {
+            ...base.v3,
+            ...(parsed.v3 || {}),
+            shopProducts:
+              Array.isArray(parsed.v3?.shopProducts) &&
+              !parsed.v3.shopProducts.some((p: any) => String(p.imageUrl || "").includes("unsplash.com"))
+                ? parsed.v3.shopProducts
+                : base.v3.shopProducts,
+            nfts:
+              Array.isArray(parsed.v3?.nfts) &&
+              !parsed.v3.nfts.some((n: any) => String(n.imageUrl || "").includes("unsplash.com"))
+                ? parsed.v3.nfts
+                : base.v3.nfts,
+            realEstateProperties:
+              Array.isArray(parsed.v3?.realEstateProperties) &&
+              !parsed.v3.realEstateProperties.some((r: any) => String(r.imageUrl || "").includes("unsplash.com"))
+                ? parsed.v3.realEstateProperties
+                : base.v3.realEstateProperties,
+            goldVault: { ...base.v3.goldVault, ...(parsed.v3?.goldVault || {}) },
+            piScore: { ...base.v3.piScore, ...(parsed.v3?.piScore || {}) },
+            metaverse: { ...base.v3.metaverse, ...(parsed.v3?.metaverse || {}) },
+            ipoState: { ...base.v3.ipoState, ...(parsed.v3?.ipoState || {}) },
+            charity2Pool: { ...base.v3.charity2Pool, ...(parsed.v3?.charity2Pool || {}) },
+            gameState: { ...base.v3.gameState, ...(parsed.v3?.gameState || {}) },
+            proMembership: { ...base.v3.proMembership, ...(parsed.v3?.proMembership || {}) },
+            referralStats: { ...base.v3.referralStats, ...(parsed.v3?.referralStats || {}) },
+            preferencesV10: { ...base.v3.preferencesV10, ...(parsed.v3?.preferencesV10 || {}) },
+          },
         }
       } else {
         this.persist()
@@ -2457,7 +2471,7 @@ class BankingStoreManager {
           {
             id: `ff_${Date.now().toString(36)}`,
             message: `Revoked session token for device ${deviceId}`,
-            timestamp: "Just now",
+            timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }),
             severity: "blocked",
           },
           ...this.state.shieldSecurity.fraudFeed,
@@ -2483,7 +2497,7 @@ class BankingStoreManager {
           {
             id: `ff_${Date.now().toString(36)}`,
             message: "EMERGENCY LOCKDOWN ACTIVATED: All cards frozen, vaults locked, transfers paused for 24h",
-            timestamp: "Just now",
+            timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }),
             severity: "blocked",
           },
           ...this.state.shieldSecurity.fraudFeed,
@@ -2801,6 +2815,1359 @@ class BankingStoreManager {
       "emergency_platform_controls",
       `Paused=${this.state.platformControls.paymentsPaused}, Maintenance=${this.state.platformControls.maintenanceMode} (${this.state.platformControls.pauseReason || "N/A"})`,
     )
+    this.persist()
+  }
+
+  // ==================== TEOS V3 - V10 ACTIONS ====================
+
+  private adjustPiBalance(deltaPi: number) {
+    const piWallet = this.state.wallets.find((w) => w.currency === "PI")
+    if (!piWallet) throw new Error("Pi Wallet not found.")
+    if (deltaPi < 0 && piWallet.availableBalance < Math.abs(deltaPi)) {
+      throw new Error(`Insufficient Pi balance (${Math.abs(deltaPi).toFixed(2)} π needed).`)
+    }
+    this.state = {
+      ...this.state,
+      wallets: this.state.wallets.map((w) =>
+        w.id === piWallet.id
+          ? {
+              ...w,
+              balance: Number((w.balance + deltaPi).toFixed(4)),
+              availableBalance: Number((w.availableBalance + deltaPi).toFixed(4)),
+              updatedAt: new Date(),
+            }
+          : w,
+      ),
+      v3: {
+        ...this.state.v3,
+        multiCoins: this.state.v3.multiCoins.map((c) =>
+          c.symbol === "PI" ? { ...c, balance: Number((c.balance + deltaPi).toFixed(4)) } : c,
+        ),
+      },
+    }
+  }
+
+  addXp(points: number): void {
+    this.ensureLoaded()
+    const nextXp = this.state.v3.preferencesV10.xp + points
+    const nextLevel = Math.min(10, Math.max(1, Math.floor(nextXp / 150) + 1))
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        preferencesV10: { ...this.state.v3.preferencesV10, xp: nextXp, level: nextLevel },
+      },
+    }
+    this.persist()
+  }
+
+  executeExchangeSwap(fromSymbol: string, toSymbol: string, fromAmount: number) {
+    this.ensureLoaded()
+    if (this.state.v3.preferencesV10.exchangePaused) throw new Error("Exchange swaps are temporarily paused by Founder.")
+    if (fromAmount <= 0) throw new Error("Enter a valid amount.")
+    const usdRate = this.state.v3.preferencesV10.piUsdRate || 20.5
+    const pricePerCoinUsd: Record<string, number> = {
+      PI: usdRate,
+      USDT: 1,
+      USD: 1,
+      EUR: 1.09,
+      BTC: 92250,
+      ETH: 3280,
+    }
+    const fromUsd = fromAmount * (pricePerCoinUsd[fromSymbol] || usdRate)
+    const feePct = this.state.v3.proMembership.isPro ? 0.0005 : 0.001
+    const feeUsd = fromUsd * feePct
+    const toAmount = Number(((fromUsd - feeUsd) / (pricePerCoinUsd[toSymbol] || 1)).toFixed(toSymbol === "BTC" || toSymbol === "ETH" ? 5 : 2))
+    const rate = Number(((pricePerCoinUsd[fromSymbol] || usdRate) / (pricePerCoinUsd[toSymbol] || 1)).toFixed(6))
+    const feePi = Number((feeUsd / usdRate).toFixed(4))
+
+    if (fromSymbol === "PI") {
+      this.adjustPiBalance(-fromAmount)
+    } else if (toSymbol === "PI") {
+      this.adjustPiBalance(toAmount)
+    }
+
+    const record = {
+      id: `sw_${Date.now().toString(36)}`,
+      fromSymbol,
+      toSymbol,
+      fromAmount,
+      toAmount,
+      rate,
+      feePi,
+      status: "Completed" as const,
+      createdAt: new Date().toISOString(),
+    }
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        exchangeSwaps: [record, ...this.state.v3.exchangeSwaps].slice(0, 12),
+      },
+    }
+    this.addXp(10)
+    this.appendAuditEntry("exchange", "pi_swap", `Swapped ${fromAmount} ${fromSymbol} -> ${toAmount} ${toSymbol}`)
+    this.persist()
+    return record
+  }
+
+  addToCart(productId: string, qty = 1): void {
+    this.ensureLoaded()
+    const existing = this.state.v3.shopCart.find((i) => i.productId === productId)
+    const nextCart = existing
+      ? this.state.v3.shopCart.map((i) => (i.productId === productId ? { ...i, qty: i.qty + qty } : i))
+      : [...this.state.v3.shopCart, { productId, qty }]
+    this.state = { ...this.state, v3: { ...this.state.v3, shopCart: nextCart } }
+    this.persist()
+  }
+
+  updateCartQty(productId: string, qty: number): void {
+    this.ensureLoaded()
+    const nextCart =
+      qty <= 0
+        ? this.state.v3.shopCart.filter((i) => i.productId !== productId)
+        : this.state.v3.shopCart.map((i) => (i.productId === productId ? { ...i, qty } : i))
+    this.state = { ...this.state, v3: { ...this.state.v3, shopCart: nextCart } }
+    this.persist()
+  }
+
+  checkoutShopCart() {
+    this.ensureLoaded()
+    if (this.state.v3.shopCart.length === 0) throw new Error("Your cart is empty.")
+    const items = this.state.v3.shopCart
+      .map((ci) => {
+        const prod = this.state.v3.shopProducts.find((p) => p.id === ci.productId)
+        return prod ? { productId: prod.id, name: prod.name, qty: ci.qty, pricePi: prod.pricePi } : null
+      })
+      .filter(Boolean) as Array<{ productId: string; name: string; qty: number; pricePi: number }>
+    const totalPi = items.reduce((s, i) => s + i.pricePi * i.qty, 0)
+    this.adjustPiBalance(-totalPi)
+    const order = {
+      id: `ORD-${Math.floor(10000 + Math.random() * 89999)}`,
+      trackingNumber: `TEOS-TRK-${Math.floor(100000 + Math.random() * 899999)}`,
+      items,
+      totalPi,
+      status: "Processing" as const,
+      createdAt: new Date().toISOString(),
+    }
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        shopCart: [],
+        shopOrders: [order, ...this.state.v3.shopOrders],
+      },
+    }
+    this.addXp(15)
+    this.appendAuditEntry("shop", "shop_order", `TEOS Shop Order ${order.id} (${totalPi} π)`)
+    this.persist()
+    return order
+  }
+
+  buyShopProductNow(productId: string) {
+    this.ensureLoaded()
+    const prod = this.state.v3.shopProducts.find((p) => p.id === productId)
+    if (!prod) throw new Error("Product not found.")
+    this.adjustPiBalance(-prod.pricePi)
+    const order = {
+      id: `ORD-${Math.floor(10000 + Math.random() * 89999)}`,
+      trackingNumber: `TEOS-TRK-${Math.floor(100000 + Math.random() * 899999)}`,
+      items: [{ productId: prod.id, name: prod.name, qty: 1, pricePi: prod.pricePi }],
+      totalPi: prod.pricePi,
+      status: "Processing" as const,
+      createdAt: new Date().toISOString(),
+    }
+    this.state = {
+      ...this.state,
+      v3: { ...this.state.v3, shopOrders: [order, ...this.state.v3.shopOrders] },
+    }
+    this.addXp(12)
+    this.persist()
+    return order
+  }
+
+  addMerchantShopProduct(name: string, pricePi: number, imageUrl: string) {
+    this.ensureLoaded()
+    const prod = {
+      id: `prod_${Date.now().toString(36)}`,
+      name: name.trim() || "Merchant Pi Item",
+      pricePi: Math.max(0.1, Number(pricePi) || 5),
+      rating: 4.9,
+      category: "Merchant Store",
+      imageUrl: imageUrl.trim() || "/images/shop-merchant-default.svg",
+      fallbackUrl: "/images/shop-merchant-default.svg",
+      merchant: this.state.businessSuite.merchantPiUsername || "@myshop",
+      stock: 50,
+    }
+    this.state = {
+      ...this.state,
+      v3: { ...this.state.v3, shopProducts: [prod, ...this.state.v3.shopProducts] },
+    }
+    this.persist()
+    return prod
+  }
+
+  bookTravel(type: "flight" | "hotel", title: string, routeOrCity: string, date: string, basePi: number, withInsurance: boolean) {
+    this.ensureLoaded()
+    const totalPi = basePi + (withInsurance ? 2 : 0)
+    this.adjustPiBalance(-totalPi)
+    const booking = {
+      id: `trv_${Date.now().toString(36)}`,
+      type,
+      title,
+      routeOrCity,
+      date,
+      totalPi,
+      withInsurance,
+      bookingRef: `TEOS-${Math.random().toString(36).slice(2, 7).toUpperCase()}`,
+      createdAt: new Date().toISOString(),
+    }
+    this.state = {
+      ...this.state,
+      v3: { ...this.state.v3, travelBookings: [booking, ...this.state.v3.travelBookings] },
+    }
+    this.addXp(15)
+    this.persist()
+    return booking
+  }
+
+  createStake(poolId: "flexible" | "lock90" | "lock365", amountPi: number) {
+    this.ensureLoaded()
+    const apyPct = poolId === "flexible" ? 6 : poolId === "lock90" ? 12 : 22
+    const poolName = poolId === "flexible" ? "Flexible Stake" : poolId === "lock90" ? "90-Day Lock Vault" : "365-Day Founder Lock"
+    const lockDays = poolId === "flexible" ? 0 : poolId === "lock90" ? 90 : 365
+    this.adjustPiBalance(-amountPi)
+    const stake = {
+      id: `stk_${Date.now().toString(36)}`,
+      poolId,
+      poolName,
+      apyPct,
+      amountPi,
+      estimatedAnnualPi: Number(((amountPi * apyPct) / 100).toFixed(2)),
+      startedAt: new Date().toISOString(),
+      unlockAt: new Date(Date.now() + lockDays * 86400000).toISOString(),
+      status: "active" as const,
+    }
+    this.state = {
+      ...this.state,
+      v3: { ...this.state.v3, stakingPositions: [stake, ...this.state.v3.stakingPositions] },
+    }
+    this.addXp(15)
+    this.persist()
+    return stake
+  }
+
+  unstakePosition(stakeId: string) {
+    this.ensureLoaded()
+    const target = this.state.v3.stakingPositions.find((s) => s.id === stakeId)
+    if (!target || target.status !== "active") return
+    this.adjustPiBalance(target.amountPi + 0.25)
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        stakingPositions: this.state.v3.stakingPositions.map((s) =>
+          s.id === stakeId ? { ...s, status: "unstaked" as const } : s,
+        ),
+      },
+    }
+    this.persist()
+  }
+
+  completeAcademyPathCourse(slug: string, rewardPi: number) {
+    this.ensureLoaded()
+    if (!this.state.v3.completedAcademySlugs.includes(slug)) {
+      this.adjustPiBalance(rewardPi)
+      this.state = {
+        ...this.state,
+        v3: {
+          ...this.state.v3,
+          completedAcademySlugs: [...this.state.v3.completedAcademySlugs, slug],
+        },
+      }
+      this.addXp(25)
+      this.persist()
+    }
+  }
+
+  updateKidControls(kidId: string, dailyLimitPi: number, blockShopSpending: boolean) {
+    this.ensureLoaded()
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        familyKids: this.state.v3.familyKids.map((k) =>
+          k.id === kidId ? { ...k, dailyLimitPi, blockShopSpending } : k,
+        ),
+      },
+    }
+    this.persist()
+  }
+
+  sendKidAllowance(kidId: string, amountPi: number) {
+    this.ensureLoaded()
+    this.adjustPiBalance(-amountPi)
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        familyKids: this.state.v3.familyKids.map((k) =>
+          k.id === kidId
+            ? {
+                ...k,
+                balancePi: Number((k.balancePi + amountPi).toFixed(2)),
+                transactions: [
+                  { id: `kt_${Date.now().toString(36)}`, label: "Parent Allowance Credit", amountPi, createdAt: new Date().toISOString() },
+                  ...k.transactions,
+                ],
+              }
+            : k,
+        ),
+      },
+    }
+    this.persist()
+  }
+
+  requestMorePiFromKid(kidId: string, item: string, amountPi: number) {
+    this.ensureLoaded()
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        familyKids: this.state.v3.familyKids.map((k) =>
+          k.id === kidId
+            ? {
+                ...k,
+                pendingRequests: [
+                  { id: `kreq_${Date.now().toString(36)}`, item, amountPi, status: "pending" as const },
+                  ...k.pendingRequests,
+                ],
+              }
+            : k,
+        ),
+      },
+    }
+    NotificationService.addNotification({
+      type: "transaction",
+      priority: "medium",
+      title: "Family Pi Request",
+      message: `Kid requested +${amountPi} Pi for ${item}`,
+      actionUrl: "/family",
+    })
+    this.persist()
+  }
+
+  decideKidRequest(kidId: string, requestId: string, approve: boolean) {
+    this.ensureLoaded()
+    const kid = this.state.v3.familyKids.find((k) => k.id === kidId)
+    const req = kid?.pendingRequests.find((r) => r.id === requestId)
+    if (approve && req && req.status === "pending") {
+      this.adjustPiBalance(-req.amountPi)
+    }
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        familyKids: this.state.v3.familyKids.map((k) =>
+          k.id === kidId
+            ? {
+                ...k,
+                balancePi: approve && req ? Number((k.balancePi + req.amountPi).toFixed(2)) : k.balancePi,
+                pendingRequests: k.pendingRequests.map((r) =>
+                  r.id === requestId ? { ...r, status: approve ? ("approved" as const) : ("declined" as const) } : r,
+                ),
+              }
+            : k,
+        ),
+      },
+    }
+    this.persist()
+  }
+
+  completeKidMission(kidId: string, missionId: string) {
+    this.ensureLoaded()
+    const kid = this.state.v3.familyKids.find((k) => k.id === kidId)
+    const mission = kid?.missions.find((m) => m.id === missionId)
+    if (!mission || mission.completed) return
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        familyKids: this.state.v3.familyKids.map((k) =>
+          k.id === kidId
+            ? {
+                ...k,
+                balancePi: Number((k.balancePi + mission.rewardPi).toFixed(2)),
+                missions: k.missions.map((m) => (m.id === missionId ? { ...m, completed: true } : m)),
+                transactions: [
+                  { id: `kt_${Date.now().toString(36)}`, label: `Mission Reward: ${mission.title}`, amountPi: mission.rewardPi, createdAt: new Date().toISOString() },
+                  ...k.transactions,
+                ],
+              }
+            : k,
+        ),
+      },
+    }
+    this.persist()
+  }
+
+  createSavingsGoal(title: string, targetPi: number, category = "Savings") {
+    this.ensureLoaded()
+    const goal = {
+      id: `goal_${Date.now().toString(36)}`,
+      title: title.trim() || "New Pi Goal",
+      targetPi: Math.max(1, targetPi),
+      savedPi: 0,
+      category,
+    }
+    this.state = {
+      ...this.state,
+      v3: { ...this.state.v3, savingsGoals: [...this.state.v3.savingsGoals, goal] },
+    }
+    this.persist()
+    return goal
+  }
+
+  contributeSavingsGoal(goalId: string, amountPi: number) {
+    this.ensureLoaded()
+    this.adjustPiBalance(-amountPi)
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        savingsGoals: this.state.v3.savingsGoals.map((g) =>
+          g.id === goalId ? { ...g, savedPi: Number((g.savedPi + amountPi).toFixed(2)) } : g,
+        ),
+      },
+    }
+    this.addXp(10)
+    this.persist()
+  }
+
+  editSavingsGoal(goalId: string, title: string, targetPi: number) {
+    this.ensureLoaded()
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        savingsGoals: this.state.v3.savingsGoals.map((g) =>
+          g.id === goalId ? { ...g, title: title.trim() || g.title, targetPi: Math.max(1, targetPi) } : g,
+        ),
+      },
+    }
+    this.persist()
+  }
+
+  takeLoanV5(tierName: string, amountPi: number, feePct: number, termDays: number) {
+    this.ensureLoaded()
+    const totalDuePi = Number((amountPi * (1 + feePct / 100)).toFixed(2))
+    this.adjustPiBalance(amountPi)
+    const loan = {
+      id: `ln_${Date.now().toString(36)}`,
+      tierName,
+      amountPi,
+      feePct,
+      termDays,
+      totalDuePi,
+      paidPi: 0,
+      status: "Active" as const,
+      createdAt: new Date().toISOString(),
+    }
+    this.state = {
+      ...this.state,
+      v3: { ...this.state.v3, activeLoans: [loan, ...this.state.v3.activeLoans] },
+    }
+    this.persist()
+    return loan
+  }
+
+  repayLoanV5(loanId: string, amountPi: number) {
+    this.ensureLoaded()
+    this.adjustPiBalance(-amountPi)
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        activeLoans: this.state.v3.activeLoans.map((l) => {
+          if (l.id !== loanId) return l
+          const nextPaid = Number((l.paidPi + amountPi).toFixed(2))
+          return { ...l, paidPi: nextPaid, status: nextPaid >= l.totalDuePi ? ("Repaid" as const) : ("Active" as const) }
+        }),
+      },
+    }
+    this.persist()
+  }
+
+  payBillV5(category: string, provider: string, accountNumber: string, amountPi: number) {
+    this.ensureLoaded()
+    const feePi = 0.5
+    this.adjustPiBalance(-(amountPi + feePi))
+    const receipt = {
+      id: `rcpt_${Date.now().toString(36)}`,
+      provider,
+      category,
+      accountNumber,
+      amountPi,
+      feePi,
+      receiptCode: `TEOS-BILL-${Math.floor(1000 + Math.random() * 8999)}`,
+      createdAt: new Date().toISOString(),
+    }
+    this.state = {
+      ...this.state,
+      v3: { ...this.state.v3, billReceipts: [receipt, ...this.state.v3.billReceipts] },
+    }
+    this.addXp(8)
+    this.persist()
+    return receipt
+  }
+
+  buyInsurancePolicy(productName: string, premiumPi: number, coverageSummary: string) {
+    this.ensureLoaded()
+    this.adjustPiBalance(-premiumPi)
+    const pol = {
+      id: `pol_${Date.now().toString(36)}`,
+      productName,
+      premiumPi,
+      coverageSummary,
+      expiryDate: new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10),
+      status: "Active" as const,
+    }
+    this.state = {
+      ...this.state,
+      v3: { ...this.state.v3, insurancePolicies: [pol, ...this.state.v3.insurancePolicies] },
+    }
+    this.addXp(10)
+    this.persist()
+    return pol
+  }
+
+  submitInsuranceClaim(policyId: string, description: string, photoName: string) {
+    this.ensureLoaded()
+    const pol = this.state.v3.insurancePolicies.find((p) => p.id === policyId)
+    const claim = {
+      id: `clm_${Date.now().toString(36)}`,
+      policyId,
+      policyName: pol?.productName || "TEOS Insurance",
+      description,
+      photoName: photoName || "evidence-photo.jpg",
+      status: "Pending Review" as const,
+      createdAt: new Date().toISOString(),
+    }
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        insuranceClaims: [claim, ...this.state.v3.insuranceClaims],
+        insurancePolicies: this.state.v3.insurancePolicies.map((p) =>
+          p.id === policyId ? { ...p, status: "Claim Under Review" as const } : p,
+        ),
+      },
+    }
+    this.persist()
+    return claim
+  }
+
+  resolveInsuranceClaim(claimId: string, status: "Approved" | "Rejected") {
+    this.ensureLoaded()
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        insuranceClaims: this.state.v3.insuranceClaims.map((c) => (c.id === claimId ? { ...c, status } : c)),
+      },
+    }
+    this.persist()
+  }
+
+  addMultiCoin(symbol: string, name: string, network: string) {
+    this.ensureLoaded()
+    const upper = symbol.trim().toUpperCase()
+    if (!upper || this.state.v3.multiCoins.some((c) => c.symbol === upper)) return
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        multiCoins: [
+          ...this.state.v3.multiCoins,
+          { symbol: upper, name: name.trim() || upper, balance: 0, priceInPi: 1, network: network || "Multi-Chain", address: `TEOS...${upper}88` },
+        ],
+      },
+    }
+    this.persist()
+  }
+
+  transferMultiCoin(symbol: string, amount: number, recipient: string) {
+    this.ensureLoaded()
+    const coin = this.state.v3.multiCoins.find((c) => c.symbol === symbol)
+    if (!coin || coin.balance < amount) throw new Error(`Insufficient ${symbol} balance.`)
+    if (symbol === "PI") {
+      this.adjustPiBalance(-amount)
+    } else {
+      this.state = {
+        ...this.state,
+        v3: {
+          ...this.state.v3,
+          multiCoins: this.state.v3.multiCoins.map((c) =>
+            c.symbol === symbol ? { ...c, balance: Number((c.balance - amount).toFixed(6)) } : c,
+          ),
+        },
+      }
+    }
+    this.appendAuditEntry("crypto_wallet", "coin_transfer", `Sent ${amount} ${symbol} to ${recipient}`)
+    this.persist()
+  }
+
+  createCommunityPost(content: string, hashtags: string[]) {
+    this.ensureLoaded()
+    const post = {
+      id: `post_${Date.now().toString(36)}`,
+      author: "Demo Pioneer",
+      handle: "@demo_user",
+      avatarSeed: "DP",
+      content: content.trim(),
+      hashtags,
+      likes: 1,
+      likedByMe: true,
+      comments: [],
+      createdAt: new Date().toISOString(),
+    }
+    this.state = {
+      ...this.state,
+      v3: { ...this.state.v3, communityPosts: [post, ...this.state.v3.communityPosts] },
+    }
+    this.addXp(5)
+    this.persist()
+    return post
+  }
+
+  toggleLikePost(postId: string) {
+    this.ensureLoaded()
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        communityPosts: this.state.v3.communityPosts.map((p) =>
+          p.id === postId
+            ? { ...p, likedByMe: !p.likedByMe, likes: p.likedByMe ? p.likes - 1 : p.likes + 1 }
+            : p,
+        ),
+      },
+    }
+    this.persist()
+  }
+
+  addPostComment(postId: string, text: string) {
+    this.ensureLoaded()
+    if (!text.trim()) return
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        communityPosts: this.state.v3.communityPosts.map((p) =>
+          p.id === postId
+            ? {
+                ...p,
+                comments: [
+                  ...p.comments,
+                  {
+                    id: `c_${Date.now()}`,
+                    author: "@demo_user",
+                    text: text.trim(),
+                    createdAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }),
+                  },
+                ],
+              }
+            : p,
+        ),
+      },
+    }
+    this.persist()
+  }
+
+  toggleFollowHandle(handle: string) {
+    this.ensureLoaded()
+    const exists = this.state.v3.followedHandles.includes(handle)
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        followedHandles: exists
+          ? this.state.v3.followedHandles.filter((h) => h !== handle)
+          : [...this.state.v3.followedHandles, handle],
+      },
+    }
+    this.persist()
+  }
+
+  registerTeosEvent(eventId: string) {
+    this.ensureLoaded()
+    const evt = this.state.v3.teosEvents.find((e) => e.id === eventId)
+    if (!evt || evt.registered) return
+    if (evt.pricePi > 0) this.adjustPiBalance(-evt.pricePi)
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        teosEvents: this.state.v3.teosEvents.map((e) =>
+          e.id === eventId
+            ? { ...e, registered: true, ticketQrCode: `TEOS-TKT-${Math.floor(10000 + Math.random() * 89999)}` }
+            : e,
+        ),
+      },
+    }
+    this.addXp(10)
+    this.persist()
+  }
+
+  submitSupportMessage(sender: string, subject: string, message: string) {
+    this.ensureLoaded()
+    const msg = {
+      id: `sup_${Date.now().toString(36)}`,
+      sender: sender || "@demo_user",
+      subject: subject.trim() || "Pioneer Support Inquiry",
+      message: message.trim(),
+      status: "Open" as const,
+      createdAt: new Date().toISOString(),
+    }
+    this.state = {
+      ...this.state,
+      v3: { ...this.state.v3, supportMessages: [msg, ...this.state.v3.supportMessages] },
+    }
+    this.persist()
+    return msg
+  }
+
+  resolveSupportMessage(id: string) {
+    this.ensureLoaded()
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        supportMessages: this.state.v3.supportMessages.map((m) => (m.id === id ? { ...m, status: "Resolved" as const } : m)),
+      },
+    }
+    this.persist()
+  }
+
+  buyNft(nftId: string) {
+    this.ensureLoaded()
+    const nft = this.state.v3.nfts.find((n) => n.id === nftId)
+    if (!nft || nft.owned) return
+    this.adjustPiBalance(-nft.pricePi)
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        nfts: this.state.v3.nfts.map((n) => (n.id === nftId ? { ...n, owned: true, listedForSale: false } : n)),
+      },
+    }
+    this.addXp(20)
+    this.persist()
+  }
+
+  toggleListNftForSale(nftId: string) {
+    this.ensureLoaded()
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        nfts: this.state.v3.nfts.map((n) => (n.id === nftId ? { ...n, listedForSale: !n.listedForSale } : n)),
+      },
+    }
+    this.persist()
+  }
+
+  recordGameClick() {
+    this.ensureLoaded()
+    const reward = 0.01
+    this.adjustPiBalance(reward)
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        gameState: {
+          ...this.state.v3.gameState,
+          clickCount: this.state.v3.gameState.clickCount + 1,
+          clickPiEarned: Number((this.state.v3.gameState.clickPiEarned + reward).toFixed(2)),
+        },
+      },
+    }
+    this.persist()
+  }
+
+  buyTycoonUnit() {
+    this.ensureLoaded()
+    this.adjustPiBalance(-5)
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        gameState: { ...this.state.v3.gameState, tycoonUnits: this.state.v3.gameState.tycoonUnits + 1 },
+      },
+    }
+    this.persist()
+  }
+
+  collectTycoonYield() {
+    this.ensureLoaded()
+    const yieldPi = Number((this.state.v3.gameState.tycoonUnits * 0.15).toFixed(2))
+    this.adjustPiBalance(yieldPi)
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        gameState: {
+          ...this.state.v3.gameState,
+          tycoonCollectedPi: Number((this.state.v3.gameState.tycoonCollectedPi + yieldPi).toFixed(2)),
+        },
+      },
+    }
+    this.persist()
+    return yieldPi
+  }
+
+  spinWheelReward(): { label: string; rewardPi: number } {
+    this.ensureLoaded()
+    const prizes = [
+      { label: "0.1 Pi Bonus", rewardPi: 0.1 },
+      { label: "0.5 Pi Bonus", rewardPi: 0.5 },
+      { label: "1 Pi Jackpot", rewardPi: 1 },
+      { label: "5 Pi Mega Spin", rewardPi: 5 },
+      { label: "Try Again (+0.05 Pi)", rewardPi: 0.05 },
+    ]
+    const won = prizes[Math.floor(Math.random() * prizes.length)]
+    this.adjustPiBalance(won.rewardPi)
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        gameState: { ...this.state.v3.gameState, lastSpinAt: new Date().toISOString(), lastSpinReward: won.label },
+      },
+    }
+    this.addXp(10)
+    this.persist()
+    return won
+  }
+
+  upgradeToPro() {
+    this.ensureLoaded()
+    this.adjustPiBalance(-10)
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        proMembership: {
+          isPro: true,
+          monthlyPricePi: 10,
+          renewDate: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10),
+        },
+      },
+    }
+    this.addXp(30)
+    this.persist()
+  }
+
+  tickMarketPrices() {
+    this.ensureLoaded()
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        stocks: this.state.v3.stocks.map((st) => {
+          const delta = Number(((Math.random() - 0.48) * 3.5).toFixed(2))
+          const nextPrice = Math.max(50, Number((st.pricePi + delta).toFixed(2)))
+          const nextChange = Number((st.changePct + (delta / st.pricePi) * 100).toFixed(2))
+          return { ...st, pricePi: nextPrice, changePct: nextChange, sparkline: [...st.sparkline.slice(1), nextPrice] }
+        }),
+      },
+    }
+    this.persist()
+  }
+
+  buyStock(symbol: string, amountPi: number) {
+    this.ensureLoaded()
+    const stock = this.state.v3.stocks.find((s) => s.symbol === symbol)
+    if (!stock) throw new Error("Stock not found.")
+    const feePi = 0.2
+    this.adjustPiBalance(-(amountPi + feePi))
+    const sharesBought = Number((amountPi / stock.pricePi).toFixed(4))
+    const existing = this.state.v3.stockHoldings.find((h) => h.symbol === symbol)
+    const nextHoldings = existing
+      ? this.state.v3.stockHoldings.map((h) =>
+          h.symbol === symbol ? { ...h, shares: Number((h.shares + sharesBought).toFixed(4)) } : h,
+        )
+      : [...this.state.v3.stockHoldings, { symbol, shares: sharesBought, avgBuyPi: stock.pricePi }]
+    this.state = { ...this.state, v3: { ...this.state.v3, stockHoldings: nextHoldings } }
+    this.addXp(10)
+    this.persist()
+  }
+
+  sellStock(symbol: string, shares: number) {
+    this.ensureLoaded()
+    const stock = this.state.v3.stocks.find((s) => s.symbol === symbol)
+    const holding = this.state.v3.stockHoldings.find((h) => h.symbol === symbol)
+    if (!stock || !holding || holding.shares < shares) throw new Error("Insufficient shares.")
+    const proceedPi = Number((shares * stock.pricePi - 0.2).toFixed(2))
+    this.adjustPiBalance(Math.max(0, proceedPi))
+    const rem = Number((holding.shares - shares).toFixed(4))
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        stockHoldings:
+          rem <= 0.0001
+            ? this.state.v3.stockHoldings.filter((h) => h.symbol !== symbol)
+            : this.state.v3.stockHoldings.map((h) => (h.symbol === symbol ? { ...h, shares: rem } : h)),
+      },
+    }
+    this.persist()
+  }
+
+  buyRealEstate(propertyId: string, mode: "full" | "fractional", tokens = 1) {
+    this.ensureLoaded()
+    const prop = this.state.v3.realEstateProperties.find((p) => p.id === propertyId)
+    if (!prop) throw new Error("Property not found.")
+    const cost = mode === "full" ? prop.fullPricePi : prop.fractionalTokenPi * tokens
+    this.adjustPiBalance(-cost)
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        realEstateProperties: this.state.v3.realEstateProperties.map((p) =>
+          p.id === propertyId
+            ? {
+                ...p,
+                ownedFull: mode === "full" ? true : p.ownedFull,
+                fractionalTokensOwned: mode === "fractional" ? p.fractionalTokensOwned + tokens : p.fractionalTokensOwned,
+              }
+            : p,
+        ),
+      },
+    }
+    this.addXp(20)
+    this.persist()
+  }
+
+  buyGoldGrams(grams: number) {
+    this.ensureLoaded()
+    const piCost = Number((grams * this.state.v3.goldVault.pricePerGramPi).toFixed(2))
+    this.adjustPiBalance(-piCost)
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        goldVault: {
+          ...this.state.v3.goldVault,
+          gramsOwned: Number((this.state.v3.goldVault.gramsOwned + grams).toFixed(2)),
+          history: [
+            { id: `gh_${Date.now().toString(36)}`, action: "Bought", grams, piValue: piCost, createdAt: new Date().toISOString() },
+            ...this.state.v3.goldVault.history,
+          ],
+        },
+      },
+    }
+    this.addXp(12)
+    this.persist()
+  }
+
+  sellGoldGrams(grams: number) {
+    this.ensureLoaded()
+    if (this.state.v3.goldVault.gramsOwned < grams) throw new Error("Insufficient gold grams in vault.")
+    const piCredit = Number((grams * this.state.v3.goldVault.pricePerGramPi).toFixed(2))
+    this.adjustPiBalance(piCredit)
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        goldVault: {
+          ...this.state.v3.goldVault,
+          gramsOwned: Number((this.state.v3.goldVault.gramsOwned - grams).toFixed(2)),
+          history: [
+            { id: `gh_${Date.now().toString(36)}`, action: "Sold", grams, piValue: piCredit, createdAt: new Date().toISOString() },
+            ...this.state.v3.goldVault.history,
+          ],
+        },
+      },
+    }
+    this.persist()
+  }
+
+  requestGoldDelivery(grams: number, address: string) {
+    this.ensureLoaded()
+    if (this.state.v3.goldVault.gramsOwned < grams) throw new Error("Insufficient gold grams in vault.")
+    this.adjustPiBalance(-5)
+    const del = {
+      id: `gdel_${Date.now().toString(36)}`,
+      grams,
+      address: address.trim(),
+      status: "Scheduled (7-day insured courier)",
+      createdAt: new Date().toISOString(),
+    }
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        goldVault: {
+          ...this.state.v3.goldVault,
+          gramsOwned: Number((this.state.v3.goldVault.gramsOwned - grams).toFixed(2)),
+          deliveries: [del, ...this.state.v3.goldVault.deliveries],
+          history: [
+            { id: `gh_${Date.now().toString(36)}`, action: "Delivery", grams, piValue: 5, createdAt: new Date().toISOString() },
+            ...this.state.v3.goldVault.history,
+          ],
+        },
+      },
+    }
+    this.persist()
+    return del
+  }
+
+  donateCharityBank(campaignId: string, amountPi: number) {
+    this.ensureLoaded()
+    this.adjustPiBalance(-amountPi)
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        charityBankCampaigns: this.state.v3.charityBankCampaigns.map((c) =>
+          c.id === campaignId
+            ? { ...c, raisedPi: Number((c.raisedPi + amountPi).toFixed(2)), helpedCount: c.helpedCount + Math.max(1, Math.round(amountPi * 2)) }
+            : c,
+        ),
+      },
+    }
+    this.addXp(15)
+    this.persist()
+  }
+
+  donateCharity2(targetId: string, amountPi = 1) {
+    this.ensureLoaded()
+    this.adjustPiBalance(-amountPi)
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        charity2Pool: {
+          totalRaisedPi: Number((this.state.v3.charity2Pool.totalRaisedPi + amountPi).toFixed(2)),
+          targets: this.state.v3.charity2Pool.targets.map((t) =>
+            t.id === targetId ? { ...t, raisedPi: Number((t.raisedPi + amountPi).toFixed(2)) } : t,
+          ),
+        },
+      },
+    }
+    this.addXp(10)
+    this.persist()
+  }
+
+  setMetaverseState(patch: Partial<V3ToV10State["metaverse"]>) {
+    this.ensureLoaded()
+    this.state = {
+      ...this.state,
+      v3: { ...this.state.v3, metaverse: { ...this.state.v3.metaverse, ...patch } },
+    }
+    this.persist()
+  }
+
+  activateTradingBot(botId: string, amountPi: number) {
+    this.ensureLoaded()
+    if (amountPi < 50) throw new Error("Minimum 50 Pi required to activate AI Trading Bot.")
+    this.adjustPiBalance(-amountPi)
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        aiTradingBots: this.state.v3.aiTradingBots.map((b) =>
+          b.id === botId ? { ...b, active: true, allocatedPi: b.allocatedPi + amountPi } : b,
+        ),
+      },
+    }
+    this.addXp(15)
+    this.persist()
+  }
+
+  stopAndWithdrawBot(botId: string) {
+    this.ensureLoaded()
+    const bot = this.state.v3.aiTradingBots.find((b) => b.id === botId)
+    if (!bot || !bot.active) return 0
+    const payout = Number((bot.allocatedPi + bot.earnedProfitPi).toFixed(4))
+    this.adjustPiBalance(payout)
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        aiTradingBots: this.state.v3.aiTradingBots.map((b) =>
+          b.id === botId ? { ...b, active: false, allocatedPi: 0, earnedProfitPi: 0 } : b,
+        ),
+      },
+    }
+    this.persist()
+    return payout
+  }
+
+  tickTradingBots() {
+    this.ensureLoaded()
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        aiTradingBots: this.state.v3.aiTradingBots.map((b) =>
+          b.active ? { ...b, earnedProfitPi: Number((b.earnedProfitPi + (b.allocatedPi * b.monthlyYieldPct) / 10000).toFixed(4)) } : b,
+        ),
+      },
+    }
+    this.persist()
+  }
+
+  toggleCopyTrader(traderId: string, amountPi = 50) {
+    this.ensureLoaded()
+    const target = this.state.v3.copyTraders.find((t) => t.id === traderId)
+    if (!target) return
+    if (target.copying) {
+      this.adjustPiBalance(target.allocatedPi + target.pnlPi)
+    } else {
+      this.adjustPiBalance(-amountPi)
+    }
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        copyTraders: this.state.v3.copyTraders.map((t) =>
+          t.id === traderId
+            ? {
+                ...t,
+                copying: !t.copying,
+                allocatedPi: t.copying ? 0 : amountPi,
+                pnlPi: t.copying ? 0 : Number((amountPi * 0.04).toFixed(2)),
+              }
+            : t,
+        ),
+      },
+    }
+    this.persist()
+  }
+
+  updateLoginHistoryStatus(entryId: string, status: "Verified" | "Blocked") {
+    this.ensureLoaded()
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        loginHistory: this.state.v3.loginHistory.map((e) => (e.id === entryId ? { ...e, status } : e)),
+      },
+    }
+    this.persist()
+  }
+
+  buyIpoTeosCoins(piAmount: number) {
+    this.ensureLoaded()
+    this.adjustPiBalance(-piAmount)
+    const coins = piAmount * this.state.v3.ipoState.teosPricePerPi
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        ipoState: {
+          ...this.state.v3.ipoState,
+          soldSupply: Math.min(this.state.v3.ipoState.totalSupply, this.state.v3.ipoState.soldSupply + coins),
+          userTeosCoins: this.state.v3.ipoState.userTeosCoins + coins,
+        },
+      },
+    }
+    this.addXp(20)
+    this.persist()
+    return coins
+  }
+
+  stakeTeosCoins(coins: number) {
+    this.ensureLoaded()
+    if (this.state.v3.ipoState.userTeosCoins < coins) throw new Error("Insufficient TEOS Coins.")
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        ipoState: {
+          ...this.state.v3.ipoState,
+          userTeosCoins: this.state.v3.ipoState.userTeosCoins - coins,
+          stakedTeosCoins: this.state.v3.ipoState.stakedTeosCoins + coins,
+        },
+      },
+    }
+    this.persist()
+  }
+
+  submitCentralBankInquiry(country: string, institutionName: string, contact: string) {
+    this.ensureLoaded()
+    const entry = {
+      id: `cb_${Date.now().toString(36)}`,
+      country,
+      institutionName,
+      contact,
+      createdAt: new Date().toISOString(),
+    }
+    this.state = {
+      ...this.state,
+      v3: { ...this.state.v3, centralBankInquiries: [entry, ...this.state.v3.centralBankInquiries] },
+    }
+    this.persist()
+    return entry
+  }
+
+  voteDaoProposal(proposalId: string, vote: "YES" | "NO") {
+    this.ensureLoaded()
+    if (this.state.v3.ipoState.userTeosCoins + this.state.v3.ipoState.stakedTeosCoins <= 0) {
+      throw new Error("Hold at least 1 TEOS Coin to vote on DAO proposals.")
+    }
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        daoProposals: this.state.v3.daoProposals.map((p) =>
+          p.id === proposalId
+            ? {
+                ...p,
+                yesVotes: vote === "YES" ? Math.min(99, p.yesVotes + 1) : p.yesVotes,
+                noVotes: vote === "NO" ? Math.min(99, p.noVotes + 1) : p.noVotes,
+                userVoted: vote,
+              }
+            : p,
+        ),
+      },
+    }
+    this.addXp(5)
+    this.persist()
+  }
+
+  createDaoProposal(title: string, description: string) {
+    this.ensureLoaded()
+    if (this.state.v3.ipoState.userTeosCoins < 10) throw new Error("Creating a DAO proposal requires 10 TEOS Coins.")
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        ipoState: { ...this.state.v3.ipoState, userTeosCoins: this.state.v3.ipoState.userTeosCoins - 10 },
+        daoProposals: [
+          { id: `dao_${Date.now().toString(36)}`, title, description, yesVotes: 1, noVotes: 0, status: "Active" },
+          ...this.state.v3.daoProposals,
+        ],
+      },
+    }
+    this.persist()
+  }
+
+  investLaunchpad(projectId: string, amountPi: number) {
+    this.ensureLoaded()
+    this.adjustPiBalance(-amountPi)
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        launchpadProjects: this.state.v3.launchpadProjects.map((p) =>
+          p.id === projectId
+            ? { ...p, raisedPi: p.raisedPi + amountPi, userInvestedPi: p.userInvestedPi + amountPi }
+            : p,
+        ),
+      },
+    }
+    this.addXp(15)
+    this.persist()
+  }
+
+  claimDailyReward(): number {
+    this.ensureLoaded()
+    const today = new Date().toISOString().slice(0, 10)
+    if (this.state.v3.preferencesV10.lastDailyRewardDate === today) return 0
+    this.adjustPiBalance(1)
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        preferencesV10: { ...this.state.v3.preferencesV10, lastDailyRewardDate: today },
+      },
+    }
+    this.addXp(10)
+    this.persist()
+    return 1
+  }
+
+  claimWelcomeBackBonus(): number {
+    this.ensureLoaded()
+    if (this.state.v3.preferencesV10.welcomeBackClaimed) return 0
+    this.adjustPiBalance(0.5)
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        preferencesV10: { ...this.state.v3.preferencesV10, welcomeBackClaimed: true },
+      },
+    }
+    this.persist()
+    return 0.5
+  }
+
+  updatePreferencesV10(patch: Partial<V3ToV10State["preferencesV10"]>) {
+    this.ensureLoaded()
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        preferencesV10: { ...this.state.v3.preferencesV10, ...patch },
+      },
+    }
+    this.persist()
+  }
+
+  addForeignRwaAsset(asset: { title: string; location: string; category: string; annualYieldPct: number; imageUrl: string }) {
+    this.ensureLoaded()
+    const nextAsset: RwaAsset = {
+      id: `rwa_${Date.now().toString(36)}`,
+      slug: asset.title.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+      title: asset.title,
+      location: asset.location,
+      category: asset.category,
+      totalTokens: 1000,
+      soldTokens: 120,
+      userTokensOwned: 0,
+      pricePerTokenPi: 1,
+      annualYieldPct: asset.annualYieldPct || 10.5,
+      imagePromptTag: "foreign-rwa",
+      imageUrl: asset.imageUrl || "/images/metaverse-bank-lobby.jpg",
+      fallbackUrl: "/images/metaverse-bank-lobby.jpg",
+      alt: asset.title,
+    }
+    this.state = {
+      ...this.state,
+      rwaAssets: [nextAsset, ...this.state.rwaAssets],
+    }
+    this.persist()
+    return nextAsset
+  }
+
+  airdropTeosCoins(coins: number) {
+    this.ensureLoaded()
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        ipoState: { ...this.state.v3.ipoState, userTeosCoins: this.state.v3.ipoState.userTeosCoins + coins },
+      },
+    }
+    this.persist()
+  }
+
+  toggleMerchantApproval(merchantId: string) {
+    this.ensureLoaded()
+    this.state = {
+      ...this.state,
+      v3: {
+        ...this.state.v3,
+        preferencesV10: {
+          ...this.state.v3.preferencesV10,
+          founderMerchants: this.state.v3.preferencesV10.founderMerchants.map((m) =>
+            m.id === merchantId ? { ...m, approved: !m.approved } : m,
+          ),
+        },
+      },
+    }
     this.persist()
   }
 }

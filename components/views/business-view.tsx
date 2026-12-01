@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation"
 import { useAuth } from "@/contexts/auth-context"
 import { AppShell } from "@/components/app-shell"
 import { bankingStore, useBankingStore, type BusinessInvoice } from "@/lib/banking-store"
+import { downloadBusinessInvoicePdf } from "@/lib/pdf-export"
 import { ConfettiCelebration, QrSvg } from "@/components/confetti-celebration"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -27,11 +28,14 @@ import {
   CheckCircle2,
   Sparkles,
   Plus,
+  ShoppingBag,
+  Wallet,
+  Download,
 } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 
 export function BusinessView() {
-  const { isAuthenticated, isLoading, user } = useAuth()
+  const { isAuthenticated, isLoading, isDemoMode, user } = useAuth()
   const router = useRouter()
   const { toast } = useToast()
   const state = useBankingStore()
@@ -57,6 +61,14 @@ export function BusinessView() {
   const [invDue, setInvDue] = useState("2026-12-20")
 
   const [showConfetti, setShowConfetti] = useState(false)
+  const [prodName, setProdName] = useState("")
+  const [prodPrice, setProdPrice] = useState("15")
+  const [prodImage, setProdImage] = useState("/images/shop-merchant-default.svg")
+  const [payoutHistory, setPayoutHistory] = useState([
+    { id: "po_1", amountPi: 100, destination: "@myshop Pi Wallet", timeLabel: "2h ago", status: "Completed" },
+    { id: "po_2", amountPi: 145, destination: "@myshop Pi Wallet", timeLabel: "2d ago", status: "Completed" },
+  ])
+  const [withdrawAmount, setWithdrawAmount] = useState("50")
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
@@ -175,9 +187,16 @@ export function BusinessView() {
           </Card>
           <Card>
             <CardContent className="pt-5">
-              <p className="text-xs text-muted-foreground">This Month</p>
-              <p className="text-2xl font-bold tabular-nums mt-1">{biz.monthSalesPi.toLocaleString()} π</p>
-              <p className="text-xs text-muted-foreground mt-1">+28.4% vs last month</p>
+              <p className="text-xs text-muted-foreground">Total Orders</p>
+              <p className="text-2xl font-bold tabular-nums mt-1">{128 + state.v3.shopOrders.length}</p>
+              <p className="text-xs text-emerald-600 mt-1">{biz.monthSalesPi.toLocaleString()} π this month</p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="pt-5">
+              <p className="text-xs text-muted-foreground">Total Customers</p>
+              <p className="text-2xl font-bold tabular-nums mt-1">{biz.customerCount.toLocaleString()}</p>
+              <p className="text-xs text-muted-foreground mt-1">Unique Pi Wallets</p>
             </CardContent>
           </Card>
           <Card>
@@ -185,13 +204,6 @@ export function BusinessView() {
               <p className="text-xs text-muted-foreground">Top Product</p>
               <p className="text-sm font-bold mt-2 line-clamp-1">{biz.topProduct}</p>
               <p className="text-xs text-muted-foreground mt-1">Verified Merchant SKU</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="pt-5">
-              <p className="text-xs text-muted-foreground">Customers</p>
-              <p className="text-2xl font-bold tabular-nums mt-1">{biz.customerCount.toLocaleString()}</p>
-              <p className="text-xs text-muted-foreground mt-1">Unique Pi Wallets</p>
             </CardContent>
           </Card>
         </div>
@@ -224,14 +236,22 @@ export function BusinessView() {
 
         {/* Core Merchant Tools Tabs */}
         <Tabs defaultValue="links">
-          <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4 h-auto p-1">
+          <TabsList className="grid w-full grid-cols-3 sm:grid-cols-6 h-auto p-1">
             <TabsTrigger value="links" className="py-2.5 text-xs">
               <Link2 className="w-3.5 h-3.5 mr-1.5" />
               Payment Links
             </TabsTrigger>
             <TabsTrigger value="qrstand" className="py-2.5 text-xs">
               <QrCode className="w-3.5 h-3.5 mr-1.5" />
-              QR Stand
+              Shop QR
+            </TabsTrigger>
+            <TabsTrigger value="products" className="py-2.5 text-xs">
+              <ShoppingBag className="w-3.5 h-3.5 mr-1.5" />
+              Products ({state.v3.shopProducts.length})
+            </TabsTrigger>
+            <TabsTrigger value="payouts" className="py-2.5 text-xs">
+              <Wallet className="w-3.5 h-3.5 mr-1.5" />
+              Payouts
             </TabsTrigger>
             <TabsTrigger value="payroll" className="py-2.5 text-xs">
               <Users className="w-3.5 h-3.5 mr-1.5" />
@@ -314,7 +334,7 @@ export function BusinessView() {
             </Card>
           </TabsContent>
 
-          {/* TAB 2: PRINTABLE QR STAND */}
+          {/* TAB 2: PRINTABLE & DOWNLOADABLE QR STAND */}
           <TabsContent value="qrstand" className="mt-4">
             <Card className="max-w-lg mx-auto border-2 border-[#593B8B]/40">
               <CardContent className="pt-8 pb-8 flex flex-col items-center text-center space-y-4">
@@ -323,14 +343,155 @@ export function BusinessView() {
                   <h3 className="text-xl font-bold">{biz.storeName}</h3>
                   <p className="text-sm text-muted-foreground font-mono">{biz.merchantPiUsername}</p>
                 </div>
-                <QrSvg value={`pi://pay/${biz.storeWalletAddress}?merchant=${biz.merchantPiUsername}`} size={220} />
-                <div className="rounded-lg bg-muted/50 px-3 py-2 text-[11px] font-mono break-all max-w-sm">
-                  {biz.storeWalletAddress}
+                <div id="merchant-qr-container" className="p-3 bg-white rounded-xl border">
+                  <QrSvg value={`https://teos.bank/pay/${biz.merchantPiUsername.replace(/^@/, "")}`} size={220} />
                 </div>
-                <Button onClick={() => typeof window !== "undefined" && window.print()} className="min-h-11 px-6">
-                  <Printer className="w-4 h-4 mr-2" />
-                  Print QR Stand
+                <div className="rounded-lg bg-muted/50 px-3 py-2 text-[11px] font-mono break-all max-w-sm">
+                  https://teos.bank/pay/{biz.merchantPiUsername}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="outline"
+                    className="min-h-11 px-5"
+                    onClick={() => {
+                      const svg = document.querySelector("#merchant-qr-container svg")
+                      if (!svg) return
+                      const blob = new Blob([svg.outerHTML], { type: "image/svg+xml" })
+                      const url = URL.createObjectURL(blob)
+                      const a = document.createElement("a")
+                      a.href = url
+                      a.download = `${biz.merchantPiUsername.replace(/^@/, "")}-teos-qr.svg`
+                      a.click()
+                      URL.revokeObjectURL(url)
+                      toast({ title: "Shop QR Downloaded", description: "Ready for counter display or social media." })
+                    }}
+                  >
+                    <Download className="w-4 h-4 mr-2" />
+                    Download QR
+                  </Button>
+                  <Button onClick={() => typeof window !== "undefined" && window.print()} className="min-h-11 px-6 bg-[#593B8B] text-white">
+                    <Printer className="w-4 h-4 mr-2" />
+                    Print QR Stand
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* TAB: PRODUCT MANAGER (SYNCS DIRECTLY WITH /shop) */}
+          <TabsContent value="products" className="mt-4 grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <Card className="lg:col-span-5">
+              <CardHeader>
+                <CardTitle className="text-base">Add Product to TEOS Shop</CardTitle>
+                <CardDescription>Items added here appear live in the TEOS Shop marketplace.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    const price = Number.parseFloat(prodPrice)
+                    if (!prodName.trim() || !Number.isFinite(price) || price <= 0) return
+                    const created = bankingStore.addMerchantShopProduct(prodName, price, prodImage)
+                    setProdName("")
+                    setShowConfetti(true)
+                    toast({ title: "Product Published to TEOS Shop!", description: `${created.name} (${created.pricePi} π)` })
+                  }}
+                  className="space-y-3"
+                >
+                  <div>
+                    <Label className="text-xs">Product Name</Label>
+                    <Input placeholder="e.g., Artisan Espresso Machine" value={prodName} onChange={(e) => setProdName(e.target.value)} required />
+                  </div>
+                  <div>
+                    <Label className="text-xs">Price in Pi (π)</Label>
+                    <Input type="number" step="0.1" min="0.1" value={prodPrice} onChange={(e) => setProdPrice(e.target.value)} required />
+                  </div>
+                  <div>
+                    <Label className="text-xs">Product Image URL</Label>
+                    <Input value={prodImage} onChange={(e) => setProdImage(e.target.value)} required />
+                  </div>
+                  <Button type="submit" className="w-full min-h-11 bg-[#593B8B] text-white">
+                    <Plus className="w-4 h-4 mr-1.5" />
+                    Publish to TEOS Shop
+                  </Button>
+                </form>
+              </CardContent>
+            </Card>
+
+            <Card className="lg:col-span-7">
+              <CardHeader>
+                <CardTitle className="text-base">Live TEOS Shop Catalog ({state.v3.shopProducts.length})</CardTitle>
+              </CardHeader>
+              <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[420px] overflow-y-auto">
+                {state.v3.shopProducts.map((p) => (
+                  <div key={p.id} className="rounded-lg border p-3 flex items-center gap-3">
+                    <img
+                      src={p.imageUrl}
+                      alt={p.name}
+                      referrerPolicy="no-referrer"
+                      className="w-14 h-14 rounded-lg object-cover shrink-0 bg-muted"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-semibold truncate">{p.name}</p>
+                      <p className="text-xs font-bold text-[#593B8B] dark:text-[#c4a7f7]">{p.pricePi} π</p>
+                      <p className="text-[11px] text-muted-foreground">{p.merchant}</p>
+                    </div>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* TAB: MERCHANT PAYOUTS */}
+          <TabsContent value="payouts" className="mt-4 grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <Card className="lg:col-span-5">
+              <CardHeader>
+                <CardTitle className="text-base">Withdraw Merchant Settlement</CardTitle>
+                <CardDescription>Instant 0% fee withdrawal to your Mainnet Pi Wallet</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div>
+                  <Label className="text-xs">Amount to Withdraw (Pi)</Label>
+                  <Input type="number" min="1" step="1" value={withdrawAmount} onChange={(e) => setWithdrawAmount(e.target.value)} />
+                </div>
+                <Button
+                  className="w-full min-h-11 bg-emerald-600 hover:bg-emerald-700 text-white"
+                  onClick={() => {
+                    const amt = Number.parseFloat(withdrawAmount) || 50
+                    setPayoutHistory((prev) => [
+                      {
+                        id: `po_${Date.now()}`,
+                        amountPi: amt,
+                        destination: `${biz.merchantPiUsername} Pi Wallet`,
+                        timeLabel: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }),
+                        status: "Completed",
+                      },
+                      ...prev,
+                    ])
+                    setShowConfetti(true)
+                    toast({ title: "Payout Sent to Pi Wallet", description: `${amt} π settled to ${biz.merchantPiUsername}` })
+                  }}
+                >
+                  <Wallet className="w-4 h-4 mr-2" />
+                  Withdraw to Pi Wallet
                 </Button>
+              </CardContent>
+            </Card>
+
+            <Card className="lg:col-span-7">
+              <CardHeader>
+                <CardTitle className="text-base">Recent Payout History</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2.5">
+                {payoutHistory.map((po) => (
+                  <div key={po.id} className="rounded-lg border p-3 text-xs flex items-center justify-between">
+                    <div>
+                      <p className="font-semibold text-sm">{po.amountPi} π withdrawn {po.timeLabel}</p>
+                      <p className="text-muted-foreground">{po.destination}</p>
+                    </div>
+                    <Badge className="bg-emerald-600 text-white">{po.status}</Badge>
+                  </div>
+                ))}
               </CardContent>
             </Card>
           </TabsContent>
@@ -501,6 +662,25 @@ export function BusinessView() {
                           Mark Paid
                         </Button>
                       )}
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-8 text-xs"
+                        onClick={() => {
+                          downloadBusinessInvoicePdf({
+                            invoiceNumber: inv.invoiceNumber,
+                            merchantHandle: biz.merchantPiUsername.replace(/^@/, ""),
+                            customerHandle: inv.clientPiUsername,
+                            description: inv.description,
+                            amountPi: inv.amountPi,
+                            isDemoMode,
+                          })
+                          toast({ title: `PDF Invoice ${inv.invoiceNumber} Downloaded` })
+                        }}
+                      >
+                        <Download className="w-3.5 h-3.5 mr-1" />
+                        PDF
+                      </Button>
                       <Button
                         size="sm"
                         variant="ghost"

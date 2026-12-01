@@ -1,5 +1,5 @@
-export type RemitCountryCode = "ID" | "EG" | "NG" | "PH" | "VN"
-export type RemitLocalCurrency = "IDR" | "EGP" | "NGN" | "PHP" | "VND"
+export type RemitCountryCode = "ID" | "EG" | "NG" | "PH" | "VN" | "AE" | "US"
+export type RemitLocalCurrency = "IDR" | "EGP" | "NGN" | "PHP" | "VND" | "AED" | "USD"
 
 export interface SmartVaultItem {
   id: string
@@ -35,7 +35,7 @@ export interface AutoSaveGoal {
 export interface GlobalRemittanceRecord {
   id: string
   txId: string
-  country: "Indonesia" | "Egypt" | "Nigeria" | "Philippines" | "Vietnam"
+  country: "Indonesia" | "Egypt" | "Nigeria" | "Philippines" | "Vietnam" | "UAE" | "USA"
   localCurrency: RemitLocalCurrency
   receiver: string
   amountPi: number
@@ -207,6 +207,8 @@ export const REMITTANCE_CORRIDORS: Array<{
 }> = [
   { country: "Indonesia", currency: "IDR", defaultRate: 314159, pairKey: "PI/IDR", flagLabel: "ID" },
   { country: "Egypt", currency: "EGP", defaultRate: 1545, pairKey: "PI/EGP", flagLabel: "EG" },
+  { country: "UAE", currency: "AED", defaultRate: 75.28, pairKey: "PI/AED", flagLabel: "AE" },
+  { country: "USA", currency: "USD", defaultRate: 20.5, pairKey: "PI/USD", flagLabel: "US" },
   { country: "Nigeria", currency: "NGN", defaultRate: 78500, pairKey: "PI/NGN", flagLabel: "NG" },
   { country: "Philippines", currency: "PHP", defaultRate: 2890, pairKey: "PI/PHP", flagLabel: "PH" },
   { country: "Vietnam", currency: "VND", defaultRate: 1265000, pairKey: "PI/VND", flagLabel: "VN" },
@@ -421,7 +423,7 @@ export function createV2InitialState() {
         category: "Education",
         amountPi: 2.8,
         amountIdr: 879645,
-        location: "Kuningan, West Java, ID",
+        location: "Cairo University District, EG",
         createdAt: new Date(now - 86400000 * 2).toISOString(),
       },
       {
@@ -448,13 +450,13 @@ export function createV2InitialState() {
           id: "dev_01",
           name: "Pi Browser · iPhone 16 Pro",
           location: "Cairo, Egypt",
-          lastLogin: "Just now",
+          lastLogin: "Active Demo Session",
           current: true,
         },
         {
           id: "dev_02",
           name: "TEOS Web Console · MacBook Air",
-          location: "Jakarta, Indonesia",
+          location: "Dubai, UAE",
           lastLogin: "2 hours ago",
           current: false,
         },
@@ -489,22 +491,22 @@ export function createV2InitialState() {
     } as ShieldSecurityState,
 
     businessSuite: {
-      storeName: "Luragung Nusantara Pi Mart",
-      merchantPiUsername: "@luragung_mart",
+      storeName: "TEOS Global Pi Mart",
+      merchantPiUsername: "@myshop",
       storeWalletAddress: "GDIW2DXDR3DU4CYTRHDS3WYDGHMUQZG7E5FJWWW6XSADOC5VHMYRYD6F",
       createdAt: new Date(now - 20 * 86400000).toISOString(),
-      todaySalesPi: 148.5,
+      todaySalesPi: 245.0,
       monthSalesPi: 3420.75,
-      topProduct: "Organic Java Rice 5kg Pack",
-      customerCount: 412,
+      topProduct: "Coffee Beans 1kg Reserve",
+      customerCount: 89,
       paymentLinks: [
         {
           id: "plink_01",
           code: "teos88x1",
-          title: "Organic Rice Bundle (5kg)",
-          amountPi: 3.5,
-          url: "https://teos.bank/pay/teos88x1",
-          paidCount: 28,
+          title: "TEOS Merchant Checkout",
+          amountPi: 5,
+          url: "https://teos.bank/pay/@myshop",
+          paidCount: 128,
           createdAt: new Date(now - 86400000 * 5).toISOString(),
         },
       ],
@@ -557,7 +559,7 @@ export function createV2InitialState() {
             { piUsername: "@teos_pioneer", sharePi: 5, paid: true },
             { piUsername: "@cairo_pioneer", sharePi: 5, paid: true },
             { piUsername: "@nadia_pi", sharePi: 5, paid: false },
-            { piUsername: "@budi_luragung", sharePi: 5, paid: false },
+            { piUsername: "@ahmad_pi", sharePi: 5, paid: false },
           ],
           createdAt: new Date(now - 3600000 * 6).toISOString(),
         },
@@ -569,11 +571,11 @@ export function createV2InitialState() {
           memberCount: 10,
           monthlyContributionPi: 10,
           currentRound: 4,
-          nextWinner: "@budi_luragung",
+          nextWinner: "@ahmad_pi",
           nextDrawAt: new Date(now + 6 * 86400000 + 4 * 3600000).toISOString(),
           members: [
             "@teos_pioneer",
-            "@budi_luragung",
+            "@ahmad_pi",
             "@cairo_pioneer",
             "@nadia_pi",
             "@jakarta_whale",

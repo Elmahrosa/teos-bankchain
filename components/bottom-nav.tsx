@@ -1,6 +1,6 @@
 "use client"
 
-import { Home, Wallet, HeartHandshake, User, LayoutDashboard, ShieldAlert, Sprout, BarChart3, Settings } from "lucide-react"
+import { Home, Wallet, Sprout, ShoppingBag, User, LayoutDashboard, ShieldAlert, Settings } from "lucide-react"
 import { usePathname, useRouter } from "next/navigation"
 import { useAuth } from "@/contexts/auth-context"
 
@@ -11,37 +11,21 @@ export function BottomNav({ founderMode = false }: { founderMode?: boolean }) {
 
   const effectiveFounder = founderMode || pathname?.startsWith("/founder-dashboard") || user?.role === "founder"
 
-  const getNavItems = () => {
-    if (effectiveFounder || user?.role === "bank_admin") {
-      return [
+  const navItems = effectiveFounder
+    ? [
         { icon: LayoutDashboard, label: "Founder", path: "/founder-dashboard" },
         { icon: ShieldAlert, label: "Shield", path: "/security" },
-        { icon: Wallet, label: "Wallet", path: "/wallets" },
+        { icon: Wallet, label: "Wallet", path: "/wallet" },
         { icon: Sprout, label: "RWA", path: "/rwa" },
         { icon: Settings, label: "Profile", path: "/settings" },
       ]
-    }
-
-    if (user?.role === "compliance_officer" || user?.role === "operations") {
-      return [
-        { icon: ShieldAlert, label: "Compliance", path: "/dashboard" },
-        { icon: Wallet, label: "Wallet", path: "/wallets" },
-        { icon: BarChart3, label: "Ledger", path: "/transactions" },
-        { icon: HeartHandshake, label: "Impact", path: "/impact" },
-        { icon: Settings, label: "Profile", path: "/settings" },
+    : [
+        { icon: Home, label: "Home", path: "/client-dashboard" },
+        { icon: Wallet, label: "Wallet", path: "/wallet" },
+        { icon: Sprout, label: "RWA", path: "/rwa" },
+        { icon: ShoppingBag, label: "Shop", path: "/shop" },
+        { icon: User, label: "Profile", path: "/settings" },
       ]
-    }
-
-    return [
-      { icon: Home, label: "Home", path: "/client-dashboard" },
-      { icon: Wallet, label: "Wallet", path: "/wallets" },
-      { icon: Sprout, label: "RWA", path: "/rwa" },
-      { icon: HeartHandshake, label: "Impact", path: "/impact" },
-      { icon: User, label: "Profile", path: "/settings" },
-    ]
-  }
-
-  const navItems = getNavItems()
 
   return (
     <nav className="fixed bottom-0 left-0 right-0 bg-card/95 backdrop-blur border-t border-border z-30 lg:hidden">
