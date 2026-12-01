@@ -91,9 +91,10 @@ export function LandingView() {
 
   const piUsd = market?.pi?.price ?? market?.piUsd ?? null
   const piChange = market?.pi?.change24hPct ?? market?.piChange24hPct ?? null
-  const piSource = market?.pi?.source || market?.piSource || "CoinGecko"
+  const piSource = market?.pi?.source || market?.piSource || "Offline"
   const paxgGramUsd = market?.paxg?.pricePerGram ?? market?.goldUsdPerGram ?? null
-  const paxgSource = market?.paxg?.source || market?.goldSource || "CoinGecko"
+  const paxgSource = market?.paxg?.source || market?.goldSource || "Offline"
+  const marketMode = market?.mode || (piUsd !== null ? "Server" : "Offline")
   const btcQuote = market?.crypto?.find((c) => c.symbol === "BTC")
   const aaplQuote = market?.stocks?.find((s) => s.symbol === "AAPL")
   const realUsers = telemetry?.realUserCount ?? 0
@@ -125,13 +126,13 @@ export function LandingView() {
                 "Loading..."
               ) : (
                 <>
-                  <span>Offline - Tap to Retry</span>
+                  <span>Unavailable -</span>
                   <button
                     type="button"
                     onClick={retryMarket}
                     className="underline text-white hover:text-amber-300 font-semibold min-h-8 px-1"
                   >
-                    Retry
+                    [Retry]
                   </button>
                 </>
               )}{" "}
@@ -147,7 +148,7 @@ export function LandingView() {
                 ? `$${paxgGramUsd.toFixed(2)}/g`
                 : marketLoading
                   ? "Loading..."
-                  : "Offline - Tap to Retry"}
+                  : "Unavailable"}
             </span>
             <span>
               AAPL:{" "}
@@ -173,7 +174,9 @@ export function LandingView() {
               </Badge>
             )}
             <Badge className="bg-emerald-600/30 text-emerald-300 border-emerald-400/40 text-[10px]">
-              Source: {piSource} | Updated: {lastUpdatedTime || "--:--:--"}
+              {isOffline
+                ? "Source: Offline"
+                : `Source: ${piSource} | Updated: ${lastUpdatedTime || "--:--:--"} | Mode: ${marketMode}`}
             </Badge>
           </div>
         </div>
@@ -379,7 +382,7 @@ export function LandingView() {
                     </div>
                   </div>
                   <CardDescription className="text-slate-200 text-xs">
-                    Server Route: /api/market/prices · {market?.status || (marketLoading ? "LOADING" : "OFFLINE")}
+                    Dual Mode: {marketMode} · {market?.status || (marketLoading ? "LOADING" : "OFFLINE")}
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
@@ -420,20 +423,25 @@ export function LandingView() {
                           )}
                         </p>
                         <p className="text-[11px] text-slate-300">
-                          Source: {piSource} | Updated: {lastUpdatedTime || "--:--:--"}
+                          Source: {piSource} | Updated: {lastUpdatedTime || "--:--:--"} | Mode: {marketMode}
                         </p>
                       </>
                     ) : (
                       <div className="space-y-2.5">
-                        <p className="text-lg font-bold text-rose-300">Offline - Tap to Retry</p>
-                        <Button
-                          type="button"
-                          onClick={retryMarket}
-                          className="min-h-12 bg-amber-400 hover:bg-amber-500 text-[#0B1A3A] font-bold"
-                        >
-                          <RefreshCw className="w-4 h-4 mr-2" />
-                          Retry
-                        </Button>
+                        <div className="flex items-center justify-between gap-2">
+                          <div>
+                            <p className="text-lg font-bold text-rose-300">Unavailable</p>
+                            <p className="text-[11px] text-slate-300">Source: Offline</p>
+                          </div>
+                          <Button
+                            type="button"
+                            onClick={retryMarket}
+                            className="min-h-12 bg-amber-400 hover:bg-amber-500 text-[#0B1A3A] font-bold"
+                          >
+                            <RefreshCw className="w-4 h-4 mr-2" />
+                            Retry
+                          </Button>
+                        </div>
                       </div>
                     )}
                   </div>
@@ -479,19 +487,22 @@ export function LandingView() {
                             ${paxgGramUsd.toFixed(2)}/g
                           </p>
                           <p className="text-[10px] text-slate-300 mt-0.5 truncate">
-                            Source: {paxgSource} | Updated: {lastUpdatedTime || "--:--:--"}
+                            Source: {paxgSource} | Updated: {lastUpdatedTime || "--:--:--"} | Mode: {marketMode}
                           </p>
                         </>
                       ) : marketLoading ? (
                         <p className="text-xs text-slate-200 mt-1">Loading...</p>
                       ) : (
-                        <button
-                          type="button"
-                          onClick={retryMarket}
-                          className="text-xs font-semibold text-rose-300 underline mt-1 text-left"
-                        >
-                          Offline - Tap to Retry
-                        </button>
+                        <div className="mt-1 space-y-0.5">
+                          <button
+                            type="button"
+                            onClick={retryMarket}
+                            className="text-xs font-semibold text-rose-300 underline block text-left"
+                          >
+                            Unavailable - [Retry]
+                          </button>
+                          <p className="text-[10px] text-slate-400">Source: Offline</p>
+                        </div>
                       )}
                     </div>
                   </div>

@@ -35,6 +35,7 @@ export interface MarketPricesPayload {
   eth: AssetPriceQuote
   usdt: AssetPriceQuote
   status: "LIVE" | "CACHED" | "OFFLINE"
+  mode?: "Server" | "Client Fallback" | "Offline"
   cacheAgeSeconds: number
   latencyMs: number
   updatedAt: string
@@ -114,12 +115,16 @@ async function fetchProviderJson(
 
 export async function getMarketPricesSnapshot(forceRefresh = false): Promise<MarketPricesPayload> {
   const now = Date.now()
+  if (forceRefresh) {
+    g.__teosMarketPricesCache = null
+  }
   const cached = g.__teosMarketPricesCache
-  if (!forceRefresh && cached && now - cached.fetchedAtMs < CACHE_TTL_MS) {
+  if (!forceRefresh && cached && cached.payload.pi.price !== null && now - cached.fetchedAtMs < CACHE_TTL_MS) {
     const ageSec = Math.max(0, Math.round((now - cached.fetchedAtMs) / 1000))
     return {
       ...cached.payload,
       status: "CACHED",
+      mode: "Server",
       cacheAgeSeconds: ageSec,
       latencyMs: 0,
     }
@@ -137,7 +142,7 @@ export async function getMarketPricesSnapshot(forceRefresh = false): Promise<Mar
   // 1. CoinGecko primary (Pi + PAXG + BTC + ETH + USDT + extra coins)
   const cgIds = "pi-network,pax-gold,bitcoin,ethereum,tether,solana,ripple,the-open-network"
   const cgUrl = `https://api.coingecko.com/api/v3/simple/price?ids=${cgIds}&vs_currencies=usd&include_24hr_change=true`
-  const cgRes = await fetchProviderJson("CoinGecko", cgUrl, cgHeaders, 4500)
+  const cgRes = await fetchProviderJson("CoinGecko", cgUrl, cgHeaders, 3000)
   attempts.push(cgRes.attempt)
   const cgData = cgRes.data as Record<string, { usd?: number; usd_24h_change?: number }> | null
 
@@ -157,7 +162,7 @@ export async function getMarketPricesSnapshot(forceRefresh = false): Promise<Mar
       "OKX Public",
       "https://www.okx.com/api/v5/market/ticker?instId=PI-USDT",
       {},
-      4500,
+      2200,
     )
     attempts.push(okxRes.attempt)
     const row = okxRes.data?.code === "0" ? okxRes.data?.data?.[0] : null
@@ -166,7 +171,7 @@ export async function getMarketPricesSnapshot(forceRefresh = false): Promise<Mar
     if (Number.isFinite(last) && last > 0) {
       piPrice = last
       piChg = Number.isFinite(open) && open > 0 ? Number((((last - open) / open) * 100).toFixed(2)) : null
-      piSource = "OKX Public"
+      piSource = "OKX"
     }
   }
 
@@ -176,7 +181,7 @@ export async function getMarketPricesSnapshot(forceRefresh = false): Promise<Mar
       "Gate.io Public",
       "https://api.gateio.ws/api/v4/spot/tickers?currency_pair=PI_USDT",
       {},
-      4500,
+      2200,
     )
     attempts.push(gateRes.attempt)
     const row = Array.isArray(gateRes.data) ? gateRes.data[0] : null
@@ -205,7 +210,7 @@ export async function getMarketPricesSnapshot(forceRefresh = false): Promise<Mar
       "CoinGecko PAXG Retry",
       "https://api.coingecko.com/api/v3/simple/price?ids=pax-gold&vs_currencies=usd&include_24hr_change=true",
       cgHeaders,
-      4500,
+      2200,
     )
     attempts.push(cgPaxgRes.attempt)
     const pData = cgPaxgRes.data?.["pax-gold"]
@@ -290,7 +295,7 @@ export async function getMarketPricesSnapshot(forceRefresh = false): Promise<Mar
     )
   }
 
-  // Optional Yahoo Finance stocks (2.5s timeout so it never stalls Pi/Gold/Crypto)
+  // Optional Yahoo Finance stocks (1.5s timeout so it never stalls /api/market/prices)
   const stockSymbols = [
     { symbol: "AAPL", name: "Apple Inc." },
     { symbol: "TSLA", name: "Tesla Inc." },
@@ -305,7 +310,7 @@ export async function getMarketPricesSnapshot(forceRefresh = false): Promise<Mar
         `Yahoo-${st.symbol}`,
         `https://query1.finance.yahoo.com/v8/finance/chart/${st.symbol}?interval=1d&range=2d`,
         {},
-        2500,
+        1500,
       )
       const meta = yRes.data?.chart?.result?.[0]?.meta
       const price = typeof meta?.regularMarketPrice === "number" ? meta.regularMarketPrice : null
@@ -374,7 +379,7 @@ export async function getMarketPricesSnapshot(forceRefresh = false): Promise<Mar
     toLiveAsset("TON", "Toncoin", ton),
   ]
 
-  const isLive = piPrice !== null || paxgPrice !== null || btc.price !== null
+  const isLive = piPrice !== null
   const status: "LIVE" | "CACHED" | "OFFLINE" = isLive ? "LIVE" : "OFFLINE"
   const latencyMs = Date.now() - totalStart
 
@@ -385,6 +390,7 @@ export async function getMarketPricesSnapshot(forceRefresh = false): Promise<Mar
     eth,
     usdt,
     status,
+    mode: isLive ? "Server" : "Offline",
     cacheAgeSeconds: 0,
     latencyMs,
     updatedAt,
@@ -406,6 +412,7 @@ export async function getMarketPricesSnapshot(forceRefresh = false): Promise<Mar
     ...(status === "OFFLINE" ? { error: "Offline - Tap to Retry" } : {}),
   }
 
+  // NEVER cache failed responses; ONLY cache successful responses with a live Pi price for 30s
   if (isLive && piPrice !== null) {
     g.__teosMarketPricesCache = {
       payload,

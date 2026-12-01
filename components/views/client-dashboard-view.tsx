@@ -593,7 +593,7 @@ export function ClientDashboardView() {
                           ? `Live Value: $${realUsdValue.toLocaleString(undefined, { maximumFractionDigits: 2 })} USD`
                           : marketLoading
                             ? "Loading live Pi price..."
-                            : "Offline - Tap to Retry"}
+                            : "Unavailable - Retry"}
                       </p>
                       <div className="flex flex-wrap items-center gap-2 text-[11px]">
                         <span>
@@ -604,7 +604,7 @@ export function ClientDashboardView() {
                               ? `$${market.piUsd.toFixed(4)} USD`
                               : marketLoading
                                 ? "Loading..."
-                                : "Offline - Tap to Retry"}
+                                : "Unavailable"}
                         </span>
                         <span>·</span>
                         <span>
@@ -613,10 +613,14 @@ export function ClientDashboardView() {
                             ? `$${market.paxg.pricePerGram.toFixed(2)}/g`
                             : market?.goldUsdPerGram != null
                               ? `$${market.goldUsdPerGram}/g`
-                              : "Offline - Tap to Retry"}
+                              : marketLoading
+                                ? "Loading..."
+                                : "Unavailable"}
                         </span>
                         <span>·</span>
-                        <span>Source: {market?.pi?.source || market?.piSource || "CoinGecko"}</span>
+                        <span>
+                          Source: {market?.pi?.price != null || market?.piUsd != null ? market?.pi?.source || market?.piSource || "CoinGecko" : "Offline"}
+                        </span>
                         {market?.updatedAt && (
                           <>
                             <span>|</span>
@@ -628,6 +632,10 @@ export function ClientDashboardView() {
                                 second: "2-digit",
                                 hour12: false,
                               })}
+                            </span>
+                            <span>|</span>
+                            <span>
+                              Mode: {market?.mode || (market?.pi?.price != null ? "Server" : "Offline")}
                             </span>
                           </>
                         )}

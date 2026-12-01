@@ -41,7 +41,7 @@ export function FounderDashboardView() {
   const router = useRouter()
   const { toast } = useToast()
   const state = useBankingStore()
-  const { telemetry } = useLiveMarket()
+  const { telemetry, retryMarket, marketDiagnostics } = useLiveMarket()
 
   const [cookieVerified, setCookieVerified] = useState<boolean | null>(null)
   const [language, setLanguage] = useState<"en" | "ar" | "id">("en")
@@ -58,10 +58,13 @@ export function FounderDashboardView() {
   const [verifyingActivities, setVerifyingActivities] = useState(false)
   const [verifyingMarketFeed, setVerifyingMarketFeed] = useState(false)
   const [marketFeedDebug, setMarketFeedDebug] = useState<{
+    mode: "Server" | "Client Fallback" | "Offline"
     httpStatus: number
     clientLatencyMs: number
     serverLatencyMs: number
     feedStatus: string
+    lastError: string | null
+    lastSuccessTime: string | null
     rawJson: string
     attempts: Array<{ provider: string; ok: boolean; httpStatus: number | null; latencyMs: number; error: string | null }>
     checkedAt: string
@@ -191,45 +194,42 @@ export function FounderDashboardView() {
 
   const handleVerifyMarketFeed = async () => {
     setVerifyingMarketFeed(true)
-    const start = Date.now()
     try {
-      const res = await fetch(`/api/market/prices?refresh=1&t=${Date.now()}`, { cache: "no-store" })
-      const clientLatencyMs = Date.now() - start
-      const rawText = await res.text()
-      let parsed: any = null
-      try {
-        parsed = JSON.parse(rawText)
-      } catch {
-        parsed = null
-      }
+      const diag = await retryMarket()
       setMarketFeedDebug({
-        httpStatus: res.status,
-        clientLatencyMs,
-        serverLatencyMs: Number(parsed?.latencyMs || 0),
-        feedStatus: String(parsed?.status || (res.ok ? "UNKNOWN" : "OFFLINE")),
-        rawJson: parsed ? JSON.stringify(parsed, null, 2) : rawText,
-        attempts: Array.isArray(parsed?.debug?.attempts) ? parsed.debug.attempts : [],
-        checkedAt: new Date().toISOString(),
+        mode: diag.mode,
+        httpStatus: diag.lastStatusCode,
+        clientLatencyMs: diag.latencyMs,
+        serverLatencyMs: diag.serverLatencyMs,
+        feedStatus: diag.feedStatus,
+        lastError: diag.lastError,
+        lastSuccessTime: diag.lastSuccessTime,
+        rawJson: diag.rawJson,
+        attempts: diag.attempts,
+        checkedAt: diag.checkedAt,
       })
       toast({
-        title: `Market Feed: ${parsed?.status || res.status}`,
-        description: `HTTP ${res.status} · Pi: ${parsed?.pi?.price ?? "Unavailable"} (${parsed?.pi?.source || "Offline"}) · ${clientLatencyMs}ms`,
-        variant: parsed?.status === "OFFLINE" || !res.ok ? "destructive" : "default",
+        title: `Market Feed: ${diag.feedStatus} (${diag.mode})`,
+        description: `HTTP ${diag.lastStatusCode || 0} · ${diag.latencyMs}ms${diag.lastError ? ` · ${diag.lastError}` : ""}`,
+        variant: diag.feedStatus === "OFFLINE" ? "destructive" : "default",
       })
     } catch (err) {
-      const clientLatencyMs = Date.now() - start
+      const msg = err instanceof Error ? err.message : "Network error"
       setMarketFeedDebug({
+        mode: "Offline",
         httpStatus: 0,
-        clientLatencyMs,
+        clientLatencyMs: 0,
         serverLatencyMs: 0,
         feedStatus: "OFFLINE",
-        rawJson: err instanceof Error ? err.message : "Network error",
+        lastError: msg,
+        lastSuccessTime: marketDiagnostics?.lastSuccessTime ?? null,
+        rawJson: msg,
         attempts: [],
         checkedAt: new Date().toISOString(),
       })
       toast({
         title: "Market Feed Verification Failed",
-        description: "Unable to reach /api/market/prices",
+        description: msg,
         variant: "destructive",
       })
     } finally {
@@ -348,19 +348,47 @@ export function FounderDashboardView() {
             <CardHeader className="pb-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <CardTitle className="text-sm">
-                  /api/market/prices Debug Telemetry · Status: {marketFeedDebug.feedStatus}
+                  Market Feed Diagnostics · Status: {marketFeedDebug.feedStatus}
                 </CardTitle>
                 <div className="flex flex-wrap gap-2 text-xs">
-                  <Badge variant="secondary">HTTP {marketFeedDebug.httpStatus}</Badge>
-                  <Badge variant="secondary">Client Latency: {marketFeedDebug.clientLatencyMs}ms</Badge>
-                  <Badge variant="secondary">Upstream Latency: {marketFeedDebug.serverLatencyMs}ms</Badge>
+                  <Badge className="bg-[#593B8B] text-white">Mode: {marketFeedDebug.mode}</Badge>
+                  <Badge variant="secondary">Last Status Code: {marketFeedDebug.httpStatus}</Badge>
+                  <Badge variant="secondary">Latency: {marketFeedDebug.clientLatencyMs}ms</Badge>
                 </div>
               </div>
               <CardDescription className="text-xs">
-                Checked at {new Date(marketFeedDebug.checkedAt).toLocaleTimeString([], { hour12: false })} — Upstream API waterfall results below
+                Checked at {new Date(marketFeedDebug.checkedAt).toLocaleTimeString([], { hour12: false })} — Server vs Client Fallback telemetry
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+                <div className="rounded-lg border bg-background/80 p-2.5">
+                  <p className="text-[11px] text-muted-foreground">Mode Used</p>
+                  <p className="font-bold mt-0.5">{marketFeedDebug.mode}</p>
+                </div>
+                <div className="rounded-lg border bg-background/80 p-2.5">
+                  <p className="text-[11px] text-muted-foreground">Last Status Code</p>
+                  <p className="font-bold tabular-nums mt-0.5">{marketFeedDebug.httpStatus || "0 (Timeout/Net)"}</p>
+                </div>
+                <div className="rounded-lg border bg-background/80 p-2.5">
+                  <p className="text-[11px] text-muted-foreground">Latency (ms)</p>
+                  <p className="font-bold tabular-nums mt-0.5">{marketFeedDebug.clientLatencyMs} ms</p>
+                </div>
+                <div className="rounded-lg border bg-background/80 p-2.5">
+                  <p className="text-[11px] text-muted-foreground">Last Success Time</p>
+                  <p className="font-bold tabular-nums mt-0.5">
+                    {marketFeedDebug.lastSuccessTime
+                      ? new Date(marketFeedDebug.lastSuccessTime).toLocaleTimeString([], { hour12: false })
+                      : "None yet"}
+                  </p>
+                </div>
+                <div className="rounded-lg border bg-background/80 p-2.5">
+                  <p className="text-[11px] text-muted-foreground">Last Error</p>
+                  <p className="font-semibold text-destructive truncate mt-0.5" title={marketFeedDebug.lastError || "None"}>
+                    {marketFeedDebug.lastError || "None"}
+                  </p>
+                </div>
+              </div>
               {marketFeedDebug.attempts.length > 0 && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                   {marketFeedDebug.attempts.map((a, idx) => (

@@ -1,6 +1,10 @@
 import assert from "node:assert/strict"
 import { describe, it, afterEach } from "node:test"
 import { getMarketPricesSnapshot } from "../lib/server-market-prices.ts"
+import {
+  clearClientMarketCache,
+  fetchDualModeMarketPrices,
+} from "../lib/client-market-fallback.ts"
 
 const originalFetch = globalThis.fetch
 
@@ -8,6 +12,9 @@ afterEach(() => {
   globalThis.fetch = originalFetch
   const g = globalThis
   g.__teosMarketPricesCache = null
+  g.__teosClientMarketCache = null
+  g.__teosLastSuccessTime = null
+  clearClientMarketCache()
 })
 
 describe("/api/market/prices V11.2 fallback & 30s cache", () => {
@@ -52,6 +59,7 @@ describe("/api/market/prices V11.2 fallback & 30s cache", () => {
 
     const live = await getMarketPricesSnapshot(true)
     assert.equal(live.status, "LIVE")
+    assert.equal(live.mode, "Server")
     assert.equal(live.pi.price, 0.0512)
     assert.equal(live.pi.source, "Gate.io Public")
     assert.equal(live.paxg.price, 3660.5)
@@ -68,11 +76,98 @@ describe("/api/market/prices V11.2 fallback & 30s cache", () => {
     assert.equal(calledUrls.length, callsBeforeCache)
   })
 
-  it("returns OFFLINE status when all upstream providers fail", async () => {
+  it("returns OFFLINE status when all upstream providers fail and never caches failure", async () => {
     globalThis.fetch = async () => new Response("Offline", { status: 503 })
     const offline = await getMarketPricesSnapshot(true)
     assert.equal(offline.status, "OFFLINE")
+    assert.equal(offline.mode, "Offline")
     assert.equal(offline.pi.price, null)
     assert.equal(offline.paxg.price, null)
+    assert.equal(globalThis.__teosMarketPricesCache, null)
   })
 })
+
+describe("V11.3 dual-mode Server + Client Fallback", () => {
+  it("falls back to Mode B CoinGecko when Mode A server times out, caches only success, and clears cache on force retry", async () => {
+    let calls = 0
+    globalThis.fetch = async (url, init) => {
+      calls += 1
+      const target = String(url)
+      if (target.startsWith("/api/market/prices")) {
+        return new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => {
+            const err = new Error("Aborted")
+            err.name = "AbortError"
+            reject(err)
+          })
+        })
+      }
+      if (target.includes("api.coingecko.com")) {
+        return new Response(
+          JSON.stringify({
+            "pi-network": { usd: 0.0495, usd_24h_change: 1.25 },
+            "pax-gold": { usd: 3655.0, usd_24h_change: 0.5 },
+            bitcoin: { usd: 62000, usd_24h_change: 2.1 },
+            ethereum: { usd: 1750, usd_24h_change: 1.8 },
+            tether: { usd: 1.0, usd_24h_change: 0.0 },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        )
+      }
+      return new Response("Unexpected", { status: 404 })
+    }
+
+    const first = await fetchDualModeMarketPrices({ force: false, serverTimeoutMs: 40, clientTimeoutMs: 500 })
+    assert.equal(first.payload.mode, "Client Fallback")
+    assert.equal(first.payload.status, "LIVE")
+    assert.equal(first.payload.pi.price, 0.0495)
+    assert.equal(first.payload.pi.source, "CoinGecko")
+    assert.equal(first.payload.paxg.price, 3655.0)
+    assert.equal(first.diagnostics.mode, "Client Fallback")
+    assert.ok(first.diagnostics.lastError?.includes("timeout"))
+    assert.ok(first.diagnostics.lastSuccessTime)
+
+    // Within 30s returns cached without hitting network
+    const callsAfterFirst = calls
+    const cached = await fetchDualModeMarketPrices({ force: false, serverTimeoutMs: 40 })
+    assert.equal(cached.payload.status, "CACHED")
+    assert.equal(calls, callsAfterFirst)
+
+    // Force retry clears cache and re-fetches
+    const retried = await fetchDualModeMarketPrices({ force: true, serverTimeoutMs: 40, clientTimeoutMs: 500 })
+    assert.equal(retried.payload.status, "LIVE")
+    assert.ok(calls > callsAfterFirst)
+  })
+
+  it("falls back to OKX on Mode B when CoinGecko fails, and never caches when both fail", async () => {
+    globalThis.fetch = async (url) => {
+      const target = String(url)
+      if (target.startsWith("/api/market/prices")) {
+        return new Response("Server unavailable", { status: 504 })
+      }
+      if (target.includes("api.coingecko.com")) {
+        return new Response("CG rate limit", { status: 429 })
+      }
+      if (target.includes("api.okx.com/api/v5/market/ticker?instId=PI-USDT")) {
+        return new Response(
+          JSON.stringify({ code: "0", data: [{ last: "0.0501", open24h: "0.0500" }] }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        )
+      }
+      return new Response("Offline", { status: 503 })
+    }
+
+    const okxFallback = await fetchDualModeMarketPrices({ force: true, serverTimeoutMs: 500 })
+    assert.equal(okxFallback.payload.mode, "Client Fallback")
+    assert.equal(okxFallback.payload.pi.price, 0.0501)
+    assert.equal(okxFallback.payload.pi.source, "OKX")
+
+    // Now simulate full failure and ensure failed result is NOT cached
+    globalThis.fetch = async () => new Response("Offline", { status: 503 })
+    const failed = await fetchDualModeMarketPrices({ force: true, serverTimeoutMs: 200, clientTimeoutMs: 200 })
+    assert.equal(failed.payload.status, "OFFLINE")
+    assert.equal(failed.diagnostics.mode, "Offline")
+    assert.equal(globalThis.__teosClientMarketCache, null)
+  })
+})
+

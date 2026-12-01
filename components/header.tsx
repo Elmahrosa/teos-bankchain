@@ -201,13 +201,13 @@ export function Header({ founderMode = false }: { founderMode?: boolean }) {
               "Loading..."
             ) : (
               <>
-                <span>Offline - Tap to Retry</span>
+                <span>Unavailable -</span>
                 <button
                   type="button"
                   onClick={retryMarket}
                   className="underline text-white hover:text-amber-300 font-semibold"
                 >
-                  Retry
+                  [Retry]
                 </button>
               </>
             )}{" "}
@@ -225,7 +225,7 @@ export function Header({ founderMode = false }: { founderMode?: boolean }) {
                 ? `$${market.goldUsdPerGram}/g`
                 : marketLoading
                   ? "Loading..."
-                  : "Offline - Tap to Retry"}
+                  : "Unavailable"}
           </span>
           <span>
             BTC: {btcQuote?.usdPrice ? `$${btcQuote.usdPrice.toLocaleString()}` : "Offline"}
@@ -249,15 +249,18 @@ export function Header({ founderMode = false }: { founderMode?: boolean }) {
             </Badge>
           )}
           <span className="hidden md:inline text-[10px] text-slate-300">
-            Source: {market?.pi?.source || market?.piSource || "CoinGecko"} | Updated:{" "}
-            {market?.updatedAt
-              ? new Date(market.updatedAt).toLocaleTimeString([], {
-                  hour: "2-digit",
-                  minute: "2-digit",
-                  second: "2-digit",
-                  hour12: false,
-                })
-              : "--:--:--"}
+            {usdRate === null && !marketLoading
+              ? "Source: Offline"
+              : `Source: ${market?.pi?.source || market?.piSource || "Offline"} | Updated: ${
+                  market?.updatedAt
+                    ? new Date(market.updatedAt).toLocaleTimeString([], {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        second: "2-digit",
+                        hour12: false,
+                      })
+                    : "--:--:--"
+                } | Mode: ${market?.mode || (usdRate !== null ? "Server" : "Offline")}`}
           </span>
         </div>
       </div>

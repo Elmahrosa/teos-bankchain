@@ -1,7 +1,12 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import type { LiveMarketPayload } from "@/app/api/market/live/route"
+import type { MarketPricesPayload } from "@/lib/server-market-prices"
+import {
+  clearClientMarketCache,
+  fetchDualModeMarketPrices,
+  type MarketFeedDiagnostics,
+} from "@/lib/client-market-fallback"
 import { useAuth } from "@/contexts/auth-context"
 
 export interface PlatformTelemetry {
@@ -43,6 +48,79 @@ export interface ExplorerState {
   updatedAt?: string
 }
 
+interface SharedMarketState {
+  market: MarketPricesPayload | null
+  marketLoading: boolean
+  marketError: string | null
+  marketDiagnostics: MarketFeedDiagnostics | null
+}
+
+let sharedMarketState: SharedMarketState = {
+  market: null,
+  marketLoading: true,
+  marketError: null,
+  marketDiagnostics: null,
+}
+let sharedMarketInFlight: Promise<MarketFeedDiagnostics> | null = null
+const marketSubscribers = new Set<(next: SharedMarketState) => void>()
+
+function publishMarketState(patch: Partial<SharedMarketState>) {
+  sharedMarketState = { ...sharedMarketState, ...patch }
+  marketSubscribers.forEach((cb) => cb(sharedMarketState))
+}
+
+export async function runSharedMarketFetch(force: boolean): Promise<MarketFeedDiagnostics> {
+  if (force) {
+    clearClientMarketCache()
+    publishMarketState({ marketLoading: true, marketError: null })
+  } else if (sharedMarketInFlight) {
+    return sharedMarketInFlight
+  }
+
+  const exec = (async () => {
+    try {
+      const { payload, diagnostics } = await fetchDualModeMarketPrices({ force })
+      const isOffline = payload.status === "OFFLINE" || payload.pi?.price === null
+      if (isOffline) {
+        console.error("[useLiveMarket] Market feed OFFLINE:", diagnostics.lastError || payload.error)
+      }
+      publishMarketState({
+        market: payload,
+        marketLoading: false,
+        marketError: isOffline ? "Unavailable - Retry" : null,
+        marketDiagnostics: diagnostics,
+      })
+      return diagnostics
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Market fetch failed"
+      console.error("[useLiveMarket] Unexpected market fetch failure:", err)
+      const fallbackDiag: MarketFeedDiagnostics = {
+        mode: "Offline",
+        lastStatusCode: 0,
+        latencyMs: 0,
+        serverLatencyMs: 0,
+        lastError: msg,
+        lastSuccessTime: sharedMarketState.marketDiagnostics?.lastSuccessTime ?? null,
+        feedStatus: "OFFLINE",
+        rawJson: msg,
+        attempts: [],
+        checkedAt: new Date().toISOString(),
+      }
+      publishMarketState({
+        marketLoading: false,
+        marketError: "Unavailable - Retry",
+        marketDiagnostics: fallbackDiag,
+      })
+      return fallbackDiag
+    } finally {
+      sharedMarketInFlight = null
+    }
+  })()
+
+  sharedMarketInFlight = exec
+  return exec
+}
+
 let sharedVisitorId = ""
 function getVisitorId(): string {
   if (typeof window === "undefined") return ""
@@ -60,9 +138,7 @@ function getVisitorId(): string {
 
 export function useLiveMarket() {
   const { user, isAuthenticated, isDemoMode } = useAuth()
-  const [market, setMarket] = useState<LiveMarketPayload | null>(null)
-  const [marketLoading, setMarketLoading] = useState(true)
-  const [marketError, setMarketError] = useState<string | null>(null)
+  const [marketState, setMarketState] = useState<SharedMarketState>(sharedMarketState)
   const [telemetry, setTelemetry] = useState<PlatformTelemetry | null>(null)
   const [explorer, setExplorer] = useState<ExplorerState>({
     connected: false,
@@ -72,44 +148,21 @@ export function useLiveMarket() {
   })
   const [explorerLoading, setExplorerLoading] = useState(false)
 
-  const executeMarketFetch = useCallback(async (force: boolean) => {
-    if (force) setMarketLoading(true)
-    const startedAt = Date.now()
-    try {
-      const url = force ? `/api/market/prices?refresh=1&t=${Date.now()}` : "/api/market/prices"
-      const res = await fetch(url, { cache: "no-store" })
-      if (!res.ok) {
-        console.error(`[useLiveMarket] /api/market/prices returned HTTP ${res.status}`)
-        setMarketError("Offline - Tap to Retry")
-        return
-      }
-      const data: LiveMarketPayload = await res.json()
-      // Normalize client latency if server returned cached 0ms
-      if (!data.latencyMs) {
-        data.latencyMs = Date.now() - startedAt
-      }
-      setMarket(data)
-      if (data.status === "OFFLINE" || data.pi?.price === null) {
-        console.error("[useLiveMarket] Market feed OFFLINE:", data.error || data.piSource)
-        setMarketError("Offline - Tap to Retry")
-      } else {
-        setMarketError(null)
-      }
-    } catch (err) {
-      console.error("[useLiveMarket] Failed to fetch /api/market/prices:", err)
-      setMarketError("Offline - Tap to Retry")
-    } finally {
-      setMarketLoading(false)
+  useEffect(() => {
+    marketSubscribers.add(setMarketState)
+    setMarketState(sharedMarketState)
+    return () => {
+      marketSubscribers.delete(setMarketState)
     }
   }, [])
 
   const refreshMarket = useCallback(() => {
-    return executeMarketFetch(false)
-  }, [executeMarketFetch])
+    return runSharedMarketFetch(false)
+  }, [])
 
   const retryMarket = useCallback(() => {
-    return executeMarketFetch(true)
-  }, [executeMarketFetch])
+    return runSharedMarketFetch(true)
+  }, [])
 
   const refreshTelemetry = useCallback(async () => {
     try {
@@ -135,9 +188,7 @@ export function useLiveMarket() {
         connected: false,
         balancePi: null,
         transactions: [],
-        message: isDemoMode
-          ? "DEMO - NOT REAL MONEY"
-          : "No data yet - Connect Pi Wallet",
+        message: isDemoMode ? "DEMO - NOT REAL MONEY" : "No data yet - Connect Pi Wallet",
       })
       return
     }
@@ -173,9 +224,10 @@ export function useLiveMarket() {
   }, [refreshExplorer])
 
   return {
-    market,
-    marketLoading,
-    marketError,
+    market: marketState.market,
+    marketLoading: marketState.marketLoading,
+    marketError: marketState.marketError,
+    marketDiagnostics: marketState.marketDiagnostics,
     telemetry,
     explorer,
     explorerLoading,
