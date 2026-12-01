@@ -44,6 +44,7 @@ class Transaction(Base):
     to_address = Column(String)
     reference = Column(String)
     metadata_json = Column("metadata", String)  # JSON string; 'metadata' is reserved by SQLAlchemy
+    idempotency_key = Column(String, nullable=False, unique=True, index=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     

@@ -14,7 +14,6 @@ const session = {
   walletAddress: "test-wallet",
   role: "user",
   kycStatus: "pending",
-  piAccessToken: "test-token",
 }
 
 afterEach(() => {
@@ -42,5 +41,28 @@ describe("Pi session signing secret", () => {
     const cookie = await createPiSessionCookie(session)
     process.env.SESSION_SECRET = `${TEST_SECRET}-different`
     assert.equal(await verifyPiSessionCookie(cookie), null)
+  })
+
+  it("never puts a Pi access token in the cookie payload", async () => {
+    process.env.SESSION_SECRET = TEST_SECRET
+    // Test-only placeholder, never used against Pi and never printed.
+    const token = "test-only-token-that-must-not-leak"
+    const cookie = await createPiSessionCookie({ ...session, piAccessToken: token })
+
+    assert.equal(cookie.includes(token), false)
+    const payload = cookie.split(".")[0]
+    const decoded = Buffer.from(payload.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8")
+    assert.equal(decoded.includes(token), false)
+    assert.equal(Object.hasOwn(JSON.parse(decoded), "piAccessToken"), false)
+  })
+
+  it("rejects a tampered cookie payload", async () => {
+    process.env.SESSION_SECRET = TEST_SECRET
+    const cookie = await createPiSessionCookie(session)
+    const [payload, signature] = cookie.split(".")
+    const replacement = payload[0] === "A" ? "B" : "A"
+    const tampered = `${replacement}${payload.slice(1)}.${signature}`
+
+    assert.equal(await verifyPiSessionCookie(tampered), null)
   })
 })

@@ -87,7 +87,13 @@ def test_transaction_requires_owned_account(monkeypatch, db):
     )
     monkeypatch.setattr(ledger.LedgerService, "create_transaction", create)
     client = client_for(ledger.router, "/api/v1/ledger", db)
-    payload = {"account_id": "acct-1", "type": "credit", "amount": 1, "currency": "USD"}
+    payload = {
+        "account_id": "acct-1",
+        "type": "credit",
+        "amount": 1,
+        "currency": "USD",
+        "idempotency_key": "idem-test-transaction-1",
+    }
 
     denied = client.post("/api/v1/ledger/transactions", json=payload)
     allowed = client.post("/api/v1/ledger/transactions", json=payload)

@@ -3,7 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from typing import List
 from backend.core.database import get_db
 from backend.core.security import verify_request
-from backend.ledger.service import LedgerService
+from backend.ledger.service import AccountNotFound, LedgerService, TransactionRejected
 from backend.ledger.schemas import (
     AccountCreate,
     AccountResponse,
@@ -77,5 +77,12 @@ async def create_transaction(
     user_id = _user_id(current_user)
     account = await LedgerService.get_account(db, transaction_data.account_id)
     _require_owned_account(account, user_id)
-    transaction = await LedgerService.create_transaction(db, transaction_data)
+    try:
+        # The service re-checks ownership under a row lock and enforces
+        # amount, currency, balance and idempotency in the same transaction.
+        transaction = await LedgerService.create_transaction(db, transaction_data, user_id)
+    except AccountNotFound as exc:
+        raise HTTPException(status_code=404, detail="Account not found") from exc
+    except TransactionRejected as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     return transaction

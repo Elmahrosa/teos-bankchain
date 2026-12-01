@@ -96,7 +96,6 @@ export async function POST(request: NextRequest) {
       walletAddress: profile.pi_wallet_address,
       role: profile.role,
       kycStatus: profile.kyc_status,
-      piAccessToken: accessToken,
     })
 
     await insertSupabaseRow("audit_trail", {
