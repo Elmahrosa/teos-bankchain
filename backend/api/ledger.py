@@ -3,7 +3,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from typing import List
 from backend.core.database import get_db
 from backend.core.security import verify_request
-from backend.ledger.service import AccountNotFound, LedgerService, TransactionRejected
+from backend.ledger.service import (
+    AccountNotFound,
+    IdempotencyConflict,
+    LedgerService,
+    TransactionRejected,
+)
 from backend.ledger.schemas import (
     AccountCreate,
     AccountResponse,
@@ -83,6 +88,8 @@ async def create_transaction(
         transaction = await LedgerService.create_transaction(db, transaction_data, user_id)
     except AccountNotFound as exc:
         raise HTTPException(status_code=404, detail="Account not found") from exc
+    except IdempotencyConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     except TransactionRejected as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return transaction

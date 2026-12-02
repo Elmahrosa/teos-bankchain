@@ -37,6 +37,10 @@ class InsufficientFunds(TransactionRejected):
     """A debit would take the account below zero."""
 
 
+class IdempotencyConflict(TransactionRejected):
+    """The idempotency key was already used with a different payload."""
+
+
 def _validated_amount(value: object) -> Decimal:
     try:
         amount = Decimal(str(value))
@@ -118,6 +122,28 @@ class LedgerService:
             )
 
     @staticmethod
+    def _idempotency_payload_matches(
+        original: Transaction,
+        *,
+        account_id: str,
+        amount: Decimal,
+        currency: str,
+        transaction_type: TransactionType,
+    ) -> bool:
+        """True when a replay carries the same business payload as the original."""
+        original_amount = Decimal(str(original.amount))
+        original_currency = str(original.currency).strip().upper()
+        original_type = original.type
+        if isinstance(original_type, str):
+            original_type = _validated_type(original_type)
+        return (
+            str(original.account_id) == str(account_id)
+            and original_amount == amount
+            and original_currency == currency
+            and original_type == transaction_type
+        )
+
+    @staticmethod
     async def _create_locked(
         db: AsyncSession,
         transaction_data: TransactionCreate,
@@ -128,19 +154,34 @@ class LedgerService:
         idempotency_key: str,
     ) -> Transaction:
         """Run inside a single DB transaction; the account row is locked."""
-        replay = await db.execute(
-            select(Transaction).where(Transaction.idempotency_key == idempotency_key)
-        )
-        original = replay.scalar_one_or_none()
-        if original is not None:
-            return original
-
+        # Lock and verify ownership before any idempotency replay lookup so a
+        # caller cannot probe or replay another user's transaction by key.
         result = await db.execute(
             select(Account).where(Account.id == transaction_data.account_id).with_for_update()
         )
         account = result.scalar_one_or_none()
         if account is None or str(account.user_id) != str(caller_user_id):
             raise AccountNotFound("Account not found")
+
+        replay = await db.execute(
+            select(Transaction).where(
+                Transaction.user_id == caller_user_id,
+                Transaction.idempotency_key == idempotency_key,
+            )
+        )
+        original = replay.scalar_one_or_none()
+        if original is not None:
+            if not LedgerService._idempotency_payload_matches(
+                original,
+                account_id=transaction_data.account_id,
+                amount=amount,
+                currency=currency,
+                transaction_type=transaction_type,
+            ):
+                raise IdempotencyConflict(
+                    "Idempotency key already used with a different payload"
+                )
+            return original
 
         if str(account.currency).strip().upper() != currency:
             raise CurrencyMismatch("Currency does not match the account")
@@ -156,6 +197,7 @@ class LedgerService:
 
         transaction = Transaction(
             id=str(uuid.uuid4()),
+            user_id=caller_user_id,
             account_id=transaction_data.account_id,
             type=transaction_type,
             amount=amount,

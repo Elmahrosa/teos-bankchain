@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from backend.api import ledger, payments
 from backend.core.database import get_db
 from backend.core.security import verify_request
+from backend.ledger.service import IdempotencyConflict
 
 
 USER_A = "user-a"
@@ -101,6 +102,27 @@ def test_transaction_requires_owned_account(monkeypatch, db):
     assert denied.status_code == 404
     assert create.call_count == 1
     assert allowed.status_code == 200
+
+
+def test_transaction_idempotency_conflict_returns_409(monkeypatch, db):
+    monkeypatch.setattr(ledger.LedgerService, "get_account", AsyncMock(return_value=account()))
+    monkeypatch.setattr(
+        ledger.LedgerService,
+        "create_transaction",
+        AsyncMock(side_effect=IdempotencyConflict("Idempotency key already used")),
+    )
+    client = client_for(ledger.router, "/api/v1/ledger", db)
+    payload = {
+        "account_id": "acct-1",
+        "type": "credit",
+        "amount": 1,
+        "currency": "USD",
+        "idempotency_key": "idem-test-transaction-1",
+    }
+
+    response = client.post("/api/v1/ledger/transactions", json=payload)
+
+    assert response.status_code == 409
 
 
 def test_payment_creation_stamps_authenticated_owner(monkeypatch, db):
