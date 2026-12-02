@@ -5,6 +5,7 @@ from decimal import Decimal
 from types import SimpleNamespace
 
 import pytest
+from sqlalchemy.exc import IntegrityError
 
 from backend.ledger.schemas import TransactionCreate
 from backend.ledger.service import (
@@ -30,9 +31,10 @@ class FakeResult:
 class FakeAsyncSession:
     """Minimal async session that records the transaction boundary and writes."""
 
-    def __init__(self, account=None, transactions=None):
+    def __init__(self, account=None, transactions=None, flush_error=None):
         self.account = account
         self.transactions = list(transactions or [])
+        self.flush_error = flush_error
         self.added = []
         self.begins = 0
         self._in_transaction = False
@@ -76,6 +78,8 @@ class FakeAsyncSession:
         self.added.append(instance)
 
     async def flush(self):
+        if self.flush_error is not None:
+            raise self.flush_error
         return None
 
 
@@ -212,6 +216,40 @@ def test_same_idempotency_key_with_different_currency_returns_conflict():
         asyncio.run(LedgerService.create_transaction(db, payload(currency="EUR"), USER_ID))
 
     assert db.added == []
+
+
+def test_same_idempotency_key_with_different_destination_returns_conflict():
+    original = original_transaction(to_address="G" + "A" * 55)
+    record = account()
+    db = FakeAsyncSession(account=record, transactions=[original])
+
+    with pytest.raises(IdempotencyConflict):
+        asyncio.run(
+            LedgerService.create_transaction(
+                db,
+                payload(to_address="G" + "B" * 55),
+                USER_ID,
+            )
+        )
+
+    assert db.added == []
+
+
+def test_integrity_error_on_unique_index_returns_conflict():
+    record = account()
+    duplicate = IntegrityError(
+        "INSERT INTO transactions ...",
+        {},
+        Exception(
+            'duplicate key value violates unique constraint "uq_transactions_user_idempotency_key"'
+        ),
+    )
+    db = FakeAsyncSession(account=record, flush_error=duplicate)
+
+    with pytest.raises(IdempotencyConflict):
+        asyncio.run(LedgerService.create_transaction(db, payload(), USER_ID))
+
+    assert len(db.added) == 1
 
 
 def test_transaction_rejects_account_owned_by_another_user():

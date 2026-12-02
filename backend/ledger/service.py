@@ -4,6 +4,7 @@ from decimal import Decimal, InvalidOperation
 from typing import List, Optional
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.ledger.models import (
@@ -129,8 +130,17 @@ class LedgerService:
         amount: Decimal,
         currency: str,
         transaction_type: TransactionType,
+        from_address: Optional[str],
+        to_address: Optional[str],
+        reference: Optional[str],
     ) -> bool:
         """True when a replay carries the same business payload as the original."""
+
+        def same_optional(original_value: object, new_value: object) -> bool:
+            left = None if original_value is None else str(original_value)
+            right = None if new_value is None else str(new_value)
+            return left == right
+
         original_amount = Decimal(str(original.amount))
         original_currency = str(original.currency).strip().upper()
         original_type = original.type
@@ -141,6 +151,9 @@ class LedgerService:
             and original_amount == amount
             and original_currency == currency
             and original_type == transaction_type
+            and same_optional(getattr(original, "from_address", None), from_address)
+            and same_optional(getattr(original, "to_address", None), to_address)
+            and same_optional(getattr(original, "reference", None), reference)
         )
 
     @staticmethod
@@ -177,6 +190,9 @@ class LedgerService:
                 amount=amount,
                 currency=currency,
                 transaction_type=transaction_type,
+                from_address=transaction_data.from_address,
+                to_address=transaction_data.to_address,
+                reference=transaction_data.reference,
             ):
                 raise IdempotencyConflict(
                     "Idempotency key already used with a different payload"
@@ -209,7 +225,18 @@ class LedgerService:
             idempotency_key=idempotency_key,
         )
         db.add(transaction)
-        await db.flush()
+        try:
+            await db.flush()
+        except IntegrityError as exc:
+            message = str(getattr(exc, "orig", exc))
+            if (
+                "uq_transactions_user_idempotency_key" in message
+                or "idempotency_key" in message
+            ):
+                raise IdempotencyConflict(
+                    "Idempotency key already used with a different payload"
+                ) from exc
+            raise
         return transaction
 
     @staticmethod

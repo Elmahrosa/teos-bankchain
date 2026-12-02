@@ -1,8 +1,22 @@
+-- DEPLOY NOTE: apply this migration BEFORE deploying the new application code.
+-- init_db/create_all only creates missing tables; it does not alter existing
+-- tables, so the transactions table must be migrated first.
+--
+-- The whole migration runs in a single transaction. If any statement fails,
+-- ROLLBACK and fix the data before retrying.
+BEGIN;
+
+-- PRE-CHECK: this MUST return 0 before continuing. If it returns a non-zero
+-- count, ROLLBACK and repair the orphaned transactions rows first (every
+-- transaction must reference an existing account so user_id can be backfilled).
+SELECT count(*) AS orphan_transactions
+FROM transactions
+WHERE account_id IS NULL
+   OR account_id NOT IN (SELECT id FROM accounts);
+
 -- Add the required idempotency key used by LedgerService.create_transaction.
 -- The key is scoped to the caller (user_id), so one user's key can never be
 -- replayed against another user's ledger data.
--- Apply once against an existing PostgreSQL database before deploying this branch.
-
 ALTER TABLE transactions ADD COLUMN IF NOT EXISTS idempotency_key VARCHAR(128);
 
 -- Backfill existing rows with a deterministic legacy key so the NOT NULL
@@ -35,3 +49,5 @@ DROP INDEX IF EXISTS uq_transactions_account_idempotency_key;
 
 CREATE UNIQUE INDEX IF NOT EXISTS uq_transactions_user_idempotency_key
     ON transactions (user_id, idempotency_key);
+
+COMMIT;
