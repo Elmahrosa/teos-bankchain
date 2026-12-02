@@ -2,81 +2,81 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Deep-blue and gold palette for TEOS BankChain Egypt / MENA branding */
+/* Elmahrosa / TEOS Sentinel palette. Light follows the system theme, dark is default. */
 :root {
-  --background: oklch(0.985 0.003 245);
-  --foreground: oklch(0.145 0.025 245);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0.025 245);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0.025 245);
-  --primary: oklch(0.34 0.125 252);
-  --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.95 0.008 245);
-  --secondary-foreground: oklch(0.18 0.025 245);
-  --muted: oklch(0.96 0.006 245);
-  --muted-foreground: oklch(0.48 0.015 245);
-  --accent: oklch(0.68 0.155 78);
-  --accent-foreground: oklch(0.14 0.025 245);
+  --background: #f7f3ea;
+  --foreground: #111a2e;
+  --card: #efe9db;
+  --card-foreground: #111a2e;
+  --popover: #efe9db;
+  --popover-foreground: #111a2e;
+  --primary: #8a6a24;
+  --primary-foreground: #f7f3ea;
+  --secondary: #efe9db;
+  --secondary-foreground: #111a2e;
+  --muted: #efe9db;
+  --muted-foreground: #4d566b;
+  --accent: #8a6a24;
+  --accent-foreground: #f7f3ea;
   --destructive: oklch(0.56 0.22 25);
   --destructive-foreground: oklch(0.99 0 0);
-  --border: oklch(0.91 0.008 245);
-  --input: oklch(0.91 0.008 245);
-  --ring: oklch(0.34 0.125 252);
-  --chart-1: oklch(0.38 0.13 252);
-  --chart-2: oklch(0.68 0.155 78);
-  --chart-3: oklch(0.52 0.14 160);
-  --chart-4: oklch(0.55 0.12 220);
-  --chart-5: oklch(0.6 0.11 30);
-  --radius: 0.75rem;
-  --sidebar: oklch(0.98 0.004 245);
-  --sidebar-foreground: oklch(0.145 0.025 245);
-  --sidebar-primary: oklch(0.34 0.125 252);
-  --sidebar-primary-foreground: oklch(0.99 0 0);
-  --sidebar-accent: oklch(0.95 0.008 245);
-  --sidebar-accent-foreground: oklch(0.18 0.025 245);
-  --sidebar-border: oklch(0.91 0.008 245);
-  --sidebar-ring: oklch(0.34 0.125 252);
+  --border: rgba(17, 26, 46, 0.16);
+  --input: rgba(17, 26, 46, 0.16);
+  --ring: #8a6a24;
+  --chart-1: #8a6a24;
+  --chart-2: #8a6a24;
+  --chart-3: #8a6a24;
+  --chart-4: #7fb8d6;
+  --chart-5: #b07a6a;
+  --radius: 0.5rem;
+  --sidebar: #efe9db;
+  --sidebar-foreground: #111a2e;
+  --sidebar-primary: #8a6a24;
+  --sidebar-primary-foreground: #f7f3ea;
+  --sidebar-accent: #efe9db;
+  --sidebar-accent-foreground: #111a2e;
+  --sidebar-border: rgba(17, 26, 46, 0.16);
+  --sidebar-ring: #8a6a24;
 }
 
 .dark {
-  --background: oklch(0.13 0.02 245);
-  --foreground: oklch(0.97 0.005 245);
-  --card: oklch(0.165 0.02 245);
-  --card-foreground: oklch(0.97 0.005 245);
-  --popover: oklch(0.165 0.02 245);
-  --popover-foreground: oklch(0.97 0.005 245);
-  --primary: oklch(0.56 0.16 250);
-  --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.21 0.02 245);
-  --secondary-foreground: oklch(0.97 0.005 245);
-  --muted: oklch(0.21 0.02 245);
-  --muted-foreground: oklch(0.68 0.015 245);
-  --accent: oklch(0.74 0.16 78);
-  --accent-foreground: oklch(0.13 0.02 245);
+  --background: #0a0d12;
+  --foreground: #e8e6e1;
+  --card: #0f1318;
+  --card-foreground: #e8e6e1;
+  --popover: #141920;
+  --popover-foreground: #e8e6e1;
+  --primary: #60af93;
+  --primary-foreground: #0a0d12;
+  --secondary: #141920;
+  --secondary-foreground: #e8e6e1;
+  --muted: #141920;
+  --muted-foreground: rgba(232, 230, 225, 0.55);
+  --accent: #c9a96e;
+  --accent-foreground: #0a0d12;
   --destructive: oklch(0.54 0.21 25);
   --destructive-foreground: oklch(0.98 0 0);
-  --border: oklch(0.26 0.02 245);
-  --input: oklch(0.26 0.02 245);
-  --ring: oklch(0.56 0.16 250);
-  --chart-1: oklch(0.56 0.16 250);
-  --chart-2: oklch(0.74 0.16 78);
-  --chart-3: oklch(0.62 0.15 160);
-  --chart-4: oklch(0.65 0.13 220);
-  --chart-5: oklch(0.66 0.14 30);
-  --sidebar: oklch(0.15 0.02 245);
-  --sidebar-foreground: oklch(0.97 0.005 245);
-  --sidebar-primary: oklch(0.56 0.16 250);
-  --sidebar-primary-foreground: oklch(0.99 0 0);
-  --sidebar-accent: oklch(0.21 0.02 245);
-  --sidebar-accent-foreground: oklch(0.97 0.005 245);
-  --sidebar-border: oklch(0.26 0.02 245);
-  --sidebar-ring: oklch(0.56 0.16 250);
+  --border: rgba(255, 255, 255, 0.07);
+  --input: rgba(255, 255, 255, 0.07);
+  --ring: #60af93;
+  --chart-1: #60af93;
+  --chart-2: #c9a96e;
+  --chart-3: #d4a841;
+  --chart-4: #7fb8d6;
+  --chart-5: #b07a6a;
+  --sidebar: #0f1318;
+  --sidebar-foreground: #e8e6e1;
+  --sidebar-primary: #60af93;
+  --sidebar-primary-foreground: #0a0d12;
+  --sidebar-accent: #141920;
+  --sidebar-accent-foreground: #e8e6e1;
+  --sidebar-border: rgba(255, 255, 255, 0.07);
+  --sidebar-ring: #60af93;
 }
 
 @theme inline {
-  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
+  --font-sans: var(--font-sans-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-mono-dm), ui-monospace, SFMono-Regular, monospace;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -121,7 +121,57 @@
   }
   body {
     @apply bg-background text-foreground antialiased;
+    font-family: var(--font-sans-inter), ui-sans-serif, system-ui, sans-serif;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-serif), Georgia, "Times New Roman", serif;
+    font-weight: 400;
+    letter-spacing: -0.02em;
+  }
+  h1 {
+    font-weight: 500;
+  }
+  label,
+  nav,
+  button,
+  .badge,
+  [data-slot="badge"],
+  th {
+    font-family: var(--font-mono-dm), ui-monospace, SFMono-Regular, monospace;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+  }
+}
+
+@layer utilities {
+  .eyebrow {
+    font-family: var(--font-mono-dm), ui-monospace, SFMono-Regular, monospace;
+    font-size: 0.6rem;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    color: var(--muted-foreground);
+  }
+  .hairline-card {
+    border: 1px solid var(--border);
+    background: var(--card);
+    border-radius: 6px;
+    transition:
+      border-color 240ms cubic-bezier(0.16, 1, 0.3, 1),
+      background-color 240ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .hairline-card:hover {
+    border-color: var(--accent);
+  }
+  .section-band {
+    background-image: linear-gradient(
+      180deg,
+      transparent,
+      rgba(96, 175, 147, 0.03),
+      transparent
+    );
   }
 }
 

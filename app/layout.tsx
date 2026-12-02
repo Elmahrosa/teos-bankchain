@@ -1,6 +1,6 @@
 import type React from "react"
 import type { Metadata } from "next"
-import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google"
+import { Cormorant_Garamond, Inter, DM_Mono, Noto_Naskh_Arabic } from "next/font/google"
 import { AuthProvider } from "@/contexts/auth-context"
 import { ThemeProvider } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/toaster"
@@ -8,17 +8,32 @@ import { AIChatAssistant } from "@/components/ai-chat-assistant"
 import { CommandPalette } from "@/components/command-palette"
 import "./globals.css"
 
-const jakarta = Plus_Jakarta_Sans({
+const serif = Cormorant_Garamond({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-jakarta",
+  weight: ["300", "400", "500", "600"],
+  style: ["normal", "italic"],
+  variable: "--font-serif",
   display: "swap",
 })
 
-const jetbrains = JetBrains_Mono({
+const inter = Inter({
   subsets: ["latin"],
   weight: ["400", "500", "600"],
-  variable: "--font-jetbrains",
+  variable: "--font-sans-inter",
+  display: "swap",
+})
+
+const dmMono = DM_Mono({
+  subsets: ["latin"],
+  weight: ["300", "400", "500"],
+  variable: "--font-mono-dm",
+  display: "swap",
+})
+
+const arabic = Noto_Naskh_Arabic({
+  subsets: ["arabic"],
+  weight: ["400", "500", "600"],
+  variable: "--font-arabic",
   display: "swap",
 })
 
@@ -40,7 +55,11 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${jakarta.variable} ${jetbrains.variable}`}>
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`${serif.variable} ${inter.variable} ${dmMono.variable} ${arabic.variable}`}
+    >
       <head>
         <script src="https://sdk.minepi.com/pi-sdk.js" async />
         <script
