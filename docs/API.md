@@ -95,9 +95,15 @@ Request:
   "type": "deposit",
   "amount": 1000.50,
   "currency": "USD",
+  "idempotency_key": "dep-2024-001",
   "reference": "DEP-2024-001"
 }
 \`\`\`
+
+`idempotency_key` is required and unique. Replaying the same key returns the
+original transaction instead of creating a second one. Debits are rejected when
+the account balance is insufficient, and the amount must be greater than zero
+and no more than 1,000,000,000 in the account currency.
 
 Response:
 \`\`\`json

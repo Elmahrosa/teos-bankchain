@@ -5,6 +5,12 @@ import { FOUNDER_SESSION_COOKIE, verifyFounderSession } from "@/lib/founder-sess
 import { addServerWithdrawal, getServerPlatformState } from "@/lib/server-platform-state"
 import { recordRealActivity } from "@/lib/server-activity"
 
+// Demo mode is a server decision. A client cannot opt into it by sending
+// body.demoMode, and it is never available in a production runtime.
+export function isDemoModeAllowed(): boolean {
+  return process.env.DEMO_MODE_ENABLED === "true" && process.env.NODE_ENV !== "production"
+}
+
 function validateExternalAddress(network: string, address: string): string | null {
   const clean = address.trim()
   if (network === "Pi Mainnet" || network === "Stellar") {
@@ -38,7 +44,9 @@ export async function POST(request: NextRequest) {
 
   try {
     const body = await request.json()
-    const isDemo = Boolean(body?.demoMode)
+    // A client request alone must never enable demo mode; the server flag
+    // (and a non-production runtime) must also agree.
+    const isDemo = body?.demoMode === true && isDemoModeAllowed()
     const founderCookie = request.cookies.get(FOUNDER_SESSION_COOKIE)?.value
     const piCookie = request.cookies.get(PI_SESSION_COOKIE)?.value
     const founderSession = founderCookie ? await verifyFounderSession(founderCookie) : null

@@ -29,7 +29,6 @@ const session = {
   walletAddress: "test-wallet",
   role: "user",
   kycStatus: "pending",
-  piAccessToken: "test-token",
 }
 
 function requestFor(pathname, piCookie) {

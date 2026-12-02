@@ -1,5 +1,6 @@
 // Signed httpOnly cookie helpers for Pi Network Pioneer sessions.
-// Keeps Pi Access Token strictly on the server/cookie (never exposed in localStorage).
+// Pi access tokens are never placed in the cookie payload: they are used only
+// server-side while authenticating and are not persisted in client-held data.
 
 export const PI_SESSION_COOKIE = "teos_pi_session"
 export const PI_SESSION_MAX_AGE = 24 * 60 * 60 // 24 hours in seconds
@@ -18,7 +19,6 @@ export interface PiSessionPayload {
   walletAddress: string
   role: PiSessionRole
   kycStatus: "verified" | "pending" | "unverified"
-  piAccessToken: string
   exp: number
 }
 
@@ -79,8 +79,14 @@ async function signPayload(secret: string, payload: string): Promise<Uint8Array>
 }
 
 export async function createPiSessionCookie(session: Omit<PiSessionPayload, "exp">): Promise<string> {
+  // Build the payload field by field. A spread would copy unknown runtime
+  // properties (for example a stray piAccessToken) into a client-held cookie.
   const full: PiSessionPayload = {
-    ...session,
+    uid: session.uid,
+    username: session.username,
+    walletAddress: session.walletAddress,
+    role: session.role,
+    kycStatus: session.kycStatus,
     exp: Date.now() + PI_SESSION_MAX_AGE * 1000,
   }
   const encoded = toBase64Url(encoder.encode(JSON.stringify(full)))
@@ -122,7 +128,6 @@ export async function verifyPiSessionCookie(cookie: string | undefined): Promise
       walletAddress: typeof parsed.walletAddress === "string" ? parsed.walletAddress : "",
       role: parsed.role || "user",
       kycStatus: parsed.kycStatus || "pending",
-      piAccessToken: typeof parsed.piAccessToken === "string" ? parsed.piAccessToken : "",
       exp: parsed.exp,
     }
   } catch {

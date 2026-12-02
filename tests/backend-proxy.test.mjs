@@ -65,7 +65,6 @@ async function sessionCookie(role = "user") {
     walletAddress: "test-wallet",
     role,
     kycStatus: "pending",
-    piAccessToken: "test-token",
   })
 }
 
