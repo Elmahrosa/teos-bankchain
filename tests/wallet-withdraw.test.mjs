@@ -8,6 +8,10 @@ registerHooks({
     if (specifier.startsWith("@/lib/")) {
       return nextResolve(new URL(`../lib/${specifier.slice(6)}.ts`, import.meta.url).href, context)
     }
+    // Node's ESM resolver needs the explicit extension; Next.js does not.
+    if (specifier === "next/server") {
+      return nextResolve("next/server.js", context)
+    }
     return nextResolve(specifier, context)
   },
 })
@@ -16,17 +20,21 @@ registerHooks({
 process.env.SESSION_SECRET = "test-only-withdraw-session-secret-placeholder"
 
 const { POST } = await import("../app/api/wallet/withdraw/route.ts")
-const { onChainBroadcast } = await import("../lib/withdrawal-broadcast.ts")
 const { createPiSessionCookie, PI_SESSION_COOKIE } = await import("../lib/pi-auth-session.ts")
+const { createFounderSessionCookie, FOUNDER_SESSION_COOKIE } = await import(
+  "../lib/founder-session.ts"
+)
+const { setServerKillSwitch } = await import("../lib/server-platform-state.ts")
 const { NextRequest } = await import("next/server.js")
 
 const savedEnv = new Map(
   ["NODE_ENV", "DEMO_MODE_ENABLED"].map((name) => [name, process.env[name]]),
 )
-const originalSend = onChainBroadcast.send
-let broadcastCalls = 0
 
-async function sessionCookie() {
+const EVM_ADDRESS = `0x${"1".repeat(40)}`
+const PI_ADDRESS = `G${"A".repeat(55)}`
+
+async function piCookie() {
   return createPiSessionCookie({
     uid: "pioneer-1",
     username: "test-pioneer",
@@ -36,9 +44,16 @@ async function sessionCookie() {
   })
 }
 
-async function requestFor(body, withSession = true) {
+async function founderCookie() {
+  return createFounderSessionCookie(
+    process.env.SESSION_SECRET,
+    Date.now() + 60 * 60 * 1000,
+  )
+}
+
+function requestFor(body, cookies = []) {
   const headers = { "content-type": "application/json" }
-  if (withSession) headers.cookie = `${PI_SESSION_COOKIE}=${await sessionCookie()}`
+  if (cookies.length > 0) headers.cookie = cookies.join("; ")
   return new NextRequest("http://localhost/api/wallet/withdraw", {
     method: "POST",
     headers,
@@ -46,16 +61,21 @@ async function requestFor(body, withSession = true) {
   })
 }
 
-beforeEach(() => {
-  broadcastCalls = 0
-  onChainBroadcast.send = async () => {
-    broadcastCalls += 1
-    return { txHash: "test-tx-hash" }
+function withdrawal(method, network) {
+  return {
+    asset: method,
+    network,
+    amount: 10,
+    destinationAddress: network === "Ethereum" ? EVM_ADDRESS : PI_ADDRESS,
   }
+}
+
+beforeEach(() => {
+  setServerKillSwitch(false)
 })
 
 afterEach(() => {
-  onChainBroadcast.send = originalSend
+  setServerKillSwitch(false)
   for (const [name, value] of savedEnv) {
     if (value === undefined) delete process.env[name]
     else process.env[name] = value
@@ -68,12 +88,16 @@ describe("wallet withdrawal demo boundary", () => {
     delete process.env.DEMO_MODE_ENABLED
 
     const response = await POST(
-      await requestFor({ amount: 10, destination: "G-test-destination", demoMode: true }),
+      requestFor(
+        { ...withdrawal("PI", "Pi Mainnet"), demoMode: true },
+        [`${PI_SESSION_COOKIE}=${await piCookie()}`],
+      ),
     )
+    const body = await response.json()
 
     assert.equal(response.status, 200)
-    assert.equal((await response.json()).mode, "live")
-    assert.equal(broadcastCalls, 1)
+    assert.equal(body.withdrawal.mode, "real")
+    assert.equal(body.withdrawal.status, "Queued (On-Chain Broadcast)")
   })
 
   it("ignores body.demoMode in production even when the flag is true", async () => {
@@ -81,55 +105,105 @@ describe("wallet withdrawal demo boundary", () => {
     process.env.DEMO_MODE_ENABLED = "true"
 
     const response = await POST(
-      await requestFor({ amount: 10, destination: "G-test-destination", demoMode: true }),
+      requestFor(
+        { ...withdrawal("PI", "Pi Mainnet"), demoMode: true },
+        [`${PI_SESSION_COOKIE}=${await piCookie()}`],
+      ),
     )
+    const body = await response.json()
 
     assert.equal(response.status, 200)
-    assert.equal((await response.json()).mode, "live")
-    assert.equal(broadcastCalls, 1)
+    assert.equal(body.withdrawal.mode, "real")
   })
 
-  it("simulates a demo withdrawal without touching the broadcast path", async () => {
+  it("uses demo mode when the server flag is on and the runtime is not production", async () => {
     process.env.NODE_ENV = "test"
     process.env.DEMO_MODE_ENABLED = "true"
 
     const response = await POST(
-      await requestFor({ amount: 10, destination: "G-test-destination", demoMode: true }),
+      requestFor({ ...withdrawal("ETH", "Ethereum"), demoMode: true }),
     )
+    const body = await response.json()
 
     assert.equal(response.status, 200)
-    assert.deepEqual(await response.json(), {
-      mode: "demo",
-      status: "simulated",
-      amount: 10,
-      destination: "G-test-destination",
-      userId: "pioneer-1",
-    })
-    assert.equal(broadcastCalls, 0)
+    assert.equal(body.withdrawal.mode, "demo")
+    assert.equal(body.withdrawal.status, "Settled")
+    assert.equal(body.withdrawal.piUsername, "demo_user")
   })
 
-  it("does not enter demo mode for an authenticated request without demoMode", async () => {
+  it("does not enter demo mode without demoMode even when the flag is on", async () => {
     process.env.NODE_ENV = "test"
     process.env.DEMO_MODE_ENABLED = "true"
 
-    const response = await POST(
-      await requestFor({ amount: 10, destination: "G-test-destination" }),
-    )
-
-    assert.equal(response.status, 200)
-    assert.equal((await response.json()).mode, "live")
-    assert.equal(broadcastCalls, 1)
-  })
-
-  it("rejects anonymous withdrawal requests before broadcasting", async () => {
-    process.env.NODE_ENV = "test"
-    process.env.DEMO_MODE_ENABLED = "true"
-
-    const response = await POST(
-      await requestFor({ amount: 10, destination: "G-test-destination", demoMode: true }, false),
-    )
-
+    const response = await POST(requestFor(withdrawal("PI", "Pi Mainnet")))
     assert.equal(response.status, 401)
-    assert.equal(broadcastCalls, 0)
+
+    const authed = await POST(
+      requestFor(withdrawal("PI", "Pi Mainnet"), [
+        `${PI_SESSION_COOKIE}=${await piCookie()}`,
+      ]),
+    )
+    assert.equal((await authed.json()).withdrawal.mode, "real")
+  })
+
+  it("rejects anonymous live withdrawal requests", async () => {
+    process.env.NODE_ENV = "test"
+    process.env.DEMO_MODE_ENABLED = "true"
+
+    const response = await POST(requestFor(withdrawal("PI", "Pi Mainnet")))
+    assert.equal(response.status, 401)
+  })
+
+  it("accepts founder sessions for live withdrawals", async () => {
+    process.env.NODE_ENV = "test"
+    delete process.env.DEMO_MODE_ENABLED
+
+    const response = await POST(
+      requestFor(withdrawal("PI", "Pi Mainnet"), [
+        `${FOUNDER_SESSION_COOKIE}=${await founderCookie()}`,
+      ]),
+    )
+    const body = await response.json()
+
+    assert.equal(response.status, 200)
+    assert.equal(body.withdrawal.mode, "real")
+    assert.equal(body.withdrawal.piUsername, "founder_pi")
+  })
+
+  it("validates the destination address per network", async () => {
+    process.env.NODE_ENV = "test"
+    delete process.env.DEMO_MODE_ENABLED
+
+    const response = await POST(
+      requestFor(
+        { asset: "PI", network: "Pi Mainnet", amount: 10, destinationAddress: "0x1234" },
+        [`${PI_SESSION_COOKIE}=${await piCookie()}`],
+      ),
+    )
+    assert.equal(response.status, 400)
+  })
+
+  it("rejects amounts that do not exceed the network fee", async () => {
+    process.env.NODE_ENV = "test"
+    delete process.env.DEMO_MODE_ENABLED
+
+    const response = await POST(
+      requestFor(
+        { asset: "PI", network: "Pi Mainnet", amount: 0.01, destinationAddress: PI_ADDRESS },
+        [`${PI_SESSION_COOKIE}=${await piCookie()}`],
+      ),
+    )
+    assert.equal(response.status, 400)
+  })
+
+  it("honours the global kill switch", async () => {
+    process.env.NODE_ENV = "test"
+    process.env.DEMO_MODE_ENABLED = "true"
+    setServerKillSwitch(true, "maintenance")
+
+    const response = await POST(
+      requestFor({ ...withdrawal("ETH", "Ethereum"), demoMode: true }),
+    )
+    assert.equal(response.status, 423)
   })
 })
