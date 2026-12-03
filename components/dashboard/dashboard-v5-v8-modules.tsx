@@ -448,7 +448,7 @@ export function DashboardV5ToV8Modules({
       <ConfettiCelebration active={showConfetti} />
 
       {/* V5-V11.3.1 Hero Balance (Real Horizon Explorer vs Explicit Demo Mode) */}
-      <Card className="border-[#593B8B]/30 bg-gradient-to-br from-[#0B1A3A] via-[#152854] to-[#3B2364] text-white shadow-md">
+      <Card className="border-accent/30 bg-gradient-to-br from-[#0B1A3A] via-[#152854] to-[#3B2364] text-white shadow-md">
         <CardContent className="pt-6 pb-6 space-y-5">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="space-y-1.5">
@@ -556,7 +556,7 @@ export function DashboardV5ToV8Modules({
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
             <Button
               onClick={onOpenSend}
-              className="min-h-12 bg-[#593B8B] hover:bg-[#492e75] text-white font-semibold border border-white/20"
+              className="min-h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold border border-white/20"
             >
               <Send className="w-4 h-4 mr-2" />
               Send Pi
@@ -593,11 +593,11 @@ export function DashboardV5ToV8Modules({
       </Card>
 
       {/* TEOS Super Intelligence Core — 5-Agent Council & Multi-Step Natural Language Banking */}
-      <Card className="border-[#593B8B]/40 bg-gradient-to-br from-[#593B8B]/5 via-card to-card">
+      <Card className="border-accent/40 bg-gradient-to-br from-accent/5 via-card to-card">
         <CardHeader className="pb-3 flex flex-wrap flex-row items-center justify-between gap-2">
           <div>
             <CardTitle className="text-base flex items-center gap-2">
-              <Brain className="w-5 h-5 text-[#593B8B]" />
+              <Brain className="w-5 h-5 text-accent" />
               TEOS 5-Agent Super Intelligence Core &amp; Natural Language Banking
             </CardTitle>
             <CardDescription className="text-xs">
@@ -627,7 +627,7 @@ export function DashboardV5ToV8Modules({
               />
             </div>
             <Button
-              className="min-h-12 px-5 bg-[#593B8B] hover:bg-[#492e75] text-white font-semibold"
+              className="min-h-12 px-5 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold"
               disabled={superIntelLoading}
               onClick={() => runSuperIntelligenceCouncil(true)}
             >
@@ -725,9 +725,9 @@ export function DashboardV5ToV8Modules({
       </Card>
 
       {/* V3 Offline QR Mode Banner */}
-      <div className="rounded-xl border border-[#593B8B]/30 bg-[#593B8B]/5 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="rounded-xl border border-accent/30 bg-accent/5 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 text-xs">
-          <QrCode className="w-5 h-5 text-[#593B8B] shrink-0" />
+          <QrCode className="w-5 h-5 text-accent shrink-0" />
           <div>
             <p className="font-semibold">Offline QR Mode Ready — Transact Even Without Internet</p>
             <p className="text-muted-foreground">Cryptographically signed offline Pi vouchers auto-sync on reconnect.</p>
@@ -743,7 +743,7 @@ export function DashboardV5ToV8Modules({
         <CardHeader className="pb-2 flex flex-row flex-wrap items-center justify-between gap-2">
           <div>
             <CardTitle className="text-base flex items-center gap-2">
-              <Bot className="w-5 h-5 text-[#593B8B]" />
+              <Bot className="w-5 h-5 text-accent" />
               TEOS AI — Live Personalized Wealth Insights
             </CardTitle>
             <CardDescription className="text-xs">
@@ -754,7 +754,7 @@ export function DashboardV5ToV8Modules({
             size="sm"
             onClick={runDeepGeminiAudit}
             disabled={copilotLoading}
-            className="min-h-12 bg-[#593B8B] hover:bg-[#492e75] text-white text-xs font-semibold gap-1.5"
+            className="min-h-12 bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold gap-1.5"
           >
             {copilotLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 text-amber-300" />}
             Run Deep Gemini Portfolio Audit
@@ -764,7 +764,7 @@ export function DashboardV5ToV8Modules({
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div className="rounded-lg border bg-card p-3.5 flex flex-col justify-between gap-2.5">
               <div className="space-y-1">
-                <Badge className="bg-[#593B8B] text-white text-[10px]">Idle Cash Optimizer</Badge>
+                <Badge className="bg-primary text-primary-foreground text-[10px]">Idle Cash Optimizer</Badge>
                 <p className="font-medium leading-relaxed">
                   You hold <span className="font-bold tabular-nums">{piBal.toLocaleString()} π</span> liquid cash. Staking 50 π in 90-Day Lock (12% APY) adds <span className="font-semibold text-emerald-600">+6 π/yr</span>.
                 </p>
@@ -772,7 +772,7 @@ export function DashboardV5ToV8Modules({
               <Button
                 size="sm"
                 variant="outline"
-                className="min-h-12 text-xs font-semibold border-[#593B8B]/40 text-[#593B8B] dark:text-[#c4a7f7]"
+                className="min-h-12 text-xs font-semibold border-accent/40 text-accent"
                 onClick={() =>
                   executeCopilotAction({
                     actionType: "stake_pi",
@@ -837,7 +837,7 @@ export function DashboardV5ToV8Modules({
           )}
 
           {copilotAudit && (
-            <div className="rounded-xl border border-[#593B8B]/40 bg-card p-4 space-y-3">
+            <div className="rounded-xl border border-accent/40 bg-card p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Badge className="bg-amber-400 text-[#0B1A3A] font-bold">Grade {copilotAudit.wealthGrade}</Badge>
@@ -861,7 +861,7 @@ export function DashboardV5ToV8Modules({
                     </div>
                     <Button
                       size="sm"
-                      className="min-h-10 text-xs bg-[#593B8B] hover:bg-[#492e75] text-white font-semibold"
+                      className="min-h-10 text-xs bg-primary hover:bg-primary/90 text-primary-foreground font-semibold"
                       onClick={() => executeCopilotAction(act)}
                     >
                       <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
@@ -877,7 +877,7 @@ export function DashboardV5ToV8Modules({
           <div className="rounded-xl border bg-card p-3.5 flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-0.5">
               <p className="font-semibold flex items-center gap-1.5 text-sm">
-                <SlidersHorizontal className="w-4 h-4 text-[#593B8B]" />
+                <SlidersHorizontal className="w-4 h-4 text-accent" />
                 1-Click Auto-Pilot Portfolio Rebalancer
               </p>
               <p className="text-muted-foreground">
@@ -954,7 +954,7 @@ export function DashboardV5ToV8Modules({
                     key={tab}
                     size="sm"
                     variant={txFilter === tab ? "default" : "outline"}
-                    className={`h-7 px-2.5 text-xs ${txFilter === tab ? "bg-[#593B8B] text-white" : ""}`}
+                    className={`h-7 px-2.5 text-xs ${txFilter === tab ? "bg-primary text-primary-foreground" : ""}`}
                     onClick={() => setTxFilter(tab)}
                   >
                     {tab}
@@ -987,7 +987,7 @@ export function DashboardV5ToV8Modules({
                           href={tx.explorerUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-[#593B8B] dark:text-amber-300 inline-flex items-center gap-0.5 hover:underline"
+                          className="text-accent dark:text-amber-300 inline-flex items-center gap-0.5 hover:underline"
                         >
                           Explorer <ExternalLink className="w-3 h-3" />
                         </a>
@@ -1040,7 +1040,7 @@ export function DashboardV5ToV8Modules({
         <Card className="lg:col-span-7">
           <CardHeader className="pb-3">
             <CardTitle className="text-base flex items-center gap-2">
-              <PiggyBank className="w-5 h-5 text-[#593B8B]" />
+              <PiggyBank className="w-5 h-5 text-accent" />
               Savings Goals (Celengan Pi)
             </CardTitle>
             <CardDescription className="text-xs">Track Umrah, Tech &amp; Property goals in Pi</CardDescription>
@@ -1068,7 +1068,7 @@ export function DashboardV5ToV8Modules({
                     />
                     <Button
                       size="sm"
-                      className="min-h-10 text-xs bg-[#593B8B] text-white"
+                      className="min-h-10 text-xs bg-primary text-primary-foreground"
                       onClick={() => {
                         const amt = Number.parseFloat(goalAddAmount[g.id] || "10") || 10
                         try {
@@ -1149,7 +1149,7 @@ export function DashboardV5ToV8Modules({
             {receiveAddress}
           </div>
           <Button
-            className="w-full min-h-12 bg-[#593B8B] text-white"
+            className="w-full min-h-12 bg-primary text-primary-foreground"
             onClick={() => {
               navigator.clipboard?.writeText(receiveAddress)
               toast({ title: "Wallet Address Copied", description: receiveAddress })
@@ -1187,7 +1187,7 @@ export function DashboardV5ToV8Modules({
             <Input value={requestFrom} onChange={(e) => setRequestFrom(e.target.value)} placeholder="@username" className="min-h-12" />
             <Input type="number" min="1" value={requestAmt} onChange={(e) => setRequestAmt(e.target.value)} placeholder="Amount in Pi" className="min-h-12" />
             <Button
-              className="w-full min-h-12 bg-[#593B8B] text-white"
+              className="w-full min-h-12 bg-primary text-primary-foreground"
               onClick={() => {
                 setRequestPiOpen(false)
                 toast({

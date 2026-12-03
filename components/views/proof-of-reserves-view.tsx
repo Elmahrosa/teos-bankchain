@@ -104,7 +104,7 @@ export function ProofOfReservesView() {
             ) : (
               <Badge className="bg-emerald-600 text-white">Real-Time Telemetry</Badge>
             )}
-            <Badge variant="outline" className="border-[#593B8B]/40 text-[#593B8B] dark:text-[#b794f4]">
+            <Badge variant="outline" className="border-accent/40 text-accent dark:text-[#b794f4]">
               Pi Block Explorer Linked
             </Badge>
           </div>
@@ -119,7 +119,7 @@ export function ProofOfReservesView() {
               <Link href="/login">Sign in with Pi</Link>
             </Button>
           )}
-          <Button onClick={handleDownloadPdf} className="min-h-12 bg-[#593B8B] hover:bg-[#492e75] text-white">
+          <Button onClick={handleDownloadPdf} className="min-h-12 bg-primary hover:bg-primary/90 text-primary-foreground">
             <Download className="w-4 h-4 mr-2" />
             Download Audit Report PDF
           </Button>
@@ -127,10 +127,10 @@ export function ProofOfReservesView() {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="border-[#593B8B]/30">
+        <Card className="border-accent/30">
           <CardContent className="pt-5">
             <p className="text-xs text-muted-foreground">Total Pi Locked</p>
-            <p className="text-2xl font-bold tabular-nums mt-1 text-[#593B8B] dark:text-[#c4a7f7]">
+            <p className="text-2xl font-bold tabular-nums mt-1 text-accent">
               {totalPiLocked.toLocaleString()} Pi
             </p>
             <p className="text-xs text-emerald-600 mt-1">
@@ -165,10 +165,10 @@ export function ProofOfReservesView() {
         </Card>
       </div>
 
-      <Card className="border-[#593B8B]/25">
+      <Card className="border-accent/25">
         <CardHeader>
           <CardTitle className="text-base flex items-center gap-2">
-            <GitBranch className="w-4 h-4 text-[#593B8B]" />
+            <GitBranch className="w-4 h-4 text-accent" />
             Interactive Merkle Leaf Verifier
           </CardTitle>
           <CardDescription>
@@ -184,7 +184,7 @@ export function ProofOfReservesView() {
               onChange={(e) => setLookupHandle(e.target.value)}
               required
             />
-            <Button type="submit" className="min-h-12 px-6 bg-[#593B8B] hover:bg-[#492e75] text-white">
+            <Button type="submit" className="min-h-12 px-6 bg-primary hover:bg-primary/90 text-primary-foreground">
               <Search className="w-4 h-4 mr-2" />
               Verify Inclusion
             </Button>
@@ -219,7 +219,7 @@ export function ProofOfReservesView() {
       <Card>
         <CardHeader>
           <CardTitle className="text-base flex items-center gap-2">
-            <Landmark className="w-4 h-4 text-[#593B8B]" />
+            <Landmark className="w-4 h-4 text-accent" />
             Public TEOS Treasury Pi Wallet Addresses
           </CardTitle>
           <CardDescription>Inspect live balances directly on Pi Network Block Explorer</CardDescription>
@@ -263,7 +263,7 @@ export function ProofOfReservesView() {
       <Header />
       <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
         <div className="mb-4 flex items-center gap-2 text-xs text-muted-foreground">
-          <FileCheck2 className="w-4 h-4 text-[#593B8B]" />
+          <FileCheck2 className="w-4 h-4 text-accent" />
           <span>Public Transparency Portal · Accessible without login</span>
         </div>
         {body}

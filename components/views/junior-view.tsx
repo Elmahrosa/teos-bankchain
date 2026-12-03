@@ -58,7 +58,7 @@ export function JuniorView() {
           </Card>
         ) : (
           <>
-            <Card className="bg-gradient-to-r from-[#593B8B]/15 via-pink-500/10 to-amber-500/10 border-[#593B8B]/30">
+            <Card className="bg-gradient-to-r from-accent/15 via-pink-500/10 to-amber-500/10 border-accent/30">
               <CardContent className="pt-6 flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-4">
                   <div className="w-16 h-16 rounded-2xl bg-pink-500/20 border border-pink-500/40 flex items-center justify-center">
@@ -66,12 +66,12 @@ export function JuniorView() {
                   </div>
                   <div>
                     <p className="text-xs font-semibold text-muted-foreground">{kid.name} ({kid.piUsername}) Demo Piggy Bank</p>
-                    <p className="text-3xl font-extrabold text-[#593B8B] dark:text-[#c4a7f7] tabular-nums">{kid.balancePi.toFixed(2)} π</p>
+                    <p className="text-3xl font-extrabold text-accent tabular-nums">{kid.balancePi.toFixed(2)} π</p>
                     <p className="text-xs text-muted-foreground">Spent today: {kid.spentTodayPi} π / {kid.dailyLimitPi} π limit</p>
                   </div>
                 </div>
                 <Button
-                  className="min-h-12 bg-[#593B8B] text-white font-semibold"
+                  className="min-h-12 bg-primary text-primary-foreground font-semibold"
                   onClick={() => {
                     try {
                       bankingStore.sendKidAllowance(kid.id, 2)
@@ -123,7 +123,7 @@ export function JuniorView() {
               <Card className="lg:col-span-6">
                 <CardHeader>
                   <CardTitle className="text-base flex items-center gap-2">
-                    <Shield className="w-4 h-4 text-[#593B8B]" />
+                    <Shield className="w-4 h-4 text-accent" />
                     Parent Safety &amp; Purchase Approvals
                   </CardTitle>
                 </CardHeader>

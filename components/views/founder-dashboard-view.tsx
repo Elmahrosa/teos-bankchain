@@ -351,7 +351,7 @@ export function FounderDashboardView() {
                   Market Feed Diagnostics · Status: {marketFeedDebug.feedStatus}
                 </CardTitle>
                 <div className="flex flex-wrap gap-2 text-xs">
-                  <Badge className="bg-[#593B8B] text-white">Mode: {marketFeedDebug.mode}</Badge>
+                  <Badge className="bg-primary text-primary-foreground">Mode: {marketFeedDebug.mode}</Badge>
                   <Badge variant="secondary">Last Status Code: {marketFeedDebug.httpStatus}</Badge>
                   <Badge variant="secondary">Latency: {marketFeedDebug.clientLatencyMs}ms</Badge>
                 </div>

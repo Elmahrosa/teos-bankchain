@@ -739,19 +739,19 @@ export function AIChatAssistant() {
         <Button
           onClick={() => setIsOpen(true)}
           aria-label="TEOS AI - Your Pi Banker"
-          className="fixed bottom-20 right-4 z-40 min-h-12 px-4 rounded-full shadow-xl hover:scale-105 transition-transform bg-[#593B8B] hover:bg-[#492e75] text-white font-semibold gap-2 lg:bottom-6"
+          className="fixed bottom-20 right-4 z-40 min-h-12 px-4 rounded-full shadow-xl hover:scale-105 transition-transform bg-primary hover:bg-primary/90 text-primary-foreground font-semibold gap-2 lg:bottom-6"
         >
-          <Sparkles className="w-4 h-4 text-amber-300" />
+          <Sparkles className="w-4 h-4 text-primary-foreground" />
           <span>TEOS AI Banker</span>
         </Button>
       )}
 
       {isOpen && (
-        <Card className="fixed bottom-20 right-4 z-40 w-[calc(100vw-2rem)] max-w-md h-[min(39rem,calc(100dvh-6.5rem))] flex flex-col shadow-2xl border border-[#593B8B]/30 lg:bottom-6 overflow-hidden">
-          <div className="flex items-center justify-between px-4 py-3 bg-[#0B1A3A] text-white shrink-0">
+        <Card className="fixed bottom-20 right-4 z-40 w-[calc(100vw-2rem)] max-w-md h-[min(39rem,calc(100dvh-6.5rem))] flex flex-col shadow-2xl border border-accent/30 lg:bottom-6 overflow-hidden">
+          <div className="flex items-center justify-between border-b border-border bg-card px-4 py-3 text-foreground shrink-0">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-full bg-[#593B8B] border border-amber-400/60 flex items-center justify-center shrink-0">
-                <Bot className="w-5 h-5 text-amber-300" />
+              <div className="w-9 h-9 rounded-full bg-primary border border-accent/40 flex items-center justify-center shrink-0">
+                <Bot className="w-5 h-5 text-primary-foreground" />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
@@ -810,7 +810,7 @@ export function AIChatAssistant() {
                 className={cn(
                   "flex items-center justify-center gap-1 py-2.5 font-medium border-b-2 transition-colors",
                   activeTab === tab.id
-                    ? "border-[#593B8B] text-[#593B8B] dark:text-[#b794f4] bg-background"
+                    ? "border-accent text-accent dark:text-[#b794f4] bg-background"
                     : "border-transparent text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -830,7 +830,7 @@ export function AIChatAssistant() {
                   >
                     <div
                       className={cn("w-7 h-7 rounded-full flex items-center justify-center shrink-0 mt-0.5 text-xs font-bold", {
-                        "bg-[#593B8B] text-white": message.role === "assistant" || message.role === "user",
+                        "bg-primary text-primary-foreground": message.role === "assistant" || message.role === "user",
                         "bg-destructive/15 text-destructive": message.role === "system",
                       })}
                     >
@@ -840,7 +840,7 @@ export function AIChatAssistant() {
                       <div
                         className={cn("rounded-2xl px-3.5 py-2.5 max-w-[92%] text-sm shadow-xs", {
                           "bg-card border border-border text-foreground rounded-tl-sm": message.role === "assistant",
-                          "bg-[#593B8B] text-white rounded-tr-sm": message.role === "user",
+                          "bg-primary text-primary-foreground rounded-tr-sm": message.role === "user",
                         })}
                         dir={message.language === "ar" ? "rtl" : "ltr"}
                       >
@@ -852,7 +852,7 @@ export function AIChatAssistant() {
                               <BarChart data={liveBudgetData}>
                                 <XAxis dataKey="category" tick={{ fontSize: 9 }} />
                                 <YAxis tick={{ fontSize: 9 }} width={24} />
-                                <Bar dataKey="spentPi" fill="#593B8B" radius={[4, 4, 0, 0]} />
+                                <Bar dataKey="spentPi" fill="var(--chart-1)" radius={[4, 4, 0, 0]} />
                               </BarChart>
                             </ResponsiveContainer>
                           </div>
@@ -895,7 +895,7 @@ export function AIChatAssistant() {
 
                 {isLoading && (
                   <div className="flex gap-2 items-center text-xs text-muted-foreground">
-                    <div className="w-7 h-7 rounded-full bg-[#593B8B] text-white flex items-center justify-center shrink-0">
+                    <div className="w-7 h-7 rounded-full bg-primary text-primary-foreground flex items-center justify-center shrink-0">
                       <Bot className="w-3.5 h-3.5" />
                     </div>
                     <div className="bg-card border rounded-2xl px-3.5 py-2 flex items-center gap-2">
@@ -911,7 +911,7 @@ export function AIChatAssistant() {
               {needsEscalation && (
                 <div className="px-4 py-2 bg-muted/60 border-t border-border flex items-center justify-between gap-2 shrink-0">
                   <div className="flex items-center gap-2 text-xs">
-                    <PhoneCall className="w-3.5 h-3.5 text-[#593B8B]" />
+                    <PhoneCall className="w-3.5 h-3.5 text-accent" />
                     <span>Need human support?</span>
                   </div>
                   <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => setShowTicketDialog(true)}>
@@ -925,7 +925,7 @@ export function AIChatAssistant() {
                   <button
                     key={chip.label}
                     onClick={() => handleSendMessage(chip.prompt)}
-                    className="px-2.5 py-1 rounded-md border border-[#593B8B]/30 bg-card hover:bg-[#593B8B]/10 text-[11px] font-medium text-[#593B8B] dark:text-[#c4a7f7] transition-colors"
+                    className="px-2.5 py-1 rounded-md border border-accent/30 bg-card hover:bg-accent/10 text-[11px] font-medium text-accent transition-colors"
                   >
                     {chip.label}
                   </button>
@@ -949,7 +949,7 @@ export function AIChatAssistant() {
                     onClick={() => receiptInputRef.current?.click()}
                     title="Attach Receipt Photo"
                   >
-                    <Camera className="w-4 h-4 text-[#593B8B]" />
+                    <Camera className="w-4 h-4 text-accent" />
                   </Button>
                   <Button
                     type="button"
@@ -959,7 +959,7 @@ export function AIChatAssistant() {
                     onClick={handleVoiceInput}
                     title="Speak Voice Command"
                   >
-                    {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4 text-[#593B8B]" />}
+                    {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4 text-accent" />}
                   </Button>
                   <Input
                     ref={inputRef}
@@ -974,7 +974,7 @@ export function AIChatAssistant() {
                     onClick={() => handleSendMessage()}
                     disabled={!inputValue.trim() || isLoading}
                     size="icon"
-                    className="h-11 w-11 shrink-0 bg-[#593B8B] hover:bg-[#492e75] text-white"
+                    className="h-11 w-11 shrink-0 bg-primary hover:bg-primary/90 text-primary-foreground"
                   >
                     <Send className="w-4 h-4" />
                   </Button>
@@ -996,7 +996,7 @@ export function AIChatAssistant() {
                         : "No data yet - Connect Pi Wallet"}
                   </p>
                 </div>
-                <Badge className={isDemoMode ? "bg-amber-400 text-[#0B1A3A]" : "bg-[#593B8B] text-white"}>
+                <Badge className={isDemoMode ? "bg-amber-400 text-[#0B1A3A]" : "bg-primary text-primary-foreground"}>
                   {isDemoMode ? "DEMO - NOT REAL MONEY" : "On-Chain"}
                 </Badge>
               </div>
@@ -1007,7 +1007,7 @@ export function AIChatAssistant() {
                       <XAxis dataKey="category" tick={{ fontSize: 11 }} />
                       <YAxis tick={{ fontSize: 11 }} width={32} />
                       <Tooltip />
-                      <Bar dataKey="spentPi" fill="#593B8B" radius={[6, 6, 0, 0]} />
+                      <Bar dataKey="spentPi" fill="var(--chart-1)" radius={[6, 6, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -1044,7 +1044,7 @@ export function AIChatAssistant() {
                       <XAxis dataKey="day" tick={{ fontSize: 10 }} />
                       <YAxis domain={["auto", "auto"]} tick={{ fontSize: 10 }} width={38} />
                       <Tooltip formatter={(v: number) => [`$${v.toFixed(4)}`, "Close"]} />
-                      <Line type="monotone" dataKey="priceUsd" stroke="#593B8B" strokeWidth={2.5} dot={false} />
+                      <Line type="monotone" dataKey="priceUsd" stroke="var(--chart-1)" strokeWidth={2.5} dot={false} />
                     </LineChart>
                   </ResponsiveContainer>
                 </div>
@@ -1070,7 +1070,7 @@ export function AIChatAssistant() {
                   <div className="rounded-xl border p-3.5 space-y-2.5 bg-muted/30">
                     <div className="flex items-center justify-between text-xs font-semibold">
                       <span>{bankingState.autoSaveGoal.title}</span>
-                      <span className="tabular-nums text-[#593B8B]">
+                      <span className="tabular-nums text-accent">
                         {bankingState.autoSaveGoal.currentSavedPi} / {bankingState.autoSaveGoal.targetPi} π ({autoSaveProgress}%)
                       </span>
                     </div>

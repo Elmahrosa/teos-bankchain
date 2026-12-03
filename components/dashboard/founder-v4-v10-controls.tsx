@@ -120,7 +120,7 @@ export function FounderV4V10Controls() {
   }
 
   return (
-    <Card className="border-[#593B8B]/30">
+    <Card className="border-accent/30">
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -149,7 +149,7 @@ export function FounderV4V10Controls() {
           </div>
           <div className="rounded-lg border p-3">
             <p className="text-muted-foreground flex items-center gap-1">
-              <Activity className="w-3.5 h-3.5 text-[#593B8B]" /> Registered Pioneers
+              <Activity className="w-3.5 h-3.5 text-accent" /> Registered Pioneers
             </p>
             <p className="text-xl font-bold tabular-nums mt-1">{telemetry?.realUserCount ?? 0}</p>
           </div>
@@ -210,7 +210,7 @@ export function FounderV4V10Controls() {
                     onChange={(e) => setBannerText(e.target.value)}
                   />
                 </div>
-                <Button type="submit" className="min-h-10 bg-[#593B8B] hover:bg-[#492e75] text-white">
+                <Button type="submit" className="min-h-10 bg-primary hover:bg-primary/90 text-primary-foreground">
                   Save Global Settings
                 </Button>
               </div>

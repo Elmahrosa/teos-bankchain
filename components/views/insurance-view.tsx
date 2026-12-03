@@ -76,7 +76,7 @@ export function InsuranceView() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-              <ShieldCheck className="w-6 h-6 text-[#593B8B]" />
+              <ShieldCheck className="w-6 h-6 text-accent" />
               TEOS Insurance — Protect Everything with Pi
             </h1>
             <Badge className="bg-emerald-600 text-white">Instant Policy Issuance</Badge>
@@ -90,17 +90,17 @@ export function InsuranceView() {
           {INSURANCE_PRODUCTS.map((prod) => {
             const Icon = prod.icon
             return (
-              <Card key={prod.id} className="flex flex-col border-[#593B8B]/20">
+              <Card key={prod.id} className="flex flex-col border-accent/20">
                 <CardHeader>
-                  <div className="w-10 h-10 rounded-lg bg-[#593B8B]/10 flex items-center justify-center mb-2">
-                    <Icon className="w-5 h-5 text-[#593B8B]" />
+                  <div className="w-10 h-10 rounded-lg bg-accent/10 flex items-center justify-center mb-2">
+                    <Icon className="w-5 h-5 text-accent" />
                   </div>
                   <CardTitle className="text-base">{prod.name}</CardTitle>
                   <CardDescription className="text-xs">{prod.coverage}</CardDescription>
                 </CardHeader>
                 <CardContent className="mt-auto space-y-3">
-                  <p className="text-2xl font-bold text-[#593B8B] dark:text-[#c4a7f7]">{prod.priceLabel}</p>
-                  <Button className="w-full bg-[#593B8B] hover:bg-[#492e75] text-white" onClick={() => handleBuy(prod)}>
+                  <p className="text-2xl font-bold text-accent">{prod.priceLabel}</p>
+                  <Button className="w-full bg-primary hover:bg-primary/90 text-primary-foreground" onClick={() => handleBuy(prod)}>
                     Buy Insurance with Pi
                   </Button>
                 </CardContent>
@@ -178,7 +178,7 @@ export function InsuranceView() {
                 required
               />
             </div>
-            <Button type="submit" className="w-full bg-[#593B8B] text-white">
+            <Button type="submit" className="w-full bg-primary text-primary-foreground">
               Submit Claim (Pending Review)
             </Button>
           </form>

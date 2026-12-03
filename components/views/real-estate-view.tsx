@@ -42,7 +42,7 @@ export function RealEstateView() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-              <Building className="w-6 h-6 text-[#593B8B]" />
+              <Building className="w-6 h-6 text-accent" />
               TEOS Real Estate — Global Foreign Properties
             </h1>
             <Badge className="bg-emerald-600 text-white">Full Deed or 100 π Fractional</Badge>
@@ -55,7 +55,7 @@ export function RealEstateView() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {state.v3.realEstateProperties.map((prop) => (
-            <Card key={prop.id} className="overflow-hidden flex flex-col border-[#593B8B]/20">
+            <Card key={prop.id} className="overflow-hidden flex flex-col border-accent/20">
               <div className="h-56 w-full bg-slate-900 overflow-hidden">
                 <img
                   src={prop.imageUrl}
@@ -71,7 +71,7 @@ export function RealEstateView() {
               <CardHeader className="pb-2">
                 <div className="flex items-center justify-between text-xs">
                   <span className="flex items-center gap-1 text-muted-foreground">
-                    <MapPin className="w-3.5 h-3.5 text-[#593B8B]" /> {prop.cityCountry}
+                    <MapPin className="w-3.5 h-3.5 text-accent" /> {prop.cityCountry}
                   </span>
                   <Badge variant="outline">
                     Owned: {prop.ownedFull ? "FULL DEED" : `${prop.fractionalTokensOwned} tokens`}
@@ -84,7 +84,7 @@ export function RealEstateView() {
                 <div className="flex items-baseline justify-between">
                   <div>
                     <p className="text-xs text-muted-foreground">Full Purchase Price</p>
-                    <p className="text-xl font-bold text-[#593B8B] dark:text-[#c4a7f7]">{prop.fullPricePi.toLocaleString()} π</p>
+                    <p className="text-xl font-bold text-accent">{prop.fullPricePi.toLocaleString()} π</p>
                   </div>
                   <div className="text-right">
                     <p className="text-xs text-muted-foreground">Fractional Entry</p>
@@ -95,7 +95,7 @@ export function RealEstateView() {
                   <Button variant="outline" onClick={() => setSelected(prop)}>
                     Inspect &amp; Installment
                   </Button>
-                  <Button className="bg-[#593B8B] hover:bg-[#492e75] text-white" onClick={() => handleBuy(prop.id, "fractional", 1)}>
+                  <Button className="bg-primary hover:bg-primary/90 text-primary-foreground" onClick={() => handleBuy(prop.id, "fractional", 1)}>
                     <Sparkles className="w-4 h-4 mr-1" /> Buy 100 π Share
                   </Button>
                 </div>
@@ -117,7 +117,7 @@ export function RealEstateView() {
             <div className="space-y-4 text-xs">
               <div className="rounded-lg border bg-muted/40 p-3.5 space-y-1.5">
                 <p className="font-semibold flex items-center gap-1.5">
-                  <Calendar className="w-4 h-4 text-[#593B8B]" />
+                  <Calendar className="w-4 h-4 text-accent" />
                   {selected.installmentMonths}-Month Zero-Interest Pi Installment Plan
                 </p>
                 <p>
@@ -129,7 +129,7 @@ export function RealEstateView() {
                 <Button variant="outline" onClick={() => handleBuy(selected.id, "fractional", 1)}>
                   Buy Fractional (100 π)
                 </Button>
-                <Button className="bg-[#593B8B] text-white" onClick={() => handleBuy(selected.id, "full", 1)}>
+                <Button className="bg-primary text-primary-foreground" onClick={() => handleBuy(selected.id, "full", 1)}>
                   Buy Full ({selected.fullPricePi.toLocaleString()} π)
                 </Button>
               </div>

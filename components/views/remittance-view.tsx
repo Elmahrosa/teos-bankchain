@@ -197,7 +197,7 @@ export function RemittanceView() {
           <div className="flex flex-wrap items-center gap-2">
             <div className="rounded-lg border bg-card px-3 py-2 text-xs">
               <span className="text-muted-foreground">Live Pi Price:</span>{" "}
-              <strong className="font-mono text-[#593B8B] dark:text-[#b794f4]">
+              <strong className="font-mono text-accent dark:text-[#b794f4]">
                 {livePiUsd !== null ? `$${livePiUsd.toFixed(4)} USD` : "Market feed unavailable"}
               </strong>
             </div>
@@ -217,10 +217,10 @@ export function RemittanceView() {
         )}
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <Card className="lg:col-span-7 border-[#593B8B]/25">
+          <Card className="lg:col-span-7 border-accent/25">
             <CardHeader>
               <CardTitle className="text-base flex items-center gap-2">
-                <Globe className="w-4 h-4 text-[#593B8B]" />
+                <Globe className="w-4 h-4 text-accent" />
                 Cross-Border Corridor Calculator
               </CardTitle>
               <CardDescription>
@@ -271,7 +271,7 @@ export function RemittanceView() {
                         key={mode}
                         type="button"
                         variant={deliveryMethod === mode ? "default" : "outline"}
-                        className={`min-h-12 ${deliveryMethod === mode ? "bg-[#593B8B] text-white" : ""}`}
+                        className={`min-h-12 ${deliveryMethod === mode ? "bg-primary text-primary-foreground" : ""}`}
                         onClick={() => setDeliveryMethod(mode)}
                       >
                         {mode}
@@ -320,7 +320,7 @@ export function RemittanceView() {
                 <Button
                   type="submit"
                   disabled={sending || Boolean(telemetry?.globalKillSwitch)}
-                  className="w-full min-h-12 bg-[#593B8B] hover:bg-[#492e75] text-white text-sm font-semibold"
+                  className="w-full min-h-12 bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-semibold"
                 >
                   <Send className="w-4 h-4 mr-2" />
                   {sending
@@ -350,8 +350,8 @@ export function RemittanceView() {
                   <span>Protocol Fee</span>
                   <span>Speed</span>
                 </div>
-                <div className="grid grid-cols-3 items-center rounded-lg border-2 border-[#593B8B] bg-[#593B8B]/10 px-3 py-2.5 font-semibold">
-                  <span className="text-[#593B8B] dark:text-[#c4a7f7] flex items-center gap-1">
+                <div className="grid grid-cols-3 items-center rounded-lg border-2 border-accent bg-accent/10 px-3 py-2.5 font-semibold">
+                  <span className="text-accent flex items-center gap-1">
                     <Sparkles className="w-3.5 h-3.5" />
                     TEOS Pi Rail
                   </span>

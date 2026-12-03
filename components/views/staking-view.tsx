@@ -107,7 +107,7 @@ export function StakingView() {
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-                <Layers className="w-6 h-6 text-[#593B8B]" />
+                <Layers className="w-6 h-6 text-accent" />
                 TEOS Pi Staking — Liquidity Pools
               </h1>
               <Badge className="bg-emerald-600 text-white">Target Up to 22% APY</Badge>
@@ -121,10 +121,10 @@ export function StakingView() {
         </div>
 
         {/* AI Vault Advisor */}
-        <Card className="border-[#593B8B]/30 bg-[#593B8B]/5">
+        <Card className="border-accent/30 bg-accent/5">
           <CardContent className="pt-4 pb-4 flex flex-wrap items-center justify-between gap-3 text-xs">
             <div className="flex items-start gap-2.5">
-              <Brain className="w-5 h-5 text-[#593B8B] shrink-0 mt-0.5" />
+              <Brain className="w-5 h-5 text-accent shrink-0 mt-0.5" />
               <div>
                 <p className="font-bold text-sm">AI Vault Advisor Recommendation</p>
                 <p className="text-muted-foreground">
@@ -153,7 +153,7 @@ export function StakingView() {
               key={pool.id}
               onClick={() => setSelectedPool(pool.id)}
               className={`cursor-pointer transition-all ${
-                selectedPool === pool.id ? "border-2 border-[#593B8B] shadow-md" : "hover:border-[#593B8B]/40"
+                selectedPool === pool.id ? "border-2 border-accent shadow-md" : "hover:border-accent/40"
               }`}
             >
               <CardHeader className="pb-2">
@@ -175,7 +175,7 @@ export function StakingView() {
 
         {/* Calculator + Stake Action */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <Card className="lg:col-span-7 border-[#593B8B]/25">
+          <Card className="lg:col-span-7 border-accent/25">
             <CardHeader>
               <CardTitle className="text-base">Stake Pi Calculator</CardTitle>
               <CardDescription>
@@ -193,7 +193,7 @@ export function StakingView() {
                   <p className="text-xl font-bold text-emerald-600 dark:text-emerald-400">+{estAnnual.toFixed(2)} π / yr</p>
                 </div>
               </div>
-              <Button className="w-full min-h-12 bg-[#593B8B] hover:bg-[#492e75] text-white font-semibold" onClick={handleStake}>
+              <Button className="w-full min-h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold" onClick={handleStake}>
                 Stake {parsed} π Now
               </Button>
             </CardContent>

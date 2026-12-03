@@ -306,7 +306,7 @@ export function IpoView() {
         <TeosContractBadge />
 
         {/* Real Sale Progress + Treasury Balances */}
-        <Card className="border-[#593B8B]/30">
+        <Card className="border-accent/30">
           <CardHeader className="pb-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <CardTitle className="text-base">Real Global Token Sale Progress</CardTitle>
@@ -381,7 +381,7 @@ export function IpoView() {
                 return (
                   <div key={b.title} className="rounded-lg border p-3 space-y-1">
                     <p className="font-bold flex items-center gap-1.5 text-sm">
-                      <Icon className="w-4 h-4 text-[#593B8B]" /> {b.title}
+                      <Icon className="w-4 h-4 text-accent" /> {b.title}
                     </p>
                     <p className="text-muted-foreground">{b.desc}</p>
                   </div>
@@ -393,7 +393,7 @@ export function IpoView() {
 
         {/* Atomic 2-Step Buy Flow + Purchase History */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <Card className="lg:col-span-6 border-[#593B8B]/25">
+          <Card className="lg:col-span-6 border-accent/25">
             <CardHeader>
               <CardTitle className="text-base">Step 1 &amp; 2: Buy Real $TEOS with Pi</CardTitle>
               <CardDescription>
@@ -446,7 +446,7 @@ export function IpoView() {
                 </div>
 
                 {stepStatus && (
-                  <p className="text-xs font-semibold text-[#593B8B] dark:text-amber-300">{stepStatus}</p>
+                  <p className="text-xs font-semibold text-accent dark:text-amber-300">{stepStatus}</p>
                 )}
 
                 {lastOrder && (
@@ -478,7 +478,7 @@ export function IpoView() {
                 <Button
                   type="submit"
                   disabled={buying || (!isDemoMode && (Boolean(ipoData?.sale.ipoPaused) || Boolean(ipoData?.sale.globalKillSwitch)))}
-                  className="w-full min-h-12 bg-[#593B8B] hover:bg-[#492e75] text-white font-semibold"
+                  className="w-full min-h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold"
                 >
                   <Sparkles className="w-4 h-4 mr-1.5" />
                   {buying
@@ -502,7 +502,7 @@ export function IpoView() {
               {!isAuthenticated ? (
                 <div className="rounded-lg border border-dashed p-6 text-center space-y-3">
                   <p className="text-muted-foreground">Connect Pi Wallet to inspect your IPO orders.</p>
-                  <Button type="button" className="min-h-12 bg-[#593B8B] text-white" onClick={() => router.push("/login")}>
+                  <Button type="button" className="min-h-12 bg-primary text-primary-foreground" onClick={() => router.push("/login")}>
                     Connect Pi Wallet
                   </Button>
                 </div>
@@ -551,7 +551,7 @@ export function IpoView() {
                             href={p.explorerUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 underline text-[#593B8B] dark:text-amber-300"
+                            className="inline-flex items-center gap-1 underline text-accent dark:text-amber-300"
                           >
                             Solscan SPL Tx <ExternalLink className="w-3 h-3" />
                           </a>

@@ -33,7 +33,7 @@ export function QrSvg({
   )
 }
 
-const CONFETTI_COLORS = ["#593B8B", "#F59E0B", "#10B981", "#3B82F6", "#EC4899", "#FBBF24"]
+const CONFETTI_COLORS = ["var(--chart-1)", "#F59E0B", "#10B981", "#3B82F6", "#EC4899", "#FBBF24"]
 
 export function ConfettiCelebration({
   active,

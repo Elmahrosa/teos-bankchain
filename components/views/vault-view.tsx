@@ -201,10 +201,10 @@ export function GoldVaultView() {
 
         {/* Physical Delivery + History */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <Card className="lg:col-span-5 border-[#593B8B]/25">
+          <Card className="lg:col-span-5 border-accent/25">
             <CardHeader>
               <CardTitle className="text-base flex items-center gap-2">
-                <Truck className="w-4 h-4 text-[#593B8B]" />
+                <Truck className="w-4 h-4 text-accent" />
                 Request Physical Gold Delivery
               </CardTitle>
               <CardDescription>Insured armored courier within 7 days · Flat 5 π security fee</CardDescription>
@@ -219,7 +219,7 @@ export function GoldVaultView() {
                 <Input className="min-h-12" value={deliveryAddress} onChange={(e) => setDeliveryAddress(e.target.value)} />
               </div>
               <Button
-                className="w-full min-h-12 bg-[#593B8B] text-white"
+                className="w-full min-h-12 bg-primary text-primary-foreground"
                 onClick={() => {
                   if (!isDemoMode) {
                     toast({ title: "No physical gold holdings in Real Mode to ship", variant: "destructive" })

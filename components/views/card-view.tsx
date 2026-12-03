@@ -54,7 +54,7 @@ export function VirtualCardView() {
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-                <CreditCard className="w-6 h-6 text-[#593B8B]" />
+                <CreditCard className="w-6 h-6 text-accent" />
                 TEOS Virtual Card — Global Pi VISA Debit
               </h1>
               {isDemoMode ? (
@@ -75,8 +75,8 @@ export function VirtualCardView() {
         </div>
 
         {!isDemoMode && (
-          <div className="rounded-xl border border-[#593B8B]/30 bg-[#593B8B]/5 p-4 text-xs flex items-start gap-2.5">
-            <AlertCircle className="w-4 h-4 text-[#593B8B] shrink-0 mt-0.5" />
+          <div className="rounded-xl border border-accent/30 bg-accent/5 p-4 text-xs flex items-start gap-2.5">
+            <AlertCircle className="w-4 h-4 text-accent shrink-0 mt-0.5" />
             <div>
               <p className="font-semibold text-sm">Real TEOS VISA Issuing — Partner KYC Onboarding</p>
               <p className="text-muted-foreground mt-0.5">
@@ -92,7 +92,7 @@ export function VirtualCardView() {
               className={`relative rounded-2xl p-6 text-white shadow-xl overflow-hidden transition-all ${
                 frozen
                   ? "bg-gradient-to-br from-slate-800 via-sky-950 to-slate-900 opacity-85"
-                  : "bg-gradient-to-br from-[#0B1A3A] via-[#1B2B5C] to-[#593B8B]"
+                  : "bg-gradient-to-br from-[#0B1A3A] via-[#1B2B5C] to-accent"
               }`}
             >
               <div className="flex items-center justify-between mb-6">
@@ -164,7 +164,7 @@ export function VirtualCardView() {
                 Copy Number
               </Button>
               <Button
-                className="min-h-12 bg-[#593B8B] hover:bg-[#492e75] text-white"
+                className="min-h-12 bg-primary hover:bg-primary/90 text-primary-foreground"
                 disabled={!isDemoMode}
                 onClick={() => setWalletPassModal("Apple Pay")}
               >
@@ -183,7 +183,7 @@ export function VirtualCardView() {
               <div className="rounded-lg border p-4 space-y-2.5">
                 <div className="flex items-center justify-between text-xs font-semibold">
                   <span>Daily Spending Limit</span>
-                  <span className="text-[#593B8B] font-bold">{dailyLimit} π / day</span>
+                  <span className="text-accent font-bold">{dailyLimit} π / day</span>
                 </div>
                 <Slider value={[dailyLimit]} min={10} max={500} step={10} onValueChange={([v]) => setDailyLimit(v)} />
               </div>

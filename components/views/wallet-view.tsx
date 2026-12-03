@@ -109,7 +109,7 @@ export function MultiCryptoWalletView() {
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-                <Wallet className="w-6 h-6 text-[#593B8B]" />
+                <Wallet className="w-6 h-6 text-accent" />
                 TEOS Multi-Coin Crypto Wallet
               </h1>
               {isDemoMode ? (
@@ -140,7 +140,7 @@ export function MultiCryptoWalletView() {
               defaultAsset="PI"
               availableBalance={enrichedCoins.find((c) => c.symbol === "PI")?.balance || 0}
             />
-            <Button className="min-h-12 bg-[#593B8B] hover:bg-[#492e75] text-white" onClick={() => setAddModalOpen(true)}>
+            <Button className="min-h-12 bg-primary hover:bg-primary/90 text-primary-foreground" onClick={() => setAddModalOpen(true)}>
               <Plus className="w-4 h-4 mr-1.5" /> Add Coin (SOL / XRP / TON)
             </Button>
           </div>
@@ -153,7 +153,7 @@ export function MultiCryptoWalletView() {
               TEOS never invents balances. Sign in with Pi Network for live Horizon balances or test in Demo Mode.
             </p>
             <div className="flex justify-center gap-3 pt-1">
-              <Button className="min-h-12 bg-[#593B8B] text-white" onClick={() => router.push("/login")}>
+              <Button className="min-h-12 bg-primary text-primary-foreground" onClick={() => router.push("/login")}>
                 Connect Pi Wallet
               </Button>
               <Button variant="outline" className="min-h-12" onClick={() => enterDemoMode()}>
@@ -164,7 +164,7 @@ export function MultiCryptoWalletView() {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {enrichedCoins.map((c) => (
-              <Card key={c.symbol} className="border-[#593B8B]/20">
+              <Card key={c.symbol} className="border-accent/20">
                 <CardHeader className="pb-2">
                   <div className="flex items-center justify-between gap-2">
                     <div>
@@ -208,7 +208,7 @@ export function MultiCryptoWalletView() {
                     <Button size="sm" variant="outline" className="min-h-12" onClick={() => setReceiveCoin(c)}>
                       <QrCode className="w-3.5 h-3.5 mr-1" /> Receive
                     </Button>
-                    <Button size="sm" className="min-h-12 bg-[#593B8B] text-white" asChild>
+                    <Button size="sm" className="min-h-12 bg-primary text-primary-foreground" asChild>
                       <Link href="/exchange">
                         <ArrowLeftRight className="w-3.5 h-3.5 mr-1" /> Swap
                       </Link>
@@ -243,7 +243,7 @@ export function MultiCryptoWalletView() {
               <Label className="text-xs">Amount ({sendCoin?.symbol})</Label>
               <Input className="min-h-12" type="number" step="0.001" min="0.001" value={amount} onChange={(e) => setAmount(e.target.value)} required />
             </div>
-            <Button type="submit" className="w-full min-h-12 bg-[#593B8B] text-white">Confirm Transfer</Button>
+            <Button type="submit" className="w-full min-h-12 bg-primary text-primary-foreground">Confirm Transfer</Button>
           </form>
         </DialogContent>
       </Dialog>

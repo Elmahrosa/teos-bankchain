@@ -35,7 +35,7 @@ export function EventsView() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-              <Calendar className="w-6 h-6 text-[#593B8B]" />
+              <Calendar className="w-6 h-6 text-accent" />
               TEOS Events — Global Summits &amp; Meetups
             </h1>
             <Badge className="bg-emerald-600 text-white">NFT QR Passes</Badge>
@@ -47,11 +47,11 @@ export function EventsView() {
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
           {state.v3.teosEvents.map((evt) => (
-            <Card key={evt.id} className="flex flex-col border-[#593B8B]/20">
+            <Card key={evt.id} className="flex flex-col border-accent/20">
               <CardHeader>
                 <div className="flex items-center justify-between">
                   <Badge variant="outline">{evt.dateLabel}</Badge>
-                  <Badge className={evt.pricePi === 0 ? "bg-emerald-600 text-white" : "bg-[#593B8B] text-white"}>
+                  <Badge className={evt.pricePi === 0 ? "bg-emerald-600 text-white" : "bg-primary text-primary-foreground"}>
                     {evt.pricePi === 0 ? "FREE" : `${evt.pricePi} π`}
                   </Badge>
                 </div>
@@ -67,7 +67,7 @@ export function EventsView() {
                     <Ticket className="w-4 h-4 mr-1.5" /> View Ticket QR
                   </Button>
                 ) : (
-                  <Button className="w-full bg-[#593B8B] hover:bg-[#492e75] text-white" onClick={() => handleRegister(evt)}>
+                  <Button className="w-full bg-primary hover:bg-primary/90 text-primary-foreground" onClick={() => handleRegister(evt)}>
                     Register ({evt.pricePi === 0 ? "Free Pass" : `${evt.pricePi} π`})
                   </Button>
                 )}

@@ -69,7 +69,7 @@ export function HelpView() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-              <HelpCircle className="w-6 h-6 text-[#593B8B]" />
+              <HelpCircle className="w-6 h-6 text-accent" />
               TEOS Help Center &amp; 24/7 AI Support
             </h1>
             <Badge className="bg-emerald-600 text-white">Live Founder Inbox</Badge>
@@ -101,10 +101,10 @@ export function HelpView() {
             </CardContent>
           </Card>
 
-          <Card className="lg:col-span-5 border-[#593B8B]/25">
+          <Card className="lg:col-span-5 border-accent/25">
             <CardHeader>
               <CardTitle className="text-base flex items-center gap-2">
-                <Bot className="w-4 h-4 text-[#593B8B]" />
+                <Bot className="w-4 h-4 text-accent" />
                 Contact Founder Support
               </CardTitle>
               <CardDescription>Messages appear immediately inside Founder Command Center</CardDescription>
@@ -119,7 +119,7 @@ export function HelpView() {
                   <Label className="text-xs">Message</Label>
                   <Textarea rows={4} placeholder="Describe how our team can help..." value={message} onChange={(e) => setMessage(e.target.value)} required />
                 </div>
-                <Button type="submit" className="w-full bg-[#593B8B] hover:bg-[#492e75] text-white">
+                <Button type="submit" className="w-full bg-primary hover:bg-primary/90 text-primary-foreground">
                   <Send className="w-4 h-4 mr-1.5" /> Send to Founder
                 </Button>
               </form>

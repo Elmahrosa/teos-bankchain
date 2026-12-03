@@ -54,65 +54,65 @@ export function LiveActivityFeed({ compact = false }: { compact?: boolean }) {
   const maxRows = compact ? 4 : 6
 
   return (
-    <Card className="border-primary/20 bg-card/95">
-      <CardHeader className="pb-3 flex flex-row items-center justify-between gap-2">
+    <Card className="hairline-card gap-0 bg-card py-0">
+      <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border p-5 sm:p-6">
         <div className="flex items-center gap-2">
-          <Sparkles className="w-4 h-4 text-[#593B8B]" />
-          <CardTitle className="text-base">Live Pi Network Activity</CardTitle>
+          <Sparkles className="w-4 h-4 text-accent" />
+          <CardTitle className="font-serif text-2xl font-medium text-foreground">Live Pi Network Activity</CardTitle>
         </div>
         {isDemoMode ? (
-          <Badge className="bg-amber-500 text-slate-950 font-bold text-[10px]">
+          <Badge className="rounded-[2px] border-accent/40 bg-accent/10 font-mono text-[0.55rem] font-medium uppercase tracking-[0.12em] text-foreground">
             DEMO ACTIVITY - NOT REAL
           </Badge>
         ) : (
-          <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-emerald-500" />
+          <Badge className="gap-1.5 rounded-[2px] border-primary/40 bg-primary/10 font-mono text-[0.55rem] font-medium uppercase tracking-[0.12em] text-foreground">
+            <span className="h-1.5 w-1.5 rounded-full bg-primary" />
             REAL LEDGER
           </Badge>
         )}
       </CardHeader>
 
-      <CardContent className="space-y-2.5">
+      <CardContent className="space-y-2.5 p-5 sm:p-6">
         {isDemoMode ? (
           <>
-            <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+            <div className="border border-accent/40 bg-accent/10 px-3 py-2 font-mono text-[0.58rem] uppercase leading-relaxed tracking-[0.1em] text-foreground">
               DEMO ACTIVITY - NOT REAL · Sandbox transactions from @demo_user only
             </div>
             {state.transactions.slice(0, maxRows).map((tx) => (
               <div
                 key={tx.id}
-                className="flex items-center justify-between gap-3 rounded-lg border bg-muted/30 px-3 py-2 text-xs"
+                className="flex items-center justify-between gap-3 border border-border bg-muted/30 px-3 py-2 text-xs"
               >
                 <div className="min-w-0">
                   <p className="truncate font-medium text-foreground">
-                    <span className="font-semibold text-[#593B8B] dark:text-[#b794f4]">@demo_user</span>{" "}
+                    <span className="font-mono text-[0.65rem] uppercase tracking-[0.08em] text-accent">@demo_user</span>{" "}
                     {tx.description}
                   </p>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="font-mono text-[0.55rem] uppercase tracking-[0.1em] text-muted-foreground">
                     {new Date(tx.createdAt).toLocaleString()}
                   </p>
                 </div>
-                <Badge variant="secondary" className="shrink-0 font-bold tabular-nums gap-1">
+                <Badge variant="secondary" className="shrink-0 gap-1 rounded-[2px] font-mono text-[0.6rem] font-bold tabular-nums">
                   {tx.amount} {tx.currency}
-                  <ArrowUpRight className="w-3 h-3 text-amber-500" />
+                  <ArrowUpRight className="w-3 h-3 text-accent" />
                 </Badge>
               </div>
             ))}
           </>
         ) : loading ? (
           <div className="space-y-2">
-            <Skeleton className="h-12 w-full rounded-lg" />
-            <Skeleton className="h-12 w-full rounded-lg" />
-            <Skeleton className="h-12 w-full rounded-lg" />
+            <Skeleton className="h-12 w-full rounded-[4px]" />
+            <Skeleton className="h-12 w-full rounded-[4px]" />
+            <Skeleton className="h-12 w-full rounded-[4px]" />
           </div>
         ) : activities.length === 0 ? (
-          <div className="rounded-xl border border-dashed p-6 text-center space-y-3">
+          <div className="space-y-3 border border-dashed border-border p-6 text-center">
             <p className="text-xs text-muted-foreground">
               No activity yet. Connect Pi Wallet and make your first transaction.
             </p>
-            <Button asChild className="min-h-12 bg-[#593B8B] hover:bg-[#492e75] text-white font-semibold">
+            <Button asChild className="min-h-12 bg-primary font-mono text-[0.65rem] uppercase tracking-[0.12em] text-primary-foreground hover:bg-primary/90">
               <Link href="/login">
-                <Wallet className="w-4 h-4 mr-2" />
+                <Wallet className="w-4 h-4" />
                 Connect Pi Wallet
               </Link>
             </Button>
@@ -121,30 +121,30 @@ export function LiveActivityFeed({ compact = false }: { compact?: boolean }) {
           activities.slice(0, maxRows).map((item) => (
             <div
               key={item.id}
-              className="flex items-center justify-between gap-3 rounded-lg border bg-muted/30 px-3 py-2 text-xs"
+              className="flex items-center justify-between gap-3 border border-border bg-muted/30 px-3 py-2 text-xs"
             >
               <div className="min-w-0">
                 <p className="truncate font-medium text-foreground">
-                  <span className="font-semibold text-[#593B8B] dark:text-[#b794f4]">@{item.username}</span>{" "}
+                  <span className="font-mono text-[0.65rem] uppercase tracking-[0.08em] text-accent">@{item.username}</span>{" "}
                   {item.action}
                 </p>
-                <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+                <div className="flex items-center gap-2 font-mono text-[0.55rem] uppercase tracking-[0.1em] text-muted-foreground">
                   <span>{new Date(item.createdAt).toLocaleString()}</span>
                   <span>·</span>
                   <a
                     href={item.explorerUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-0.5 font-mono text-[#593B8B] dark:text-amber-300 hover:underline"
+                    className="inline-flex items-center gap-0.5 text-foreground underline decoration-accent underline-offset-2 hover:text-accent"
                   >
                     {item.txHash.slice(0, 10)}…
                     <ExternalLink className="w-2.5 h-2.5" />
                   </a>
                 </div>
               </div>
-              <Badge variant="secondary" className="shrink-0 font-bold tabular-nums gap-1">
+              <Badge variant="secondary" className="shrink-0 gap-1 rounded-[2px] font-mono text-[0.6rem] font-bold tabular-nums">
                 {item.amount}
-                <ArrowUpRight className="w-3 h-3 text-emerald-600" />
+                <ArrowUpRight className="w-3 h-3 text-primary" />
               </Badge>
             </div>
           ))

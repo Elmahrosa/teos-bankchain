@@ -179,7 +179,7 @@ export function DepositView() {
                   href={`https://blockexplorer.minepi.com/tx/${realDepositReceipt.txid}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 font-semibold text-[#593B8B] dark:text-amber-300 hover:underline"
+                  className="inline-flex items-center gap-1 font-semibold text-accent dark:text-amber-300 hover:underline"
                 >
                   Verify on Pi Block Explorer <ExternalLink className="w-3.5 h-3.5" />
                 </a>

@@ -24,7 +24,7 @@ export function NftView() {
   const rarityColor = (r: string) => {
     if (r === "Mythic") return "bg-rose-600 text-white"
     if (r === "Legendary") return "bg-amber-500 text-slate-950 font-bold"
-    if (r === "Epic") return "bg-[#593B8B] text-white"
+    if (r === "Epic") return "bg-primary text-primary-foreground"
     return "bg-sky-600 text-white"
   }
 
@@ -77,7 +77,7 @@ export function NftView() {
               {isDemoMode ? (
                 <Badge className="bg-amber-400 text-[#0B1A3A] font-bold">DEMO - NOT REAL MONEY</Badge>
               ) : (
-                <Badge className="bg-[#593B8B] text-white">Pi SDK Collectible Mint</Badge>
+                <Badge className="bg-primary text-primary-foreground">Pi SDK Collectible Mint</Badge>
               )}
             </div>
             <p className="text-sm text-muted-foreground mt-1">
@@ -104,7 +104,7 @@ export function NftView() {
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
                 {displayed.map((nft) => (
-                  <Card key={nft.id} className="overflow-hidden flex flex-col border-[#593B8B]/20">
+                  <Card key={nft.id} className="overflow-hidden flex flex-col border-accent/20">
                     <div className="h-48 w-full bg-slate-950 overflow-hidden">
                       <img
                         src={nft.imageUrl}
@@ -127,12 +127,12 @@ export function NftView() {
                     </CardHeader>
                     <CardContent className="mt-auto space-y-3">
                       <div className="flex items-center justify-between">
-                        <span className="text-xl font-bold text-[#593B8B] dark:text-[#c4a7f7]">{nft.pricePi.toLocaleString()} π</span>
+                        <span className="text-xl font-bold text-accent">{nft.pricePi.toLocaleString()} π</span>
                         {isDemoMode && nft.listedForSale && <Badge className="bg-amber-500 text-slate-950 text-[10px]">Listed</Badge>}
                       </div>
                       {!(isDemoMode && nft.owned) ? (
                         <Button
-                          className="w-full min-h-12 bg-[#593B8B] hover:bg-[#492e75] text-white font-semibold"
+                          className="w-full min-h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold"
                           onClick={() => handleBuyNft(nft.id, nft.name, nft.rarity, nft.pricePi)}
                         >
                           <Sparkles className="w-4 h-4 mr-1.5" />

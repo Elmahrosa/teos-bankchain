@@ -32,7 +32,7 @@ import { useToast } from "@/hooks/use-toast"
 
 const CARD_STYLE: Record<CardV2Tier, string> = {
   gold: "bg-gradient-to-br from-amber-900 via-slate-900 to-amber-950 text-amber-50 border-amber-500/40",
-  travel: "bg-gradient-to-br from-[#2d1b4e] via-[#593B8B] to-slate-900 text-white border-[#9d7ad2]/40",
+  travel: "bg-gradient-to-br from-[#2d1b4e] via-accent to-slate-900 text-white border-[#9d7ad2]/40",
   student: "bg-gradient-to-br from-emerald-900 via-slate-900 to-teal-950 text-emerald-50 border-emerald-500/40",
 }
 
@@ -76,13 +76,13 @@ export function VirtualCardV2Section() {
   if (!activeCard) return null
 
   return (
-    <Card className="border-[#593B8B]/25">
+    <Card className="border-accent/25">
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <CardTitle className="text-base flex items-center gap-2">
-                <CreditCard className="w-4 h-4 text-[#593B8B]" />
+                <CreditCard className="w-4 h-4 text-accent" />
                 TEOS Virtual Card 2.0 (Multi-Tier Smart Cards)
               </CardTitle>
               {isDemoMode ? (
@@ -103,7 +103,7 @@ export function VirtualCardV2Section() {
                   size="sm"
                   variant={activeCard.tier === c.tier ? "default" : "outline"}
                   className={
-                    activeCard.tier === c.tier ? "bg-[#593B8B] hover:bg-[#492e75] text-white" : ""
+                    activeCard.tier === c.tier ? "bg-primary hover:bg-primary/90 text-primary-foreground" : ""
                   }
                   onClick={() => setSelectedTier(c.tier)}
                 >
@@ -188,7 +188,7 @@ export function VirtualCardV2Section() {
               <div className="rounded-xl border p-4 space-y-4">
                 <Button
                   variant="outline"
-                  className="w-full min-h-11 border-[#593B8B]/40 text-[#593B8B] dark:text-[#c4a7f7] font-semibold"
+                  className="w-full min-h-11 border-accent/40 text-accent font-semibold"
                   onClick={() =>
                     toast({
                       title: "Demo Card Tokenized",
@@ -251,7 +251,7 @@ export function VirtualCardV2Section() {
                 {(cardHistory.length ? cardHistory : state.cardTransactionsV2).map((tx) => (
                   <div key={tx.id} className="flex items-center justify-between rounded-lg border p-3 text-xs">
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-9 h-9 rounded-lg bg-[#593B8B]/15 text-[#593B8B] dark:text-[#c4a7f7] font-bold flex items-center justify-center shrink-0">
+                      <div className="w-9 h-9 rounded-lg bg-accent/15 text-accent font-bold flex items-center justify-center shrink-0">
                         {tx.badgeCode}
                       </div>
                       <div className="min-w-0">
@@ -289,7 +289,7 @@ export function VirtualCardV2Section() {
               onChange={(e) => setPinInput(e.target.value)}
               required
             />
-            <Button type="submit" className="w-full min-h-12 bg-[#593B8B] hover:bg-[#492e75] text-white">
+            <Button type="submit" className="w-full min-h-12 bg-primary hover:bg-primary/90 text-primary-foreground">
               Verify &amp; Reveal
             </Button>
           </form>

@@ -296,7 +296,7 @@ export function WalletsView() {
         <PiWalletConnector />
 
         {!isDemoMode && (
-          <Card className="border-[#593B8B]/30">
+          <Card className="border-accent/30">
             <CardHeader>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -325,7 +325,7 @@ export function WalletsView() {
                       href={explorer.explorerAccountUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#593B8B] dark:text-amber-300 hover:underline"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-accent dark:text-amber-300 hover:underline"
                     >
                       Inspect on Explorer <ExternalLink className="w-3.5 h-3.5" />
                     </a>

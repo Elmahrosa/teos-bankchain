@@ -163,7 +163,7 @@ export function BusinessView() {
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <h1 className="text-2xl font-bold tracking-tight">TEOS Business Suite</h1>
-              <Badge className="bg-[#593B8B] text-white">Pi Merchant OS</Badge>
+              <Badge className="bg-primary text-primary-foreground">Pi Merchant OS</Badge>
             </div>
             <p className="text-sm text-muted-foreground">
               Launch your Pi Store in 30s with Pi Username only — Payment Links, Printable QR Stand, 1-Click Payroll &amp; Invoices.
@@ -179,7 +179,7 @@ export function BusinessView() {
           <Card>
             <CardContent className="pt-5">
               <p className="text-xs text-muted-foreground">Today&apos;s Sales</p>
-              <p className="text-2xl font-bold tabular-nums mt-1 text-[#593B8B] dark:text-[#c4a7f7]">
+              <p className="text-2xl font-bold tabular-nums mt-1 text-accent">
                 {biz.todaySalesPi.toLocaleString()} π
               </p>
               <p className="text-xs text-emerald-600 mt-1">Instant Pi Settlement</p>
@@ -209,10 +209,10 @@ export function BusinessView() {
         </div>
 
         {/* 30-Second Merchant Store Setup (Pi Username Only) */}
-        <Card className="border-[#593B8B]/25">
+        <Card className="border-accent/25">
           <CardHeader className="pb-3">
             <CardTitle className="text-base flex items-center gap-2">
-              <Store className="w-4 h-4 text-[#593B8B]" />
+              <Store className="w-4 h-4 text-accent" />
               Merchant Store Profile (Pi Username Only — No Email Required)
             </CardTitle>
           </CardHeader>
@@ -226,7 +226,7 @@ export function BusinessView() {
                 <Label className="text-xs">Pi Username</Label>
                 <Input className="h-10" value={storeHandle} onChange={(e) => setStoreHandle(e.target.value)} required />
               </div>
-              <Button type="submit" className="min-h-10 bg-[#593B8B] hover:bg-[#492e75] text-white">
+              <Button type="submit" className="min-h-10 bg-primary hover:bg-primary/90 text-primary-foreground">
                 <Sparkles className="w-4 h-4 mr-1.5" />
                 Save Merchant Store
               </Button>
@@ -287,7 +287,7 @@ export function BusinessView() {
                       required
                     />
                   </div>
-                  <Button type="submit" className="w-full min-h-11 bg-[#593B8B] hover:bg-[#492e75] text-white">
+                  <Button type="submit" className="w-full min-h-11 bg-primary hover:bg-primary/90 text-primary-foreground">
                     <Plus className="w-4 h-4 mr-1.5" />
                     Generate Payment Link
                   </Button>
@@ -304,7 +304,7 @@ export function BusinessView() {
                   <div key={pl.id} className="rounded-lg border p-3.5 text-xs flex flex-wrap items-center justify-between gap-3">
                     <div className="space-y-0.5">
                       <p className="font-semibold text-sm">{pl.title}</p>
-                      <p className="font-mono text-[#593B8B] dark:text-[#c4a7f7]">{pl.url}</p>
+                      <p className="font-mono text-accent">{pl.url}</p>
                       <p className="text-muted-foreground">{pl.amountPi} π · {pl.paidCount} checkouts</p>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
@@ -336,9 +336,9 @@ export function BusinessView() {
 
           {/* TAB 2: PRINTABLE & DOWNLOADABLE QR STAND */}
           <TabsContent value="qrstand" className="mt-4">
-            <Card className="max-w-lg mx-auto border-2 border-[#593B8B]/40">
+            <Card className="max-w-lg mx-auto border-2 border-accent/40">
               <CardContent className="pt-8 pb-8 flex flex-col items-center text-center space-y-4">
-                <Badge className="bg-[#593B8B] text-white px-3 py-1">TEOS PI ACCEPTED HERE</Badge>
+                <Badge className="bg-primary text-primary-foreground px-3 py-1">TEOS PI ACCEPTED HERE</Badge>
                 <div>
                   <h3 className="text-xl font-bold">{biz.storeName}</h3>
                   <p className="text-sm text-muted-foreground font-mono">{biz.merchantPiUsername}</p>
@@ -369,7 +369,7 @@ export function BusinessView() {
                     <Download className="w-4 h-4 mr-2" />
                     Download QR
                   </Button>
-                  <Button onClick={() => typeof window !== "undefined" && window.print()} className="min-h-11 px-6 bg-[#593B8B] text-white">
+                  <Button onClick={() => typeof window !== "undefined" && window.print()} className="min-h-11 px-6 bg-primary text-primary-foreground">
                     <Printer className="w-4 h-4 mr-2" />
                     Print QR Stand
                   </Button>
@@ -410,7 +410,7 @@ export function BusinessView() {
                     <Label className="text-xs">Product Image URL</Label>
                     <Input value={prodImage} onChange={(e) => setProdImage(e.target.value)} required />
                   </div>
-                  <Button type="submit" className="w-full min-h-11 bg-[#593B8B] text-white">
+                  <Button type="submit" className="w-full min-h-11 bg-primary text-primary-foreground">
                     <Plus className="w-4 h-4 mr-1.5" />
                     Publish to TEOS Shop
                   </Button>
@@ -433,7 +433,7 @@ export function BusinessView() {
                     />
                     <div className="min-w-0 flex-1">
                       <p className="text-xs font-semibold truncate">{p.name}</p>
-                      <p className="text-xs font-bold text-[#593B8B] dark:text-[#c4a7f7]">{p.pricePi} π</p>
+                      <p className="text-xs font-bold text-accent">{p.pricePi} π</p>
                       <p className="text-[11px] text-muted-foreground">{p.merchant}</p>
                     </div>
                   </div>
@@ -617,7 +617,7 @@ export function BusinessView() {
                       <Input type="date" value={invDue} onChange={(e) => setInvDue(e.target.value)} required />
                     </div>
                   </div>
-                  <Button type="submit" className="w-full min-h-11 bg-[#593B8B] hover:bg-[#492e75] text-white">
+                  <Button type="submit" className="w-full min-h-11 bg-primary hover:bg-primary/90 text-primary-foreground">
                     Issue Invoice
                   </Button>
                 </form>

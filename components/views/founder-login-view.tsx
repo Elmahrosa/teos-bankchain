@@ -199,7 +199,7 @@ export function FounderLoginView() {
                   type="button"
                   onClick={handleConnectFounderPi}
                   disabled={isLoading}
-                  className="w-full h-12 font-semibold bg-[#593B8B] hover:bg-[#492e75] text-white"
+                  className="w-full h-12 font-semibold bg-primary hover:bg-primary/90 text-primary-foreground"
                 >
                   <Wallet className="w-4 h-4 mr-2" />
                   {isLoading ? "Connecting Pi Wallet..." : "Connect Founder Pi Wallet"}

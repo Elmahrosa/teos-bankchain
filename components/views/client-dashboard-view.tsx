@@ -504,7 +504,7 @@ export function ClientDashboardView() {
         }}
       >
         {refreshing && (
-          <div className="rounded-lg border border-[#593B8B]/30 bg-[#593B8B]/10 py-2 text-center text-xs font-medium text-[#593B8B] dark:text-[#c4a7f7]">
+          <div className="rounded-lg border border-accent/30 bg-accent/10 py-2 text-center text-xs font-medium text-accent">
             Syncing Pi Mainnet balances &amp; Vault yields...
           </div>
         )}
@@ -714,7 +714,7 @@ export function ClientDashboardView() {
                       href={explorer.explorerAccountUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 font-semibold text-[#593B8B] dark:text-amber-300 hover:underline"
+                      className="inline-flex items-center gap-1 font-semibold text-accent dark:text-amber-300 hover:underline"
                     >
                       Verify on Explorer <ExternalLink className="w-3 h-3" />
                     </a>
@@ -1162,7 +1162,7 @@ export function ClientDashboardView() {
                       href={tx.explorerUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 font-semibold text-[#593B8B] dark:text-amber-300 hover:underline"
+                      className="inline-flex items-center gap-1 font-semibold text-accent dark:text-amber-300 hover:underline"
                     >
                       Explorer <ExternalLink className="w-3.5 h-3.5" />
                     </a>

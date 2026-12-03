@@ -84,11 +84,11 @@ export function TeosContractBadge({ compact = false }: { compact?: boolean }) {
   const holders = contractData?.holders
 
   return (
-    <Card className="border-[#593B8B]/30 bg-gradient-to-br from-[#593B8B]/5 via-background to-amber-500/5">
+    <Card className="border-accent/30 bg-gradient-to-br from-accent/5 via-background to-amber-500/5">
       <CardContent className="pt-4 pb-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge className="bg-[#593B8B] text-white font-semibold">
+            <Badge className="bg-primary text-primary-foreground font-semibold">
               <ShieldCheck className="w-3.5 h-3.5 mr-1" />
               Official $TEOS SPL Contract
             </Badge>
@@ -177,7 +177,7 @@ export function TeosContractBadge({ compact = false }: { compact?: boolean }) {
                     href={TEOS_SOLSCAN_URL}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-[11px] text-[#593B8B] dark:text-amber-300 underline inline-flex items-center gap-0.5 mt-0.5"
+                    className="text-[11px] text-accent dark:text-amber-300 underline inline-flex items-center gap-0.5 mt-0.5"
                   >
                     Open Solscan <ExternalLink className="w-2.5 h-2.5" />
                   </a>

@@ -38,12 +38,12 @@ export function BottomNav({ founderMode = false }: { founderMode?: boolean }) {
               onClick={() => router.push(item.path)}
               className={`relative flex flex-col items-center justify-center gap-0.5 flex-1 min-h-12 h-full rounded-lg transition-colors whitespace-nowrap ${
                 isActive
-                  ? "text-[#593B8B] dark:text-[#b794f4] font-semibold"
+                  ? "text-accent dark:text-[#b794f4] font-semibold"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
               {isActive && (
-                <span className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-0.5 rounded-full bg-[#593B8B] dark:bg-[#b794f4]" />
+                <span className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-0.5 rounded-full bg-primary dark:bg-[#b794f4]" />
               )}
               <item.icon className="h-5 w-5" />
               <span className="text-xs font-medium">{item.label}</span>

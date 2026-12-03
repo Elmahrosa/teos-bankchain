@@ -32,7 +32,7 @@ export function AssetsChartJsPie() {
 
     const total = Math.max(1, rwaPi + stakingPi + vaultPi + equitiesPi + cashPi)
     const items = [
-      { label: "Foreign RWA", value: Math.round(rwaPi), color: "#593B8B" },
+      { label: "Foreign RWA", value: Math.round(rwaPi), color: "#c9a96e" },
       { label: "Pi Staking", value: Math.round(stakingPi), color: "#0B1A3A" },
       { label: "Gold & Smart Vault", value: Math.round(vaultPi), color: "#F59E0B" },
       { label: "Stocks & Real Estate", value: Math.round(equitiesPi), color: "#0284C7" },

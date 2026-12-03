@@ -61,7 +61,7 @@ export function TravelView() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-              <Plane className="w-6 h-6 text-[#593B8B]" />
+              <Plane className="w-6 h-6 text-accent" />
               TEOS Travel — Book Flights &amp; Hotels with Pi
             </h1>
             <Badge className={travelApiLive ? "bg-emerald-600 text-white" : "bg-amber-400 text-[#0B1A3A] font-bold"}>
@@ -74,7 +74,7 @@ export function TravelView() {
         </div>
 
         {/* Search Bar */}
-        <Card className="border-[#593B8B]/25">
+        <Card className="border-accent/25">
           <CardContent className="pt-5 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
             <div>
               <Label className="text-xs">From</Label>
@@ -102,7 +102,7 @@ export function TravelView() {
           <Card>
             <CardHeader>
               <CardTitle className="text-base flex items-center gap-2">
-                <Plane className="w-4 h-4 text-[#593B8B]" />
+                <Plane className="w-4 h-4 text-accent" />
                 Available Flights ({fromCity} → {toCity})
               </CardTitle>
               <CardDescription>Instant e-ticket settlement in Pi</CardDescription>
@@ -116,7 +116,7 @@ export function TravelView() {
                   </div>
                   <div className="flex items-center gap-3">
                     <div className="text-right">
-                      <p className="font-bold text-base text-[#593B8B] dark:text-[#c4a7f7]">{f.pricePi + (withInsurance ? 2 : 0)} π</p>
+                      <p className="font-bold text-base text-accent">{f.pricePi + (withInsurance ? 2 : 0)} π</p>
                       {withInsurance && <p className="text-[10px] text-emerald-600">Incl. 2π Insurance</p>}
                     </div>
                     <Button size="sm" onClick={() => handleBook("flight", f.airline, `${fromCity} → ${toCity}`, f.pricePi)}>
@@ -144,7 +144,7 @@ export function TravelView() {
                     <p className="text-xs text-muted-foreground">{h.city} · {h.rating}</p>
                   </div>
                   <div className="flex items-center gap-3">
-                    <p className="font-bold text-base text-[#593B8B] dark:text-[#c4a7f7]">{h.pricePi + (withInsurance ? 2 : 0)} π</p>
+                    <p className="font-bold text-base text-accent">{h.pricePi + (withInsurance ? 2 : 0)} π</p>
                     <Button size="sm" variant="outline" onClick={() => handleBook("hotel", h.name, h.city, h.pricePi)}>
                       Book Stay
                     </Button>
@@ -173,7 +173,7 @@ export function TravelView() {
                       <ShieldCheck className="w-3 h-3 mr-1" /> Insured
                     </Badge>
                   )}
-                  <Badge className="bg-[#593B8B] text-white">{b.totalPi} π</Badge>
+                  <Badge className="bg-primary text-primary-foreground">{b.totalPi} π</Badge>
                 </div>
               </div>
             ))}

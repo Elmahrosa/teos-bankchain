@@ -42,7 +42,7 @@ export function AiTradingView() {
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-                <Bot className="w-6 h-6 text-[#593B8B]" />
+                <Bot className="w-6 h-6 text-accent" />
                 TEOS AI Trading Bots — Risk-Managed Engine
               </h1>
               {isDemoMode ? (
@@ -72,10 +72,10 @@ export function AiTradingView() {
         )}
 
         {/* Risk Engine Guardrails */}
-        <Card className="border-[#593B8B]/30">
+        <Card className="border-accent/30">
           <CardHeader className="pb-2">
             <CardTitle className="text-base flex items-center gap-2">
-              <ShieldAlert className="w-4 h-4 text-[#593B8B]" />
+              <ShieldAlert className="w-4 h-4 text-accent" />
               Risk Engine Guardrails (Auto Stop-Loss &amp; Volatility Breaker)
             </CardTitle>
             <CardDescription className="text-xs">Automated downside limits enforced across all active strategies</CardDescription>
@@ -99,7 +99,7 @@ export function AiTradingView() {
         {/* 3 Bot Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
           {state.v3.aiTradingBots.map((bot) => (
-            <Card key={bot.id} className={bot.active && isDemoMode ? "border-2 border-emerald-500/60" : "border-[#593B8B]/20"}>
+            <Card key={bot.id} className={bot.active && isDemoMode ? "border-2 border-emerald-500/60" : "border-accent/20"}>
               <CardHeader className="pb-2">
                 <div className="flex items-center justify-between">
                   <Badge variant={bot.risk === "Low Risk" ? "secondary" : bot.risk === "Medium Risk" ? "default" : "destructive"}>
@@ -141,7 +141,7 @@ export function AiTradingView() {
                       onChange={(e) => setAllocInputs((prev) => ({ ...prev, [bot.id]: e.target.value }))}
                     />
                     <Button
-                      className="w-full min-h-12 bg-[#593B8B] hover:bg-[#492e75] text-white"
+                      className="w-full min-h-12 bg-primary hover:bg-primary/90 text-primary-foreground"
                       disabled={isPaperOnly}
                       onClick={() => {
                         try {

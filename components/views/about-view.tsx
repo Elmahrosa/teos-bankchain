@@ -34,7 +34,7 @@ export function AboutView() {
         </div>
 
         <div className="text-center space-y-4 py-6">
-          <Badge className="bg-[#593B8B] text-white">TEOS V11.3.1 — Pi Network Financial Ecosystem</Badge>
+          <Badge className="bg-primary text-primary-foreground">TEOS V11.3.1 — Pi Network Financial Ecosystem</Badge>
           <h1 className="text-4xl md:text-5xl font-bold text-balance">About TEOS BankChain</h1>
           <p className="text-lg text-muted-foreground text-balance max-w-3xl mx-auto">
             Built for the Pi Economy with 100% Pi Wallet authentication, live CoinGecko &amp; Horizon feeds, Foreign
@@ -46,7 +46,7 @@ export function AboutView() {
           <Card>
             <CardContent className="pt-5 text-center">
               {telemetry && telemetry.realCountryCount > 0 ? (
-                <p className="text-3xl font-bold text-[#593B8B] tabular-nums">
+                <p className="text-3xl font-bold text-accent tabular-nums">
                   {telemetry.realCountryCount} Countries
                 </p>
               ) : (
@@ -108,18 +108,18 @@ export function AboutView() {
 
         <div className="space-y-4">
           <h2 className="text-2xl font-bold flex items-center gap-2">
-            <Users className="w-5 h-5 text-[#593B8B]" />
+            <Users className="w-5 h-5 text-accent" />
             Core Architecture Leads
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {TEAM.map((m) => (
               <Card key={m.name}>
                 <CardHeader className="pb-2">
-                  <div className="w-10 h-10 rounded-full bg-[#0B1A3A] text-amber-400 font-bold flex items-center justify-center mb-2">
+                  <div className="w-10 h-10 rounded-full bg-primary/10 text-accent font-bold flex items-center justify-center mb-2">
                     {m.name.slice(0, 2)}
                   </div>
                   <CardTitle className="text-base">{m.name}</CardTitle>
-                  <CardDescription className="text-xs font-semibold text-[#593B8B]">{m.role}</CardDescription>
+                  <CardDescription className="text-xs font-semibold text-accent">{m.role}</CardDescription>
                 </CardHeader>
                 <CardContent className="text-xs text-muted-foreground">{m.focus}</CardContent>
               </Card>
@@ -135,7 +135,7 @@ export function AboutView() {
           ].map((sec) => (
             <Card key={sec.title}>
               <CardHeader className="pb-2">
-                <sec.icon className="h-5 w-5 text-[#593B8B] mb-1" />
+                <sec.icon className="h-5 w-5 text-accent mb-1" />
                 <CardTitle className="text-base">{sec.title}</CardTitle>
               </CardHeader>
               <CardContent className="space-y-1.5 text-xs">

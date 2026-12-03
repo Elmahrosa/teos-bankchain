@@ -230,8 +230,8 @@ export function AppShell({
       <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-sidebar border-r border-sidebar-border z-40">
         <div className="h-14 px-5 border-b border-sidebar-border flex items-center justify-between gap-2 shrink-0">
           <Link href="/" className="flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-lg bg-[#0B1A3A] flex items-center justify-center">
-              <Building2 className="h-4 w-4 text-amber-400" />
+            <span className="w-8 h-8 rounded-lg border border-accent/30 bg-accent/10 flex items-center justify-center">
+              <Building2 className="h-4 w-4 text-accent" />
             </span>
             <span className="font-bold text-base tracking-tight text-sidebar-foreground whitespace-nowrap">
               TEOS V11.3.1
@@ -257,7 +257,7 @@ export function AppShell({
                       href={item.href}
                       className={`flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
                         active
-                          ? "bg-[#593B8B] text-white"
+                          ? "bg-primary text-primary-foreground"
                           : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                       }`}
                     >
@@ -317,7 +317,7 @@ export function AppShell({
               </Button>
               <Button
                 size="sm"
-                className="h-8 px-2.5 text-[11px] bg-[#593B8B] text-white"
+                className="h-8 px-2.5 text-[11px] bg-primary text-primary-foreground"
                 onClick={() => {
                   exitDemoMode()
                   router.push("/login")
@@ -356,8 +356,8 @@ export function AppShell({
         )}
 
         {(bankingState.v3?.preferencesV10?.emergencyBroadcastBanner || bankingState.platformControls?.announcements?.[0]) && (
-          <div className="bg-[#593B8B]/10 border-b border-[#593B8B]/20 px-4 py-1.5 text-xs text-foreground flex items-center justify-center gap-2 text-center">
-            <Megaphone className="h-3.5 w-3.5 text-[#593B8B] shrink-0" />
+          <div className="bg-accent/10 border-b border-accent/20 px-4 py-1.5 text-xs text-foreground flex items-center justify-center gap-2 text-center">
+            <Megaphone className="h-3.5 w-3.5 text-accent shrink-0" />
             <span className="truncate max-w-4xl">
               {bankingState.v3?.preferencesV10?.emergencyBroadcastBanner || bankingState.platformControls.announcements[0].message}
             </span>
@@ -373,7 +373,7 @@ export function AppShell({
       <Dialog open={tourOpen} onOpenChange={setTourOpen}>
         <DialogContent>
           <DialogHeader>
-            <Badge className="w-fit bg-[#593B8B] text-white text-xs">Step {tourStep + 1} of 5</Badge>
+            <Badge className="w-fit bg-primary text-primary-foreground text-xs">Step {tourStep + 1} of 5</Badge>
             <DialogTitle className="pt-2">{ONBOARDING_STEPS[tourStep].title}</DialogTitle>
             <DialogDescription>{ONBOARDING_STEPS[tourStep].desc}</DialogDescription>
           </DialogHeader>
@@ -388,7 +388,7 @@ export function AppShell({
               Skip Tour
             </Button>
             <Button
-              className="bg-[#593B8B] text-white"
+              className="bg-primary text-primary-foreground"
               onClick={() => {
                 if (tourStep < 4) {
                   setTourStep(tourStep + 1)
@@ -418,7 +418,7 @@ export function AppShell({
           </DialogHeader>
           <DialogFooter>
             <Button
-              className="w-full min-h-12 bg-[#593B8B] text-white font-bold"
+              className="w-full min-h-12 bg-primary text-primary-foreground font-bold"
               onClick={() => {
                 const claimed = bankingStore.claimDailyReward()
                 setDailyRewardPopup(false)

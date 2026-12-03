@@ -22,7 +22,7 @@ import { useToast } from "@/hooks/use-toast"
 
 const WORLD_NODES = [
   { name: "Indonesia", code: "ID", cx: 585, cy: 205, volume: "142,800 π", color: "#10B981" },
-  { name: "Egypt", code: "EG", cx: 392, cy: 138, volume: "98,420 π", color: "#593B8B" },
+  { name: "Egypt", code: "EG", cx: 392, cy: 138, volume: "98,420 π", color: "var(--chart-1)" },
   { name: "Nigeria", code: "NG", cx: 342, cy: 175, volume: "64,190 π", color: "#F59E0B" },
   { name: "Philippines", code: "PH", cx: 618, cy: 172, volume: "51,340 π", color: "#3B82F6" },
 ]
@@ -68,12 +68,12 @@ export function FounderV2Command() {
     <div className="space-y-5">
       {/* Live World Map + Founder AI Insight */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <Card className="lg:col-span-7 border-[#593B8B]/30">
+        <Card className="lg:col-span-7 border-accent/30">
           <CardHeader className="pb-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <CardTitle className="text-base flex items-center gap-2">
-                  <Globe className="w-4 h-4 text-[#593B8B]" />
+                  <Globe className="w-4 h-4 text-accent" />
                   Live Global Corridor Map
                 </CardTitle>
                 <CardDescription>
@@ -113,7 +113,7 @@ export function FounderV2Command() {
                 </g>
 
                 {/* Live Corridor Arcs */}
-                <g fill="none" stroke="#8b5cf6" strokeWidth="1.5" strokeDasharray="4 4" opacity="0.75">
+                <g fill="none" stroke="var(--chart-1)" strokeWidth="1.5" strokeDasharray="4 4" opacity="0.75">
                   <path d="M585,205 Q485,110 392,138" />
                   <path d="M392,138 Q365,150 342,175" />
                   <path d="M585,205 Q605,180 618,172" />
@@ -194,7 +194,7 @@ export function FounderV2Command() {
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-base flex items-center gap-2">
-                <Megaphone className="w-4 h-4 text-[#593B8B]" />
+                <Megaphone className="w-4 h-4 text-accent" />
                 One-Click Announcements
               </CardTitle>
               <CardDescription className="text-xs">
@@ -209,7 +209,7 @@ export function FounderV2Command() {
                   onChange={(e) => setAnnouncementText(e.target.value)}
                   required
                 />
-                <Button type="submit" className="w-full min-h-11 bg-[#593B8B] hover:bg-[#492e75] text-white">
+                <Button type="submit" className="w-full min-h-11 bg-primary hover:bg-primary/90 text-primary-foreground">
                   <Megaphone className="w-4 h-4 mr-2" />
                   Broadcast to All Users
                 </Button>

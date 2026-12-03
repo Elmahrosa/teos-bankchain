@@ -254,7 +254,7 @@ export function TransactionsView() {
                       href={tx.explorerUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-semibold text-[#593B8B] dark:text-amber-300 hover:bg-muted min-h-11"
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-semibold text-accent dark:text-amber-300 hover:bg-muted min-h-11"
                     >
                       Verify Explorer <ExternalLink className="w-3.5 h-3.5" />
                     </a>

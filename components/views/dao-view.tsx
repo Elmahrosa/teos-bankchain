@@ -200,7 +200,7 @@ export function DaoView() {
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-                <Vote className="w-6 h-6 text-[#593B8B]" />
+                <Vote className="w-6 h-6 text-accent" />
                 TEOS DAO Governance — Verified $TEOS Voting
               </h1>
               {isDemoMode && <Badge className="bg-amber-400 text-[#0B1A3A] font-bold">DEMO - NOT REAL MONEY</Badge>}
@@ -220,7 +220,7 @@ export function DaoView() {
         <TeosContractBadge compact />
 
         {!isDemoMode && (
-          <Card className="border-[#593B8B]/20">
+          <Card className="border-accent/20">
             <CardContent className="pt-4 pb-4 space-y-3 text-xs">
               <div className="flex flex-wrap gap-2 items-end">
                 <div className="flex-1 min-w-[220px]">
@@ -264,10 +264,10 @@ export function DaoView() {
                 const total = Math.max(1, p.yesVotes + p.noVotes)
                 const yesPct = Math.round((p.yesVotes / total) * 100)
                 return (
-                  <Card key={p.id} className="border-[#593B8B]/20">
+                  <Card key={p.id} className="border-accent/20">
                     <CardHeader className="pb-2">
                       <div className="flex items-center justify-between">
-                        <Badge className={p.status === "Passed" ? "bg-emerald-600 text-white" : "bg-[#593B8B] text-white"}>
+                        <Badge className={p.status === "Passed" ? "bg-emerald-600 text-white" : "bg-primary text-primary-foreground"}>
                           {p.status}
                         </Badge>
                         {p.userVoted && (
@@ -308,7 +308,7 @@ export function DaoView() {
                 const userHandle = daoData?.username?.replace(/^@/, "").toLowerCase() || ""
                 const userVote = userHandle ? p.voters[userHandle] : undefined
                 return (
-                  <Card key={p.id} className="border-[#593B8B]/20">
+                  <Card key={p.id} className="border-accent/20">
                     <CardHeader className="pb-2">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <Badge
@@ -317,7 +317,7 @@ export function DaoView() {
                               ? "bg-emerald-600 text-white"
                               : p.status === "Rejected"
                                 ? "bg-destructive text-white"
-                                : "bg-[#593B8B] text-white"
+                                : "bg-primary text-primary-foreground"
                           }
                         >
                           {p.status}
@@ -381,7 +381,7 @@ export function DaoView() {
             )}
           </div>
 
-          <Card className="lg:col-span-4 h-fit border-[#593B8B]/30">
+          <Card className="lg:col-span-4 h-fit border-accent/30">
             <CardHeader>
               <CardTitle className="text-base">Create New Proposal</CardTitle>
               <CardDescription className="text-xs">
@@ -413,7 +413,7 @@ export function DaoView() {
                 <Button
                   type="submit"
                   disabled={submitting || !canCreateProposal || (!isDemoMode && daoData?.globalKillSwitch)}
-                  className="w-full min-h-12 bg-[#593B8B] hover:bg-[#492e75] text-white font-semibold"
+                  className="w-full min-h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold"
                 >
                   <Plus className="w-4 h-4 mr-1.5" />
                   {canCreateProposal ? `Submit Proposal (${minCreate} TEOS)` : `Need ${minCreate} TEOS`}

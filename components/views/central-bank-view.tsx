@@ -63,7 +63,7 @@ export function CentralBankView() {
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-              <Landmark className="w-6 h-6 text-[#593B8B]" />
+              <Landmark className="w-6 h-6 text-accent" />
               TEOS Central Bank — Sovereign &amp; Institutional Portal
             </h1>
             <Badge className="bg-emerald-600 text-white">ISO-20022 + ZK-KYC</Badge>
@@ -92,7 +92,7 @@ export function CentralBankView() {
             <CardContent className="pt-5">
               <p className="text-xs text-muted-foreground">Registered Pioneers</p>
               {telemetry && telemetry.realUserCount > 0 ? (
-                <p className="text-3xl font-bold mt-1 text-[#593B8B] dark:text-[#c4a7f7] tabular-nums">
+                <p className="text-3xl font-bold mt-1 text-accent tabular-nums">
                   {telemetry.realUserCount.toLocaleString()}
                 </p>
               ) : (
@@ -137,7 +137,7 @@ export function CentralBankView() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <div className="lg:col-span-7 space-y-4">
             {SOLUTIONS.map((sol) => (
-              <Card key={sol.title} className="border-[#593B8B]/20">
+              <Card key={sol.title} className="border-accent/20">
                 <CardHeader className="pb-2">
                   <CardTitle className="text-base flex items-center gap-2">
                     <ShieldCheck className="w-4 h-4 text-emerald-600" />
@@ -154,7 +154,7 @@ export function CentralBankView() {
             ))}
           </div>
 
-          <Card className="lg:col-span-5 border-[#593B8B]/30">
+          <Card className="lg:col-span-5 border-accent/30">
             <CardHeader>
               <CardTitle className="text-base">Partner with TEOS</CardTitle>
               <CardDescription>For Ministries of Finance, Central Banks &amp; Commercial Institutions</CardDescription>
@@ -185,7 +185,7 @@ export function CentralBankView() {
                     required
                   />
                 </div>
-                <Button type="submit" className="w-full min-h-12 bg-[#593B8B] hover:bg-[#492e75] text-white font-semibold">
+                <Button type="submit" className="w-full min-h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold">
                   <Send className="w-4 h-4 mr-1.5" /> Request Partnership
                 </Button>
               </form>

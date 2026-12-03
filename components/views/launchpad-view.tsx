@@ -45,7 +45,7 @@ export function LaunchpadView() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-              <Rocket className="w-6 h-6 text-[#593B8B]" />
+              <Rocket className="w-6 h-6 text-accent" />
               TEOS Launchpad — Early Pi Startup Investments
             </h1>
             <Badge className="bg-amber-500 text-slate-950 font-bold">Vetted Pi Ecosystem</Badge>
@@ -59,7 +59,7 @@ export function LaunchpadView() {
           {state.v3.launchpadProjects.map((proj) => {
             const pct = Math.min(100, Math.round((proj.raisedPi / proj.targetPi) * 100))
             return (
-              <Card key={proj.id} className="flex flex-col border-[#593B8B]/25">
+              <Card key={proj.id} className="flex flex-col border-accent/25">
                 <CardHeader className="pb-2">
                   <div className="flex items-center justify-between">
                     <Badge variant="outline">{proj.category}</Badge>
@@ -78,9 +78,9 @@ export function LaunchpadView() {
                   </div>
                   <div className="rounded-lg bg-muted/40 px-3 py-2 text-xs flex justify-between">
                     <span>My Investment:</span>
-                    <strong className="text-[#593B8B] dark:text-[#c4a7f7]">{proj.userInvestedPi} π</strong>
+                    <strong className="text-accent">{proj.userInvestedPi} π</strong>
                   </div>
-                  <Button className="w-full bg-[#593B8B] hover:bg-[#492e75] text-white" onClick={() => setSelected(proj)}>
+                  <Button className="w-full bg-primary hover:bg-primary/90 text-primary-foreground" onClick={() => setSelected(proj)}>
                     <Sparkles className="w-4 h-4 mr-1.5" /> Invest with Pi
                   </Button>
                 </CardContent>
@@ -103,7 +103,7 @@ export function LaunchpadView() {
               <Label className="text-xs">Investment Amount (Pi)</Label>
               <Input type="number" min="1" step="1" value={investPi} onChange={(e) => setInvestPi(e.target.value)} required />
             </div>
-            <Button type="submit" className="w-full bg-[#593B8B] text-white">
+            <Button type="submit" className="w-full bg-primary text-primary-foreground">
               Confirm Investment in {selected?.name}
             </Button>
           </form>

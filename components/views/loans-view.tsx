@@ -50,7 +50,7 @@ export function LoansView() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-              <HandCoins className="w-6 h-6 text-[#593B8B]" />
+              <HandCoins className="w-6 h-6 text-accent" />
               TEOS Loans — Pinjam Pi Credit
             </h1>
             <Badge className="bg-emerald-600 text-white">AI Instant Underwriting</Badge>
@@ -70,7 +70,7 @@ export function LoansView() {
                 setAmount(Math.min(t.maxPi, Math.max(10, Math.round(t.maxPi * 0.4))))
               }}
               className={`cursor-pointer transition-all ${
-                selectedTierId === t.id ? "border-2 border-[#593B8B] shadow-md" : "hover:border-[#593B8B]/40"
+                selectedTierId === t.id ? "border-2 border-accent shadow-md" : "hover:border-accent/40"
               }`}
             >
               <CardHeader className="pb-2">
@@ -81,7 +81,7 @@ export function LoansView() {
                 <CardDescription className="text-xs">{t.desc}</CardDescription>
               </CardHeader>
               <CardContent>
-                <p className="text-2xl font-bold text-[#593B8B] dark:text-[#c4a7f7]">Up to {t.maxPi.toLocaleString()} π</p>
+                <p className="text-2xl font-bold text-accent">Up to {t.maxPi.toLocaleString()} π</p>
                 <p className="text-xs text-muted-foreground mt-1">Term: {t.termDays} days</p>
               </CardContent>
             </Card>
@@ -89,7 +89,7 @@ export function LoansView() {
         </div>
 
         {/* Calculator */}
-        <Card className="border-[#593B8B]/25">
+        <Card className="border-accent/25">
           <CardHeader>
             <CardTitle className="text-base">Loan Repayment Calculator — {tier.name}</CardTitle>
           </CardHeader>
@@ -97,7 +97,7 @@ export function LoansView() {
             <div className="space-y-2">
               <div className="flex items-center justify-between text-xs font-semibold">
                 <span>Borrow Amount</span>
-                <span className="text-lg font-bold text-[#593B8B]">{clampedAmount} π</span>
+                <span className="text-lg font-bold text-accent">{clampedAmount} π</span>
               </div>
               <Slider value={[clampedAmount]} min={5} max={tier.maxPi} step={5} onValueChange={([v]) => setAmount(v)} />
             </div>
@@ -117,7 +117,7 @@ export function LoansView() {
               </div>
             </div>
 
-            <Button className="w-full min-h-12 bg-[#593B8B] hover:bg-[#492e75] text-white font-semibold" onClick={handleApply}>
+            <Button className="w-full min-h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold" onClick={handleApply}>
               <ShieldCheck className="w-4 h-4 mr-2" />
               Apply &amp; Instant Approve ({clampedAmount} π)
             </Button>

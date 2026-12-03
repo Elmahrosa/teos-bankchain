@@ -255,10 +255,10 @@ export function TeosStakingPanel({ onSuccess }: { onSuccess?: () => void }) {
       )}
 
       {/* AI Staking Advisor (suggestion only) */}
-      <Card className="border-[#593B8B]/30 bg-[#593B8B]/5">
+      <Card className="border-accent/30 bg-accent/5">
         <CardContent className="pt-4 pb-4 flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="flex items-start gap-2.5">
-            <Brain className="w-5 h-5 text-[#593B8B] shrink-0 mt-0.5" />
+            <Brain className="w-5 h-5 text-accent shrink-0 mt-0.5" />
             <div>
               <p className="font-bold text-sm">AI $TEOS Staking Advisor (Suggestion Only)</p>
               <p className="text-muted-foreground">
@@ -287,12 +287,12 @@ export function TeosStakingPanel({ onSuccess }: { onSuccess?: () => void }) {
       </Card>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <Card className="lg:col-span-6 border-[#593B8B]/25">
+        <Card className="lg:col-span-6 border-accent/25">
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <CardTitle className="text-base flex items-center gap-2">
-                  <Lock className="w-4 h-4 text-[#593B8B]" />
+                  <Lock className="w-4 h-4 text-accent" />
                   Lock $TEOS Vault (30 / 90 / 365 Days)
                 </CardTitle>
                 <CardDescription className="text-xs">
@@ -310,7 +310,7 @@ export function TeosStakingPanel({ onSuccess }: { onSuccess?: () => void }) {
                     key={p.lockDays}
                     type="button"
                     variant={lockDays === p.lockDays ? "default" : "outline"}
-                    className={`min-h-12 flex flex-col py-2 ${lockDays === p.lockDays ? "bg-[#593B8B] text-white" : ""}`}
+                    className={`min-h-12 flex flex-col py-2 ${lockDays === p.lockDays ? "bg-primary text-primary-foreground" : ""}`}
                     onClick={() => setLockDays(p.lockDays)}
                   >
                     <span className="text-xs font-bold">{p.lockDays} Days</span>
@@ -466,7 +466,7 @@ export function TeosStakingPanel({ onSuccess }: { onSuccess?: () => void }) {
                         }
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-[#593B8B] dark:text-amber-300 underline"
+                        className="inline-flex items-center gap-1 text-accent dark:text-amber-300 underline"
                       >
                         Explorer <ExternalLink className="w-3 h-3" />
                       </a>

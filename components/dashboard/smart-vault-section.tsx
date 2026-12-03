@@ -98,13 +98,13 @@ export function SmartVaultSection() {
       <ConfettiCelebration active={showConfetti} onComplete={() => setShowConfetti(false)} />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <Card className="lg:col-span-7 border-[#593B8B]/25">
+        <Card className="lg:col-span-7 border-accent/25">
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <CardTitle className="text-base flex items-center gap-2">
-                    <Vault className="w-4 h-4 text-[#593B8B]" />
+                    <Vault className="w-4 h-4 text-accent" />
                     TEOS Smart Vault (Time-Locked Savings)
                   </CardTitle>
                   {isDemoMode && <Badge className="bg-amber-400 text-[#0B1A3A] text-[10px] font-bold">DEMO - NOT REAL MONEY</Badge>}
@@ -115,7 +115,7 @@ export function SmartVaultSection() {
               </div>
               <Button
                 onClick={() => setLockOpen(true)}
-                className="min-h-12 bg-[#593B8B] hover:bg-[#492e75] text-white"
+                className="min-h-12 bg-primary hover:bg-primary/90 text-primary-foreground"
               >
                 <Plus className="w-4 h-4 mr-1.5" />
                 Lock Pi in Vault
@@ -162,7 +162,7 @@ export function SmartVaultSection() {
                       <p className="text-muted-foreground flex items-center gap-1">
                         <Timer className="w-3 h-3" /> Unlock Countdown
                       </p>
-                      <p className="text-sm font-mono font-bold tabular-nums text-[#593B8B] dark:text-[#c4a7f7]">
+                      <p className="text-sm font-mono font-bold tabular-nums text-accent">
                         {formatCountdown(v.unlockAt, nowMs)}
                       </p>
                     </div>
@@ -214,7 +214,7 @@ export function SmartVaultSection() {
                     </div>
                   </div>
                   <div className="text-right shrink-0">
-                    <p className="font-bold tabular-nums text-[#593B8B] dark:text-[#c4a7f7]">
+                    <p className="font-bold tabular-nums text-accent">
                       {entry.lockedPi.toLocaleString()} π
                     </p>
                     <p className="text-[10px] text-muted-foreground">{entry.tier}</p>
@@ -245,7 +245,7 @@ export function SmartVaultSection() {
                     onClick={() => setLockDays(days)}
                     className={`rounded-lg border p-2.5 text-center text-xs transition-colors ${
                       lockDays === days
-                        ? "border-[#593B8B] bg-[#593B8B]/10 font-bold text-[#593B8B] dark:text-[#c4a7f7]"
+                        ? "border-accent bg-accent/10 font-bold text-accent"
                         : "hover:bg-muted"
                     }`}
                   >
@@ -278,7 +278,7 @@ export function SmartVaultSection() {
               <Button type="button" variant="outline" className="min-h-12" onClick={() => setLockOpen(false)}>
                 Cancel
               </Button>
-              <Button type="submit" className="min-h-12 bg-[#593B8B] hover:bg-[#492e75] text-white">
+              <Button type="submit" className="min-h-12 bg-primary hover:bg-primary/90 text-primary-foreground">
                 <Lock className="w-4 h-4 mr-1.5" />
                 {isDemoMode ? "Confirm Demo Lock" : "Open Pi Staking"}
               </Button>

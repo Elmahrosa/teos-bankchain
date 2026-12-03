@@ -193,10 +193,10 @@ export function ExchangeView() {
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           {/* Swap Card */}
-          <Card className="lg:col-span-5 border-[#593B8B]/30">
+          <Card className="lg:col-span-5 border-accent/30">
             <CardHeader>
               <CardTitle className="text-base flex items-center gap-2">
-                <ArrowLeftRight className="w-4 h-4 text-[#593B8B]" />
+                <ArrowLeftRight className="w-4 h-4 text-accent" />
                 Instant Liquidity Swap
               </CardTitle>
               <CardDescription>
@@ -286,7 +286,7 @@ export function ExchangeView() {
               </div>
 
               <Button
-                className="w-full min-h-12 bg-[#593B8B] hover:bg-[#492e75] text-white font-semibold"
+                className="w-full min-h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold"
                 onClick={handleSwap}
                 disabled={state.v3.preferencesV10.exchangePaused || swapBlockedInReal || unitRate === null}
               >
@@ -313,7 +313,7 @@ export function ExchangeView() {
                       key={sym}
                       size="sm"
                       variant={chartSym === sym ? "default" : "outline"}
-                      className={`h-8 text-xs ${chartSym === sym ? "bg-[#593B8B] text-white" : ""}`}
+                      className={`h-8 text-xs ${chartSym === sym ? "bg-primary text-primary-foreground" : ""}`}
                       onClick={() => setChartSym(sym)}
                     >
                       {sym}
@@ -329,10 +329,10 @@ export function ExchangeView() {
         </div>
 
         {/* Auto-Limit Order Queue */}
-        <Card className="border-[#593B8B]/30">
+        <Card className="border-accent/30">
           <CardHeader className="pb-3">
             <CardTitle className="text-base flex items-center gap-2">
-              <BellRing className="w-4 h-4 text-[#593B8B]" />
+              <BellRing className="w-4 h-4 text-accent" />
               Auto-Limit Order Engine (Evaluated vs Real Pi Price)
             </CardTitle>
             <CardDescription className="text-xs">
@@ -362,7 +362,7 @@ export function ExchangeView() {
                 />
               </div>
               <Button
-                className="min-h-12 bg-[#593B8B] hover:bg-[#492e75] text-white font-semibold"
+                className="min-h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold"
                 onClick={() => {
                   const target = Number.parseFloat(limitTargetInput)
                   const amount = Number.parseFloat(limitAmountInput)
