@@ -167,7 +167,7 @@ export function CommandPalette() {
               window.dispatchEvent(new Event("teos-open-ai-banker"))
             }}
           >
-            <Bot className="text-[#593B8B]" />
+            <Bot className="text-accent" />
             <span>Open TEOS AI Banker</span>
             <CommandShortcut>AI</CommandShortcut>
           </CommandItem>
@@ -194,7 +194,7 @@ export function CommandPalette() {
             <CommandShortcut>Theme</CommandShortcut>
           </CommandItem>
           <CommandItem onSelect={() => go("/")}>
-            <Building2 className="text-[#593B8B]" />
+            <Building2 className="text-accent" />
             <span>TEOS BankChain Home</span>
             <CommandShortcut>/</CommandShortcut>
           </CommandItem>

@@ -18,7 +18,7 @@ import { TrendingUp, TrendingDown, PieChart as PieIcon, RefreshCw } from "lucide
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip } from "recharts"
 import { useToast } from "@/hooks/use-toast"
 
-const PIE_COLORS = ["#593B8B", "#10B981", "#F59E0B", "#3B82F6", "#EC4899", "#6366F1"]
+const PIE_COLORS = ["var(--chart-1)", "#10B981", "#F59E0B", "#3B82F6", "#EC4899", "#6366F1"]
 
 export function StocksView() {
   const { isDemoMode } = useAuth()
@@ -97,7 +97,7 @@ export function StocksView() {
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-                <TrendingUp className="w-6 h-6 text-[#593B8B]" />
+                <TrendingUp className="w-6 h-6 text-accent" />
                 TEOS Stock Market — Live Equities in Pi
               </h1>
               <Badge className="bg-emerald-600 text-white">Yahoo Finance Live Oracle (30s)</Badge>
@@ -113,7 +113,7 @@ export function StocksView() {
         </div>
 
         {/* Real Yahoo Finance Candlestick Chart */}
-        <Card className="border-[#593B8B]/25">
+        <Card className="border-accent/25">
           <CardHeader className="pb-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -126,7 +126,7 @@ export function StocksView() {
                     key={st.symbol}
                     size="sm"
                     variant={selectedChartSym === st.symbol ? "default" : "outline"}
-                    className={`h-8 text-xs ${selectedChartSym === st.symbol ? "bg-[#593B8B] text-white" : ""}`}
+                    className={`h-8 text-xs ${selectedChartSym === st.symbol ? "bg-primary text-primary-foreground" : ""}`}
                     onClick={() => setSelectedChartSym(st.symbol)}
                   >
                     {st.symbol}
@@ -145,11 +145,11 @@ export function StocksView() {
           {liveStocks.map((st) => {
             const up = (st.liveChangePct ?? 0) >= 0
             return (
-              <Card key={st.symbol} className="border-[#593B8B]/20">
+              <Card key={st.symbol} className="border-accent/20">
                 <CardHeader className="pb-2">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-10 h-10 rounded-xl bg-[#593B8B] text-white font-bold flex items-center justify-center">
+                      <div className="w-10 h-10 rounded-xl bg-primary text-primary-foreground font-bold flex items-center justify-center">
                         {st.symbol[0]}
                       </div>
                       <div>
@@ -185,7 +185,7 @@ export function StocksView() {
                   <div className="grid grid-cols-2 gap-2">
                     <Button
                       size="sm"
-                      className="min-h-12 bg-[#593B8B] hover:bg-[#492e75] text-white"
+                      className="min-h-12 bg-primary hover:bg-primary/90 text-primary-foreground"
                       onClick={() => {
                         setTradeAmount("50")
                         setTradeStock({ stock: st, mode: "buy" })
@@ -254,7 +254,7 @@ export function StocksView() {
           <Card className="lg:col-span-5">
             <CardHeader>
               <CardTitle className="text-base flex items-center gap-2">
-                <PieIcon className="w-4 h-4 text-[#593B8B]" /> Allocation Chart
+                <PieIcon className="w-4 h-4 text-accent" /> Allocation Chart
               </CardTitle>
             </CardHeader>
             <CardContent className="h-56">
@@ -296,7 +296,7 @@ export function StocksView() {
               <Label className="text-xs">{tradeStock?.mode === "buy" ? "Investment Amount (Pi)" : "Shares to Sell"}</Label>
               <Input className="min-h-12" type="number" step="0.1" min="0.1" value={tradeAmount} onChange={(e) => setTradeAmount(e.target.value)} required />
             </div>
-            <Button type="submit" className="w-full min-h-12 bg-[#593B8B] text-white">
+            <Button type="submit" className="w-full min-h-12 bg-primary text-primary-foreground">
               Confirm {tradeStock?.mode === "buy" ? "Buy with Pi" : "Sell Order"}
             </Button>
           </form>

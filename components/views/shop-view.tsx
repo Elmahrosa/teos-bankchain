@@ -62,7 +62,7 @@ export function ShopView() {
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-                <ShoppingBag className="w-6 h-6 text-[#593B8B]" />
+                <ShoppingBag className="w-6 h-6 text-accent" />
                 TEOS Shop — Pay Exclusively with Pi
               </h1>
               <Badge className="bg-emerald-600 text-white">{state.v3.shopProducts.length} Verified Items</Badge>
@@ -74,7 +74,7 @@ export function ShopView() {
 
           <Sheet open={cartOpen} onOpenChange={setCartOpen}>
             <SheetTrigger asChild>
-              <Button className="bg-[#593B8B] hover:bg-[#492e75] text-white">
+              <Button className="bg-primary hover:bg-primary/90 text-primary-foreground">
                 <ShoppingCart className="w-4 h-4 mr-2" />
                 Cart ({cartCount}) · {cartTotalPi} π
               </Button>
@@ -92,7 +92,7 @@ export function ShopView() {
                       <img src={item.imageUrl} alt={item.name} referrerPolicy="no-referrer" className="w-14 h-14 rounded object-cover" />
                       <div className="flex-1 min-w-0">
                         <p className="text-xs font-semibold truncate">{item.name}</p>
-                        <p className="text-xs font-bold text-[#593B8B]">{item.pricePi} π</p>
+                        <p className="text-xs font-bold text-accent">{item.pricePi} π</p>
                       </div>
                       <div className="flex items-center gap-1">
                         <Button size="icon" variant="outline" className="h-7 w-7" onClick={() => bankingStore.updateCartQty(item.id, item.qty - 1)}>
@@ -113,7 +113,7 @@ export function ShopView() {
               <div className="border-t pt-4 space-y-3">
                 <div className="flex items-center justify-between text-sm font-bold">
                   <span>Total Due</span>
-                  <span className="text-[#593B8B]">{cartTotalPi.toLocaleString()} π (~${(cartTotalPi * rate).toLocaleString()})</span>
+                  <span className="text-accent">{cartTotalPi.toLocaleString()} π (~${(cartTotalPi * rate).toLocaleString()})</span>
                 </div>
                 <Button className="w-full min-h-12 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold" disabled={cartItemsDetailed.length === 0} onClick={handleCheckoutCart}>
                   Checkout with Pi Wallet
@@ -126,7 +126,7 @@ export function ShopView() {
         {/* Product Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {state.v3.shopProducts.map((p) => (
-            <Card key={p.id} className="overflow-hidden flex flex-col border-[#593B8B]/20">
+            <Card key={p.id} className="overflow-hidden flex flex-col border-accent/20">
               <div className="h-52 w-full bg-slate-900 overflow-hidden">
                 <img
                   src={p.imageUrl}
@@ -151,7 +151,7 @@ export function ShopView() {
               </CardHeader>
               <CardContent className="pt-0 mt-auto space-y-3">
                 <div className="flex items-baseline justify-between">
-                  <span className="text-xl font-bold text-[#593B8B] dark:text-[#c4a7f7] tabular-nums">{p.pricePi.toLocaleString()} π</span>
+                  <span className="text-xl font-bold text-accent tabular-nums">{p.pricePi.toLocaleString()} π</span>
                   <span className="text-xs text-muted-foreground">${(p.pricePi * rate).toLocaleString()} USD</span>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
@@ -165,7 +165,7 @@ export function ShopView() {
                   >
                     Add to Cart
                   </Button>
-                  <Button size="sm" className="bg-[#593B8B] hover:bg-[#492e75] text-white" onClick={() => handleBuyNow(p.id)}>
+                  <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground" onClick={() => handleBuyNow(p.id)}>
                     Buy Now with Pi
                   </Button>
                 </div>
@@ -178,7 +178,7 @@ export function ShopView() {
         <Card>
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
-              <Package className="w-4 h-4 text-[#593B8B]" />
+              <Package className="w-4 h-4 text-accent" />
               Your Recent Pi Orders ({state.v3.shopOrders.length})
             </CardTitle>
           </CardHeader>

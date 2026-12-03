@@ -37,7 +37,7 @@ export function ReferralView() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-              <Gift className="w-6 h-6 text-[#593B8B]" />
+              <Gift className="w-6 h-6 text-accent" />
               TEOS Referral Program — Invite &amp; Earn Pi
             </h1>
             <Badge className="bg-amber-500 text-slate-950 font-semibold">{state.v3.referralStats.rankLabel}</Badge>
@@ -64,13 +64,13 @@ export function ReferralView() {
           <Card>
             <CardContent className="pt-5">
               <p className="text-xs text-muted-foreground">Global Ambassador Rank</p>
-              <p className="text-3xl font-bold mt-1 text-[#593B8B] dark:text-[#c4a7f7]">{state.v3.referralStats.rankLabel}</p>
+              <p className="text-3xl font-bold mt-1 text-accent">{state.v3.referralStats.rankLabel}</p>
             </CardContent>
           </Card>
         </div>
 
         {/* Invite Link + Share */}
-        <Card className="border-[#593B8B]/30">
+        <Card className="border-accent/30">
           <CardHeader>
             <CardTitle className="text-base">Your Personal Pioneer Referral Link</CardTitle>
             <CardDescription>Share on WhatsApp, Telegram, or X</CardDescription>
@@ -80,7 +80,7 @@ export function ReferralView() {
               <div className="flex-1 min-w-[220px] rounded-lg border bg-muted/40 px-4 py-3 font-mono text-sm">
                 {refUrl}
               </div>
-              <Button className="bg-[#593B8B] text-white" onClick={copyLink}>
+              <Button className="bg-primary text-primary-foreground" onClick={copyLink}>
                 <Copy className="w-4 h-4 mr-1.5" /> Copy Link
               </Button>
               <Button
@@ -99,8 +99,8 @@ export function ReferralView() {
                 <Badge variant="outline">Tier 1 · 1–5 Invites</Badge>
                 <p className="text-lg font-bold mt-2">1 π / Pioneer</p>
               </div>
-              <div className="rounded-lg border p-3.5 border-[#593B8B]/40 bg-[#593B8B]/5">
-                <Badge className="bg-[#593B8B] text-white">Tier 2 · 6–20 Invites</Badge>
+              <div className="rounded-lg border p-3.5 border-accent/40 bg-accent/5">
+                <Badge className="bg-primary text-primary-foreground">Tier 2 · 6–20 Invites</Badge>
                 <p className="text-lg font-bold mt-2">2 π / Pioneer</p>
               </div>
               <div className="rounded-lg border p-3.5 border-amber-500/40 bg-amber-500/10">

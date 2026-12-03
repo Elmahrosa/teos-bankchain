@@ -16,10 +16,10 @@ import { Users, Gift, Split, CheckCircle2, Timer, Sparkles } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 
 const GIFT_THEME_STYLES: Record<PiGiftItem["theme"], string> = {
-  Birthday: "from-pink-600 via-[#593B8B] to-indigo-700",
+  Birthday: "from-pink-600 via-accent to-indigo-700",
   Eid: "from-emerald-700 via-teal-700 to-amber-600",
   Christmas: "from-red-700 via-emerald-800 to-amber-700",
-  Wedding: "from-amber-600 via-rose-600 to-[#593B8B]",
+  Wedding: "from-amber-600 via-rose-600 to-accent",
 }
 
 export function SocialBankingSection() {
@@ -75,13 +75,13 @@ export function SocialBankingSection() {
   }
 
   return (
-    <Card className="border-[#593B8B]/25">
+    <Card className="border-accent/25">
       <ConfettiCelebration active={showConfetti} onComplete={() => setShowConfetti(false)} />
 
       <CardHeader>
         <div className="flex flex-wrap items-center gap-2">
           <CardTitle className="text-base flex items-center gap-2">
-            <Users className="w-4 h-4 text-[#593B8B]" />
+            <Users className="w-4 h-4 text-accent" />
             TEOS Social Banking
           </CardTitle>
           {isDemoMode && <Badge className="bg-amber-400 text-[#0B1A3A] text-[10px] font-bold">DEMO - NOT REAL MONEY</Badge>}
@@ -153,7 +153,7 @@ export function SocialBankingSection() {
                   <Label className="text-xs">Friends (@pi_username, comma separated)</Label>
                   <Input value={splitFriends} onChange={(e) => setSplitFriends(e.target.value)} required />
                 </div>
-                <Button type="submit" className="w-full min-h-12 bg-[#593B8B] hover:bg-[#492e75] text-white">
+                <Button type="submit" className="w-full min-h-12 bg-primary hover:bg-primary/90 text-primary-foreground">
                   Send Demo Split Requests
                 </Button>
               </form>
@@ -218,14 +218,14 @@ export function SocialBankingSection() {
                       <div>
                         <div className="flex items-center gap-2">
                           <h4 className="font-bold text-base">{grp.name}</h4>
-                          <Badge className="bg-[#593B8B] text-white">Round {grp.currentRound} / {grp.memberCount}</Badge>
+                          <Badge className="bg-primary text-primary-foreground">Round {grp.currentRound} / {grp.memberCount}</Badge>
                         </div>
                         <p className="text-xs text-muted-foreground mt-0.5">
                           {grp.memberCount} Pioneers · {grp.monthlyContributionPi} Pi / month · Demo Simulation
                         </p>
                       </div>
                       <Button
-                        className="min-h-12 bg-[#593B8B] hover:bg-[#492e75] text-white"
+                        className="min-h-12 bg-primary hover:bg-primary/90 text-primary-foreground"
                         onClick={() => {
                           try {
                             bankingStore.contributeArisanRound(grp.id)
@@ -251,7 +251,7 @@ export function SocialBankingSection() {
                       </div>
                       <div className="rounded-lg border bg-background p-3">
                         <p className="text-muted-foreground">Next Smart Contract Winner</p>
-                        <p className="text-lg font-bold text-[#593B8B] dark:text-[#c4a7f7]">{grp.nextWinner}</p>
+                        <p className="text-lg font-bold text-accent">{grp.nextWinner}</p>
                       </div>
                       <div className="rounded-lg border bg-background p-3">
                         <p className="text-muted-foreground flex items-center gap-1">
@@ -310,7 +310,7 @@ export function SocialBankingSection() {
                         type="button"
                         size="sm"
                         variant={giftTheme === th ? "default" : "outline"}
-                        className={giftTheme === th ? "bg-[#593B8B] text-white" : ""}
+                        className={giftTheme === th ? "bg-primary text-primary-foreground" : ""}
                         onClick={() => setGiftTheme(th)}
                       >
                         {th}
@@ -322,7 +322,7 @@ export function SocialBankingSection() {
                   <Label className="text-xs">Custom Gift Message</Label>
                   <Input value={giftMessage} onChange={(e) => setGiftMessage(e.target.value)} required />
                 </div>
-                <Button type="submit" className="w-full min-h-12 bg-[#593B8B] hover:bg-[#492e75] text-white">
+                <Button type="submit" className="w-full min-h-12 bg-primary hover:bg-primary/90 text-primary-foreground">
                   <Sparkles className="w-4 h-4 mr-1.5" />
                   Send Demo Pi Gift ({giftAmount} π)
                 </Button>
@@ -347,7 +347,7 @@ export function SocialBankingSection() {
                       <span>
                         <strong>{g.theme}</strong> -&gt; {g.recipient}
                       </span>
-                      <span className="font-bold text-[#593B8B] dark:text-[#c4a7f7]">{g.amountPi} π</span>
+                      <span className="font-bold text-accent">{g.amountPi} π</span>
                     </div>
                   ))}
                 </div>

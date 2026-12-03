@@ -100,7 +100,7 @@ export function ExternalWithdrawButton({
       <Button
         type="button"
         variant="outline"
-        className={`min-h-12 font-semibold border-[#593B8B]/40 text-[#593B8B] dark:text-[#c4a7f7] ${className}`}
+        className={`min-h-12 font-semibold border-accent/40 text-accent ${className}`}
         onClick={() => {
           setReceipt(null)
           setError(null)
@@ -142,7 +142,7 @@ export function ExternalWithdrawButton({
                   href={receipt.explorerUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 font-semibold text-[#593B8B] dark:text-amber-300 hover:underline pt-1"
+                  className="inline-flex items-center gap-1 font-semibold text-accent dark:text-amber-300 hover:underline pt-1"
                 >
                   Verify on {receipt.network} Explorer <ExternalLink className="w-3.5 h-3.5" />
                 </a>
@@ -231,7 +231,7 @@ export function ExternalWithdrawButton({
               <Button
                 type="submit"
                 disabled={submitting}
-                className="w-full min-h-12 bg-[#593B8B] hover:bg-[#492e75] text-white font-bold"
+                className="w-full min-h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-bold"
               >
                 {submitting ? "Dispatching..." : "Confirm Withdraw"}
               </Button>

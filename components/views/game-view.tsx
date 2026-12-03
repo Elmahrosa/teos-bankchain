@@ -45,7 +45,7 @@ export function GameView() {
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-              <Gamepad2 className="w-6 h-6 text-[#593B8B]" />
+              <Gamepad2 className="w-6 h-6 text-accent" />
               TEOS Games — Pioneer Arcade
             </h1>
             <Badge className="bg-amber-400 text-[#0B1A3A] font-bold">
@@ -58,7 +58,7 @@ export function GameView() {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-          <Card className="border-[#593B8B]/30 flex flex-col">
+          <Card className="border-accent/30 flex flex-col">
             <CardHeader>
               <CardTitle className="text-base flex items-center gap-2">
                 <Coins className="w-4 h-4 text-amber-500" />
@@ -145,13 +145,13 @@ export function GameView() {
             </CardHeader>
             <CardContent className="flex-1 flex flex-col items-center justify-between space-y-4">
               <div
-                className={`w-28 h-28 rounded-full border-4 border-[#593B8B] bg-gradient-to-tr from-[#593B8B] via-amber-500 to-emerald-500 flex items-center justify-center text-white font-bold text-xs text-center p-2 ${
+                className={`w-28 h-28 rounded-full border-4 border-accent bg-gradient-to-tr from-accent via-amber-500 to-emerald-500 flex items-center justify-center text-white font-bold text-xs text-center p-2 ${
                   spinning ? "animate-spin" : ""
                 }`}
               >
                 {spinning ? "SPINNING..." : isDemoMode ? g.lastSpinReward || "0.1 - 5 π" : "DEMO ONLY"}
               </div>
-              <Button className="w-full min-h-12 bg-[#593B8B] hover:bg-[#492e75] text-white font-semibold" disabled={spinning} onClick={handleSpin}>
+              <Button className="w-full min-h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold" disabled={spinning} onClick={handleSpin}>
                 <RotateCw className={`w-4 h-4 mr-1.5 ${spinning ? "animate-spin" : ""}`} />
                 {spinning ? "Spinning Wheel..." : "Spin Wheel Now"}
               </Button>

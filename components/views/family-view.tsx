@@ -31,7 +31,7 @@ export function FamilyView() {
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-                <Users className="w-6 h-6 text-[#593B8B]" />
+                <Users className="w-6 h-6 text-accent" />
                 TEOS Family — Parent &amp; Kid Wallet
               </h1>
               <Badge className="bg-emerald-600 text-white">Guardian Safe Mode</Badge>
@@ -47,7 +47,7 @@ export function FamilyView() {
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           {/* Parent Controls & Allowance */}
-          <Card className="lg:col-span-6 border-[#593B8B]/25">
+          <Card className="lg:col-span-6 border-accent/25">
             <CardHeader>
               <CardTitle className="text-base">Allowance &amp; Daily Limit Controls</CardTitle>
               <CardDescription>Instant parent top-up &amp; safety toggles</CardDescription>
@@ -59,7 +59,7 @@ export function FamilyView() {
                   <Input type="number" min="0.5" step="0.5" value={allowanceAmt} onChange={(e) => setAllowanceAmt(e.target.value)} />
                 </div>
                 <Button
-                  className="bg-[#593B8B] hover:bg-[#492e75] text-white"
+                  className="bg-primary hover:bg-primary/90 text-primary-foreground"
                   onClick={() => {
                     try {
                       const amt = Number.parseFloat(allowanceAmt) || 1
@@ -78,7 +78,7 @@ export function FamilyView() {
               <div className="space-y-2 rounded-lg border p-3.5">
                 <div className="flex items-center justify-between text-xs font-medium">
                   <span>Daily Spending Limit</span>
-                  <span className="font-bold text-[#593B8B]">{kid.dailyLimitPi} π / day</span>
+                  <span className="font-bold text-accent">{kid.dailyLimitPi} π / day</span>
                 </div>
                 <Slider
                   value={[kid.dailyLimitPi]}

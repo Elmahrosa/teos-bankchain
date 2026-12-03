@@ -162,7 +162,7 @@ function LoginFormContent() {
                 type="button"
                 onClick={handlePiWalletLogin}
                 disabled={isLoading}
-                className="w-full min-h-14 h-14 text-base font-bold rounded-xl shadow-sm bg-[#593B8B] hover:bg-[#492e75] text-white"
+                className="w-full min-h-14 h-14 text-base font-bold rounded-xl shadow-sm bg-primary hover:bg-primary/90 text-primary-foreground"
               >
                 <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-400 text-[#3c2364] font-extrabold text-sm mr-3">
                   π

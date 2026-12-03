@@ -26,7 +26,7 @@ export function CopyTradingView() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-              <Copy className="w-6 h-6 text-[#593B8B]" />
+              <Copy className="w-6 h-6 text-accent" />
               TEOS Copy Trading — Mirror Top Pioneer Whales
             </h1>
             <Badge className="bg-emerald-600 text-white">Target Allocation Pools</Badge>
@@ -40,7 +40,7 @@ export function CopyTradingView() {
         {/* Top 5 Traders */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {state.v3.copyTraders.map((tr) => (
-            <Card key={tr.id} className={tr.copying ? "border-2 border-emerald-500/60" : "border-[#593B8B]/20"}>
+            <Card key={tr.id} className={tr.copying ? "border-2 border-emerald-500/60" : "border-accent/20"}>
               <CardHeader className="pb-2">
                 <div className="flex items-center justify-between">
                   <CardTitle className="text-base font-mono">{tr.handle}</CardTitle>
@@ -64,7 +64,7 @@ export function CopyTradingView() {
                     />
                     <Button
                       size="sm"
-                      className="bg-[#593B8B] hover:bg-[#492e75] text-white"
+                      className="bg-primary hover:bg-primary/90 text-primary-foreground"
                       onClick={() => {
                         try {
                           const amt = Number.parseFloat(allocMap[tr.id] || "50") || 50

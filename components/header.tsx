@@ -7,7 +7,6 @@ import { useTheme } from "next-themes"
 import {
   Bell,
   Menu,
-  Building2,
   Sun,
   Moon,
   LogOut,
@@ -191,10 +190,10 @@ export function Header({ founderMode = false }: { founderMode?: boolean }) {
   return (
     <div className="sticky top-0 z-30">
       {/* Real-Time 30s Live Market Ticker */}
-      <div className="bg-[#0B1A3A] text-white text-[11px] px-4 py-1 flex items-center justify-between gap-4 overflow-x-auto whitespace-nowrap border-b border-white/10">
+      <div className="flex items-center justify-between gap-4 overflow-x-auto whitespace-nowrap border-b border-border bg-card/60 px-4 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
         <div className="flex items-center gap-4 tabular-nums">
-          <span className="font-semibold text-amber-400 inline-flex items-center gap-1.5">
-            Pi:{" "}
+          <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
+            <span className="text-accent">Pi</span>{" "}
             {usdRate !== null ? (
               `$${usdRate.toFixed(4)} USD`
             ) : marketLoading ? (
@@ -205,14 +204,14 @@ export function Header({ founderMode = false }: { founderMode?: boolean }) {
                 <button
                   type="button"
                   onClick={retryMarket}
-                  className="underline text-white hover:text-amber-300 font-semibold"
+                  className="min-h-8 px-1 text-foreground underline decoration-accent underline-offset-4 hover:text-accent"
                 >
                   [Retry]
                 </button>
               </>
             )}{" "}
             {piChange !== null && piChange !== undefined && (
-              <span className={piChange >= 0 ? "text-emerald-400" : "text-rose-400"}>
+              <span className={piChange >= 0 ? "text-primary" : "text-destructive"}>
                 {piChange >= 0 ? "▲" : "▼"} {Math.abs(piChange).toFixed(2)}%
               </span>
             )}
@@ -239,16 +238,16 @@ export function Header({ founderMode = false }: { founderMode?: boolean }) {
         </div>
         <div className="flex items-center gap-2 shrink-0">
           {isDemoMode && (
-            <Badge className="bg-amber-400 text-[#0B1A3A] font-extrabold text-[10px] py-0">
+            <Badge className="rounded-[2px] border-accent/40 bg-accent/10 py-0 font-mono text-[9px] font-medium uppercase tracking-[0.1em] text-foreground">
               DEMO - NOT REAL MONEY
             </Badge>
           )}
           {market?.status === "CACHED" && (
-            <Badge className="bg-amber-500/25 text-amber-200 border-amber-400/40 text-[10px] py-0">
+            <Badge className="rounded-[2px] border-accent/40 bg-accent/10 py-0 font-mono text-[9px] font-normal uppercase tracking-[0.1em] text-foreground">
               Cached 30s ago
             </Badge>
           )}
-          <span className="hidden md:inline text-[10px] text-slate-300">
+          <span className="hidden text-[10px] text-muted-foreground md:inline">
             {usdRate === null && !marketLoading
               ? "Source: Offline"
               : `Source: ${market?.pi?.source || market?.piSource || "Offline"} | Updated: ${
@@ -265,7 +264,7 @@ export function Header({ founderMode = false }: { founderMode?: boolean }) {
         </div>
       </div>
 
-      <header className="h-14 bg-card/95 backdrop-blur border-b border-border px-3 lg:px-5 flex items-center justify-between gap-3">
+      <header className="flex h-14 items-center justify-between gap-3 border-b border-border bg-background/80 px-3 backdrop-blur-xl lg:px-5">
         <div className="flex items-center gap-2.5 min-w-0">
           <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
             <SheetTrigger asChild>
@@ -273,16 +272,16 @@ export function Header({ founderMode = false }: { founderMode?: boolean }) {
                 <Menu className="h-5 w-5" />
               </Button>
             </SheetTrigger>
-            <SheetContent side="left" className="w-72 p-0 flex flex-col">
-              <SheetHeader className="px-5 py-4 border-b border-border text-left">
-                <SheetTitle className="flex items-center gap-2.5 text-base font-bold">
-                  <span className="w-8 h-8 rounded-lg bg-[#0B1A3A] flex items-center justify-center">
-                    <Building2 className="h-4 w-4 text-amber-400" />
+            <SheetContent side="left" className="flex w-72 flex-col border-r border-border bg-background p-0">
+              <SheetHeader className="border-b border-border px-5 py-4 text-left">
+                <SheetTitle className="flex items-baseline gap-2">
+                  <span className="font-serif text-2xl font-medium tracking-[0.08em]">TEOS</span>
+                  <span className="font-mono text-[0.55rem] uppercase tracking-[0.2em] text-muted-foreground">
+                    BankChain
                   </span>
-                  TEOS BankChain V11.3.1
                 </SheetTitle>
               </SheetHeader>
-              <nav className="flex-1 overflow-y-auto p-3 space-y-1">
+              <nav className="flex-1 space-y-1 overflow-y-auto p-3">
                 {navItems.map((item) => {
                   const active = pathname === item.href
                   return (
@@ -290,9 +289,9 @@ export function Header({ founderMode = false }: { founderMode?: boolean }) {
                       key={item.href}
                       href={item.href}
                       onClick={() => setDrawerOpen(false)}
-                      className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+                      className={`flex items-center gap-3 rounded-[4px] px-3 py-2.5 font-mono text-[0.65rem] uppercase tracking-[0.08em] transition-colors ${
                         active
-                          ? "bg-[#593B8B] text-white"
+                          ? "border border-primary/40 bg-primary/10 text-foreground"
                           : "text-muted-foreground hover:bg-muted hover:text-foreground"
                       }`}
                     >
@@ -323,12 +322,10 @@ export function Header({ founderMode = false }: { founderMode?: boolean }) {
 
           <Link
             href={effectiveFounder ? "/founder-dashboard" : isStaff ? "/dashboard" : "/client-dashboard"}
-            className="flex items-center gap-2 whitespace-nowrap shrink-0 lg:hidden"
+            className="flex items-baseline gap-2 whitespace-nowrap shrink-0 lg:hidden"
           >
-            <span className="w-7 h-7 rounded-lg bg-[#0B1A3A] flex items-center justify-center">
-              <Building2 className="h-4 w-4 text-amber-400" />
-            </span>
-            <span className="text-sm font-bold tracking-tight text-foreground">TEOS</span>
+            <span className="font-serif text-xl font-medium tracking-[0.08em] text-foreground">TEOS</span>
+            <span className="font-mono text-[0.5rem] uppercase tracking-[0.18em] text-muted-foreground">BankChain</span>
           </Link>
 
           {/* Global Search Input + Cmd+K Trigger */}
@@ -353,8 +350,8 @@ export function Header({ founderMode = false }: { founderMode?: boolean }) {
           {/* Quick Swap Widget */}
           <Popover>
             <PopoverTrigger asChild>
-              <Button variant="outline" size="sm" className="hidden xl:inline-flex h-9 text-xs gap-1.5">
-                <ArrowLeftRight className="w-3.5 h-3.5 text-[#593B8B]" />
+              <Button variant="outline" size="sm" className="hidden xl:inline-flex h-9 gap-1.5 border-accent/50 font-mono text-[0.6rem] uppercase tracking-[0.1em] text-accent">
+                <ArrowLeftRight className="w-3.5 h-3.5" />
                 Quick Swap
               </Button>
             </PopoverTrigger>
@@ -373,7 +370,7 @@ export function Header({ founderMode = false }: { founderMode?: boolean }) {
                   = {usdRate !== null ? ((Number.parseFloat(quickSwapPi) || 0) * usdRate * 0.999).toFixed(2) : "0.00"} USDT
                 </span>
               </div>
-              <Button size="sm" className="w-full h-9 bg-[#593B8B] text-white" onClick={handleQuickSwap}>
+              <Button size="sm" className="w-full h-9 bg-primary font-mono text-[0.65rem] uppercase tracking-[0.1em] text-primary-foreground hover:bg-primary/90" onClick={handleQuickSwap}>
                 Swap Now
               </Button>
             </PopoverContent>
@@ -382,8 +379,8 @@ export function Header({ founderMode = false }: { founderMode?: boolean }) {
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           {effectiveFounder && (
-            <Badge className="hidden sm:inline-flex bg-amber-400 text-[#0B1A3A] font-extrabold text-[11px] gap-1">
-              <Crown className="w-3 h-3" />
+            <Badge className="hidden sm:inline-flex gap-1 rounded-[2px] border-accent/40 bg-accent/10 font-mono text-[9px] font-medium uppercase tracking-[0.1em] text-foreground">
+              <Crown className="w-3 h-3 text-accent" />
               FOUNDER - TEOS
             </Badge>
           )}
@@ -394,7 +391,7 @@ export function Header({ founderMode = false }: { founderMode?: boolean }) {
                 @{user.piUsername}
                 {isPro && (
                   <span title="TEOS PRO Member" className="inline-flex">
-                    <Crown className="w-3.5 h-3.5 text-amber-500" />
+                    <Crown className="w-3.5 h-3.5 text-accent" />
                   </span>
                 )}
               </span>
@@ -409,16 +406,16 @@ export function Header({ founderMode = false }: { founderMode?: boolean }) {
               <Button
                 size="sm"
                 variant="outline"
-                className="min-h-10 text-xs font-semibold border-[#0B1A3A]"
+                className="min-h-10 border-accent/50 font-mono text-[0.6rem] uppercase tracking-[0.1em] text-accent hover:bg-accent hover:text-accent-foreground"
                 onClick={() => {
                   enterDemoMode()
                   router.push("/client-dashboard")
                 }}
               >
-                <Play className="w-3 h-3 mr-1 fill-current" />
+                <Play className="w-3 h-3 fill-current" />
                 Try Demo as @demo_user
               </Button>
-              <Button asChild size="sm" className="min-h-10 text-xs bg-[#593B8B] text-white">
+              <Button asChild size="sm" className="min-h-10 bg-primary font-mono text-[0.6rem] uppercase tracking-[0.1em] text-primary-foreground hover:bg-primary/90">
                 <Link href="/login">Login with Pi</Link>
               </Button>
             </>
@@ -465,7 +462,7 @@ export function Header({ founderMode = false }: { founderMode?: boolean }) {
             aria-label="Toggle sound effects"
             title={prefs?.soundEnabled ? "Sound On" : "Sound Off"}
           >
-            {prefs?.soundEnabled ? <Volume2 className="h-4 w-4 text-emerald-600" /> : <VolumeX className="h-4 w-4 text-muted-foreground" />}
+            {prefs?.soundEnabled ? <Volume2 className="h-4 w-4 text-primary" /> : <VolumeX className="h-4 w-4 text-muted-foreground" />}
           </Button>
 
           {/* Theme Mode */}
@@ -505,7 +502,7 @@ export function Header({ founderMode = false }: { founderMode?: boolean }) {
             <PopoverContent align="end" className="w-80 p-0">
               <div className="flex items-center justify-between px-4 py-3 border-b border-border">
                 <span className="text-sm font-semibold flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-[#593B8B]" />
+                  <Sparkles className="w-3.5 h-3.5 text-accent" />
                   Notifications ({unreadCount})
                 </span>
                 {unreadCount > 0 && (

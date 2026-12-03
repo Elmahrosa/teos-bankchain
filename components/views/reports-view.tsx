@@ -89,7 +89,7 @@ export function ReportsView() {
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-                <FileText className="w-6 h-6 text-[#593B8B]" />
+                <FileText className="w-6 h-6 text-accent" />
                 TEOS Financial Statements &amp; Tax Reports
               </h1>
               {isDemoMode ? (
@@ -125,7 +125,7 @@ export function ReportsView() {
               <p>Live Pi Price: <strong>{market?.piUsd !== null && market?.piUsd !== undefined ? `$${market.piUsd.toFixed(4)}` : "Unavailable"}</strong></p>
               <p>Transactions: <strong>{ledgerRows.length}</strong></p>
               <div className="grid grid-cols-2 gap-2">
-                <Button className="min-h-12 bg-[#593B8B] text-white" onClick={handleDownloadPdf}>
+                <Button className="min-h-12 bg-primary text-primary-foreground" onClick={handleDownloadPdf}>
                   <Download className="w-4 h-4 mr-1.5" /> PDF
                 </Button>
                 <Button variant="outline" className="min-h-12" onClick={handleExportCsv}>

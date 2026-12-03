@@ -119,7 +119,7 @@ export function CharityBankView() {
             <CardContent className="pt-5">
               <p className="text-xs text-muted-foreground">Beneficiaries Reached</p>
               <p className="text-3xl font-bold mt-1 flex items-center gap-2 tabular-nums">
-                <Users className="w-6 h-6 text-[#593B8B]" />
+                <Users className="w-6 h-6 text-accent" />
                 {isDemoMode ? totalHelped.toLocaleString() : "Audit Pending"}
               </p>
             </CardContent>
@@ -139,7 +139,7 @@ export function CharityBankView() {
             const displayRaised = isDemoMode ? c.raisedPi : realDonations[c.id] || 0
             const pct = Math.min(100, Math.round((displayRaised / c.goalPi) * 100))
             return (
-              <Card key={c.id} className="border-[#593B8B]/20">
+              <Card key={c.id} className="border-accent/20">
                 <CardHeader className="pb-2">
                   <div className="flex items-center justify-between">
                     <Badge variant="outline">{c.region}</Badge>

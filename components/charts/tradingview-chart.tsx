@@ -214,7 +214,7 @@ export function TradingViewChart({ symbol, height = 280, title }: TradingViewCha
               type="button"
               variant={days === d ? "default" : "ghost"}
               size="sm"
-              className={`h-7 px-2 text-[11px] ${days === d ? "bg-[#593B8B] text-white" : ""}`}
+              className={`h-7 px-2 text-[11px] ${days === d ? "bg-primary text-primary-foreground" : ""}`}
               onClick={() => setDays(d)}
             >
               {d}D

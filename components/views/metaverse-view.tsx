@@ -41,7 +41,7 @@ export function MetaverseView() {
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-                <Building2 className="w-6 h-6 text-[#593B8B]" />
+                <Building2 className="w-6 h-6 text-accent" />
                 TEOS Metaverse Bank — Virtual Branch
               </h1>
               <Badge className="bg-emerald-600 text-white">
@@ -61,7 +61,7 @@ export function MetaverseView() {
         </div>
 
         {/* 3D-Style Virtual Bank Lobby Hero */}
-        <Card className="overflow-hidden border-[#593B8B]/30">
+        <Card className="overflow-hidden border-accent/30">
           <div className="relative h-72 sm:h-80 w-full bg-slate-950 overflow-hidden">
             <img
               src="https://images.unsplash.com/photo-1554469384-e58fac16e23a?w=1200&q=80"
@@ -90,7 +90,7 @@ export function MetaverseView() {
                     {["CW", "EP", "DQ", "NA", "DP"].map((init) => (
                       <span
                         key={init}
-                        className="w-7 h-7 rounded-full bg-[#593B8B] border border-amber-400/60 text-[10px] font-bold flex items-center justify-center"
+                        className="w-7 h-7 rounded-full bg-primary border border-amber-400/60 text-[10px] font-bold flex items-center justify-center"
                       >
                         {init}
                       </span>
@@ -119,7 +119,7 @@ export function MetaverseView() {
                 <div
                   key={r.id}
                   className={`rounded-xl border p-4 space-y-2 ${
-                    mv.activeRoom === r.id ? "border-2 border-[#593B8B] bg-[#593B8B]/5" : ""
+                    mv.activeRoom === r.id ? "border-2 border-accent bg-accent/5" : ""
                   }`}
                 >
                   <div className="flex items-center justify-between">
@@ -133,7 +133,7 @@ export function MetaverseView() {
                   <p className="text-xs text-muted-foreground">{r.desc}</p>
                   <Button
                     variant={mv.activeRoom === r.id ? "secondary" : "default"}
-                    className={`min-h-12 w-full ${mv.activeRoom !== r.id ? "bg-[#593B8B] text-white" : ""}`}
+                    className={`min-h-12 w-full ${mv.activeRoom !== r.id ? "bg-primary text-primary-foreground" : ""}`}
                     onClick={() => {
                       bankingStore.setMetaverseState({ activeRoom: r.id })
                       toast({ title: `Entered ${r.id}` })
@@ -159,7 +159,7 @@ export function MetaverseView() {
                 <Button
                   key={av}
                   variant={mv.selectedAvatar === av ? "default" : "outline"}
-                  className={`w-full min-h-12 justify-between ${mv.selectedAvatar === av ? "bg-[#593B8B] text-white" : ""}`}
+                  className={`w-full min-h-12 justify-between ${mv.selectedAvatar === av ? "bg-primary text-primary-foreground" : ""}`}
                   onClick={() => {
                     bankingStore.setMetaverseState({ selectedAvatar: av })
                     toast({ title: `Avatar Changed: ${av}` })
@@ -198,7 +198,7 @@ export function MetaverseView() {
                   </div>
                   <div className="flex items-center justify-between pt-2">
                     <Badge className="bg-emerald-600 text-white">{a.annualYieldPct}% APY</Badge>
-                    <Link href="/rwa" className="text-[#593B8B] font-semibold hover:underline">
+                    <Link href="/rwa" className="text-accent font-semibold hover:underline">
                       1 Token = {a.pricePerTokenPi} π
                     </Link>
                   </div>

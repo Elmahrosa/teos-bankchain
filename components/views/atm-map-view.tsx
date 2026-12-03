@@ -57,7 +57,7 @@ export function AtmMapView() {
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-                <MapPin className="w-6 h-6 text-[#593B8B]" />
+                <MapPin className="w-6 h-6 text-accent" />
                 TEOS Global ATM &amp; Partner Locator
               </h1>
               <Badge className={mapsLive ? "bg-emerald-600 text-white" : "bg-amber-400 text-[#0B1A3A] font-bold"}>
@@ -82,7 +82,7 @@ export function AtmMapView() {
                 key={cat}
                 size="sm"
                 variant={filterCat === cat ? "default" : "outline"}
-                className={filterCat === cat ? "bg-[#593B8B] text-white" : ""}
+                className={filterCat === cat ? "bg-primary text-primary-foreground" : ""}
                 onClick={() => setFilterCat(cat)}
               >
                 {cat}
@@ -93,7 +93,7 @@ export function AtmMapView() {
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           {/* Interactive World Map Canvas */}
-          <Card className="lg:col-span-8 overflow-hidden border-[#593B8B]/30">
+          <Card className="lg:col-span-8 overflow-hidden border-accent/30">
             <CardHeader className="pb-2">
               <CardTitle className="text-base">Interactive Global Pi Network Grid</CardTitle>
               <CardDescription>Click any glowing pin to inspect branch hours and instant cash-out status</CardDescription>
@@ -137,7 +137,7 @@ export function AtmMapView() {
             <Card className="border-amber-500/40 bg-amber-500/5">
               <CardHeader className="pb-2">
                 <div className="flex items-center justify-between">
-                  <Badge className="bg-[#593B8B] text-white">{selected.category}</Badge>
+                  <Badge className="bg-primary text-primary-foreground">{selected.category}</Badge>
                   <span className="text-xs text-emerald-600 font-semibold flex items-center gap-1">
                     <Clock className="w-3.5 h-3.5" /> {selected.hours}
                   </span>
@@ -149,7 +149,7 @@ export function AtmMapView() {
               </CardHeader>
               <CardContent>
                 <Button
-                  className="w-full bg-[#593B8B] hover:bg-[#492e75] text-white"
+                  className="w-full bg-primary hover:bg-primary/90 text-primary-foreground"
                   onClick={() =>
                     toast({
                       title: `Directions Ready: ${selected.city}`,
@@ -165,7 +165,7 @@ export function AtmMapView() {
             <Card>
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm flex items-center gap-1.5">
-                  <Landmark className="w-4 h-4 text-[#593B8B]" /> Matching Locations ({filtered.length})
+                  <Landmark className="w-4 h-4 text-accent" /> Matching Locations ({filtered.length})
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-1.5 max-h-48 overflow-y-auto text-xs">
@@ -175,7 +175,7 @@ export function AtmMapView() {
                     type="button"
                     onClick={() => setSelected(l)}
                     className={`w-full text-left rounded-lg border p-2.5 flex items-center justify-between ${
-                      selected.id === l.id ? "border-[#593B8B] bg-[#593B8B]/10" : "hover:bg-muted/40"
+                      selected.id === l.id ? "border-accent bg-accent/10" : "hover:bg-muted/40"
                     }`}
                   >
                     <span className="font-semibold">{l.city} · {l.name}</span>

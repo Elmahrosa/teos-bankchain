@@ -74,7 +74,7 @@ export function ProView() {
                 TEOS PRO — Sovereign Pioneer Membership
               </h1>
               {isDemoMode && <Badge className="bg-amber-400 text-[#0B1A3A] font-bold">DEMO - NOT REAL MONEY</Badge>}
-              <Badge className={isPro ? "bg-amber-500 text-slate-950 font-bold" : "bg-[#593B8B] text-white"}>
+              <Badge className={isPro ? "bg-amber-500 text-slate-950 font-bold" : "bg-primary text-primary-foreground"}>
                 {isPro ? "PRO ACTIVE" : "10 π / month"}
               </Badge>
             </div>
@@ -84,7 +84,7 @@ export function ProView() {
           </div>
         </div>
 
-        <Card className="border-amber-500/40 bg-gradient-to-br from-[#0B1A3A] to-[#593B8B] text-white">
+        <Card className="border-amber-500/40 bg-gradient-to-br from-[#0B1A3A] to-accent text-white">
           <CardContent className="pt-6 flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-1">
               <Badge className="bg-amber-400 text-slate-950 font-bold">GOLD CROWN TIER</Badge>

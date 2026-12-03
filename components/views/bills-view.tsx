@@ -47,7 +47,7 @@ export function BillsView() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-              <Receipt className="w-6 h-6 text-[#593B8B]" />
+              <Receipt className="w-6 h-6 text-accent" />
               TEOS Bill Pay — Utilities &amp; Subscriptions
             </h1>
             <Badge className="bg-emerald-600 text-white">Flat 0.5 π Fee</Badge>
@@ -63,7 +63,7 @@ export function BillsView() {
             <Button
               key={c}
               variant={category === c ? "default" : "outline"}
-              className={category === c ? "bg-[#593B8B] text-white" : ""}
+              className={category === c ? "bg-primary text-primary-foreground" : ""}
               onClick={() => {
                 setCategory(c)
                 setProvider(`${c} Global Partner`)
@@ -76,7 +76,7 @@ export function BillsView() {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <Card className="lg:col-span-6 border-[#593B8B]/25">
+          <Card className="lg:col-span-6 border-accent/25">
             <CardHeader>
               <CardTitle className="text-base">Pay {category} Bill</CardTitle>
               <CardDescription>Instant confirmation receipt · Flat 0.5 π settlement fee</CardDescription>
@@ -94,7 +94,7 @@ export function BillsView() {
                 <Label className="text-xs">Amount (Pi)</Label>
                 <Input type="number" step="0.1" min="0.1" value={amountPi} onChange={(e) => setAmountPi(e.target.value)} />
               </div>
-              <Button className="w-full min-h-12 bg-[#593B8B] hover:bg-[#492e75] text-white font-semibold" onClick={handlePay}>
+              <Button className="w-full min-h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold" onClick={handlePay}>
                 Pay {(Number.parseFloat(amountPi) || 0) + 0.5} π (Incl. 0.5 π Fee)
               </Button>
             </CardContent>

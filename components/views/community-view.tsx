@@ -40,7 +40,7 @@ export function CommunityView() {
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-              <Users className="w-6 h-6 text-[#593B8B]" />
+              <Users className="w-6 h-6 text-accent" />
               TEOS Community — Global Pioneer Social Feed
             </h1>
             <Badge className="bg-emerald-600 text-white">
@@ -55,7 +55,7 @@ export function CommunityView() {
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <div className="lg:col-span-8 space-y-4">
-            <Card className="border-[#593B8B]/25">
+            <Card className="border-accent/25">
               <CardHeader className="pb-2">
                 <CardTitle className="text-base">Broadcast to Pioneers</CardTitle>
               </CardHeader>
@@ -75,7 +75,7 @@ export function CommunityView() {
                       onChange={(e) => setHashtagsRaw(e.target.value)}
                       placeholder="#PiNetwork #TEOSBank"
                     />
-                    <Button type="submit" className="min-h-12 bg-[#593B8B] hover:bg-[#492e75] text-white font-semibold">
+                    <Button type="submit" className="min-h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold">
                       <Sparkles className="w-4 h-4 mr-1.5" /> Publish Post
                     </Button>
                   </div>
@@ -95,7 +95,7 @@ export function CommunityView() {
                   <CardContent className="pt-5 space-y-3">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2.5">
-                        <div className="w-9 h-9 rounded-full bg-[#593B8B] text-white flex items-center justify-center text-xs font-bold">
+                        <div className="w-9 h-9 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-xs font-bold">
                           {post.avatarSeed}
                         </div>
                         <div>
@@ -195,7 +195,7 @@ export function CommunityView() {
                       <Button
                         size="sm"
                         variant={following ? "secondary" : "default"}
-                        className={!following ? "bg-[#593B8B] text-white min-h-10" : "min-h-10"}
+                        className={!following ? "bg-primary text-primary-foreground min-h-10" : "min-h-10"}
                         onClick={() => bankingStore.toggleFollowHandle(tp.handle)}
                       >
                         {following ? "Following" : "Follow"}

@@ -98,7 +98,7 @@ export function RwaView() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-            <Sprout className="w-6 h-6 text-[#593B8B]" />
+            <Sprout className="w-6 h-6 text-accent" />
             Real-World Asset (RWA) Tokenization Marketplace
           </h1>
           <p className="text-sm text-muted-foreground">
@@ -144,7 +144,7 @@ export function RwaView() {
 
           return (
             <Card key={asset.id} className="overflow-hidden flex flex-col justify-between border-border shadow-sm">
-              <div className="relative w-full overflow-hidden" style={{ height: "230px", background: "#0B1A3A" }}>
+              <div className="relative w-full overflow-hidden" style={{ height: "230px", background: "var(--muted)" }}>
                 <img
                   src={imgSrc}
                   alt={asset.alt || asset.title}
@@ -154,7 +154,7 @@ export function RwaView() {
                   className="w-full h-full object-cover"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/30 pointer-events-none" />
-                <Badge className="absolute top-3 left-3 bg-[#0B1A3A]/85 text-white border-white/20 text-xs">
+                <Badge className="absolute top-3 left-3 bg-background/85 text-foreground border-border text-xs">
                   {asset.category}
                 </Badge>
                 <Badge className="absolute top-3 right-3 bg-emerald-600 text-white text-xs font-bold">
@@ -171,12 +171,12 @@ export function RwaView() {
               <CardHeader className="pb-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <CardTitle className="text-lg font-bold">{asset.title}</CardTitle>
-                  <Badge variant="outline" className="font-mono text-[10px] border-[#593B8B]/40 text-[#593B8B] dark:text-[#c4a7f7]">
+                  <Badge variant="outline" className="font-mono text-[10px] border-accent/40 text-accent">
                     {risk.nftId}
                   </Badge>
                 </div>
                 <CardDescription className="text-xs flex items-center gap-1.5">
-                  <MapPin className="w-3.5 h-3.5 text-[#593B8B]" />
+                  <MapPin className="w-3.5 h-3.5 text-accent" />
                   {asset.location}
                 </CardDescription>
               </CardHeader>
@@ -193,10 +193,10 @@ export function RwaView() {
                 </div>
 
                 {/* AI RWA Risk Score + Reasoning */}
-                <div className="rounded-lg border border-[#593B8B]/25 bg-[#593B8B]/5 p-3 space-y-1">
+                <div className="rounded-lg border border-accent/25 bg-accent/5 p-3 space-y-1">
                   <div className="flex items-center justify-between">
                     <span className="font-semibold flex items-center gap-1">
-                      <Brain className="w-3.5 h-3.5 text-[#593B8B]" /> AI RWA Risk Score
+                      <Brain className="w-3.5 h-3.5 text-accent" /> AI RWA Risk Score
                     </span>
                     <Badge className="bg-emerald-600 text-white">{risk.score} / 100</Badge>
                   </div>
@@ -207,7 +207,7 @@ export function RwaView() {
                 <div className="grid grid-cols-2 gap-2">
                   <div className="rounded-lg border p-2.5 bg-muted/30">
                     <p className="text-muted-foreground">Your Fractional Share</p>
-                    <p className="font-bold text-[#593B8B] dark:text-[#b794f4] tabular-nums mt-0.5">
+                    <p className="font-bold text-accent dark:text-[#b794f4] tabular-nums mt-0.5">
                       {ownedTokens} tokens ({fractionalPct}%)
                     </p>
                   </div>
@@ -223,7 +223,7 @@ export function RwaView() {
                   href={`https://blockexplorer.minepi.com/tx/${risk.nftId}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-[11px] text-[#593B8B] dark:text-amber-300 hover:underline"
+                  className="inline-flex items-center gap-1 text-[11px] text-accent dark:text-amber-300 hover:underline"
                 >
                   Certificate Proof ({risk.nftId}) <ExternalLink className="w-3 h-3" />
                 </a>
@@ -239,7 +239,7 @@ export function RwaView() {
                     aria-label={`Token quantity for ${asset.title}`}
                   />
                   <Button
-                    className="flex-1 min-h-12 bg-[#593B8B] hover:bg-[#492e75] text-white font-semibold"
+                    className="flex-1 min-h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold"
                     disabled={remaining <= 0}
                     onClick={() => handleBuy(asset.id)}
                   >

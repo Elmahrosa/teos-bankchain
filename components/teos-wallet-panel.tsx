@@ -165,7 +165,7 @@ export function TeosWalletPanel() {
 
   return (
     <>
-      <Card className="border-amber-500/35 bg-gradient-to-br from-amber-500/5 via-background to-[#593B8B]/5">
+      <Card className="border-amber-500/35 bg-gradient-to-br from-amber-500/5 via-background to-accent/5">
         <CardHeader className="pb-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -187,7 +187,7 @@ export function TeosWalletPanel() {
               <Button
                 type="button"
                 size="sm"
-                className="min-h-12 bg-[#593B8B] hover:bg-[#492e75] text-white"
+                className="min-h-12 bg-primary hover:bg-primary/90 text-primary-foreground"
                 onClick={() => setWithdrawOpen(true)}
                 disabled={!isAuthenticated}
               >
@@ -284,7 +284,7 @@ export function TeosWalletPanel() {
                     href={w.explorerUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 font-mono text-[#593B8B] dark:text-amber-300 underline"
+                    className="inline-flex items-center gap-1 font-mono text-accent dark:text-amber-300 underline"
                   >
                     Solscan Tx <ExternalLink className="w-3 h-3" />
                   </a>
@@ -331,7 +331,7 @@ export function TeosWalletPanel() {
               <span>Estimated Solana Network Fee</span>
               <strong>~0.000005 SOL (Covered by Treasury ATA)</strong>
             </div>
-            <Button type="submit" disabled={withdrawing} className="w-full min-h-12 bg-[#593B8B] text-white">
+            <Button type="submit" disabled={withdrawing} className="w-full min-h-12 bg-primary text-primary-foreground">
               {withdrawing ? "Broadcasting Solana SPL Transfer..." : "Confirm & Send $TEOS on Solana"}
             </Button>
           </form>
@@ -343,7 +343,7 @@ export function TeosWalletPanel() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Wallet className="w-5 h-5 text-[#593B8B]" />
+              <Wallet className="w-5 h-5 text-accent" />
               Add Official $TEOS to Phantom or Solflare
             </DialogTitle>
             <DialogDescription>

@@ -148,7 +148,7 @@ export function FounderTeosPanel() {
   )
 
   return (
-    <Card className="border-amber-500/40 bg-gradient-to-br from-amber-500/5 via-background to-[#593B8B]/5">
+    <Card className="border-amber-500/40 bg-gradient-to-br from-amber-500/5 via-background to-accent/5">
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -271,7 +271,7 @@ export function FounderTeosPanel() {
           <Button
             type="button"
             disabled={saving}
-            className="min-h-10 bg-[#593B8B] hover:bg-[#492e75] text-white"
+            className="min-h-10 bg-primary hover:bg-primary/90 text-primary-foreground"
             onClick={() =>
               void handleSaveConfig({
                 teosPerPi: Number.parseFloat(teosPerPiInput) || 10,

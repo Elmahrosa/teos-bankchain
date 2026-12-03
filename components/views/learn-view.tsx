@@ -177,7 +177,7 @@ export function LearnView() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-            <GraduationCap className="w-6 h-6 text-[#593B8B]" />
+            <GraduationCap className="w-6 h-6 text-accent" />
             TEOS Academy &amp; Pi University
           </h1>
           <p className="text-sm text-muted-foreground">
@@ -195,11 +195,11 @@ export function LearnView() {
       </div>
 
       {/* Academy Progress + Graduate Badge */}
-      <Card className="border-[#593B8B]/30 bg-[#593B8B]/5">
+      <Card className="border-accent/30 bg-accent/5">
         <CardContent className="pt-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Badge className="bg-[#593B8B] text-white">Progress: {overallPct}%</Badge>
+              <Badge className="bg-primary text-primary-foreground">Progress: {overallPct}%</Badge>
               {overallPct === 100 && <Badge className="bg-amber-400 text-[#0B1A3A] font-bold">TEOS Graduate</Badge>}
             </div>
             <span className="text-xs font-semibold tabular-nums">
@@ -233,7 +233,7 @@ export function LearnView() {
                   </div>
                 )}
                 <Button
-                  className="w-full min-h-11 bg-[#593B8B] text-white"
+                  className="w-full min-h-11 bg-primary text-primary-foreground"
                   variant={done ? "outline" : "default"}
                   onClick={() => {
                     setSelectedOption(null)
@@ -375,14 +375,14 @@ export function LearnView() {
                     type="button"
                     onClick={() => setSelectedOption(idx)}
                     className={`w-full text-left p-3 rounded-lg border text-xs transition-colors ${
-                      selectedOption === idx ? "border-[#593B8B] bg-[#593B8B]/10 font-semibold" : "hover:bg-muted"
+                      selectedOption === idx ? "border-accent bg-accent/10 font-semibold" : "hover:bg-muted"
                     }`}
                   >
                     {opt}
                   </button>
                 ))}
               </div>
-              <Button onClick={handleCompleteTrack} disabled={selectedOption === null} className="w-full min-h-12 bg-[#593B8B] text-white">
+              <Button onClick={handleCompleteTrack} disabled={selectedOption === null} className="w-full min-h-12 bg-primary text-primary-foreground">
                 Pass Quiz &amp; Claim +{activeTrack.rewardPi} π
               </Button>
             </div>

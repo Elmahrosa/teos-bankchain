@@ -59,7 +59,7 @@ export function LeaderboardView() {
               {isDemoMode ? (
                 <Badge className="bg-amber-500 text-slate-950 font-bold">DEMO - NOT REAL MONEY</Badge>
               ) : (
-                <Badge className="bg-[#593B8B] text-white">On-Chain Telemetry</Badge>
+                <Badge className="bg-primary text-primary-foreground">On-Chain Telemetry</Badge>
               )}
             </div>
             <p className="text-sm text-muted-foreground mt-1">
@@ -96,7 +96,7 @@ export function LeaderboardView() {
                         idx === 0
                           ? "border-amber-500/50 bg-amber-500/10"
                           : p.handle === "@demo_user"
-                            ? "border-[#593B8B]/40 bg-[#593B8B]/5"
+                            ? "border-accent/40 bg-accent/5"
                             : ""
                       }`}
                     >
@@ -168,7 +168,7 @@ export function LeaderboardView() {
                   <p className="text-xs text-muted-foreground max-w-md mx-auto">
                     Connect your Pi Wallet inside Pi Browser to verify your live on-chain balance and appear in verified rankings.
                   </p>
-                  <Button asChild className="min-h-12 bg-[#593B8B] hover:bg-[#492e75] text-white">
+                  <Button asChild className="min-h-12 bg-primary hover:bg-primary/90 text-primary-foreground">
                     <Link href="/login">Connect Pi Wallet</Link>
                   </Button>
                 </div>

@@ -102,7 +102,7 @@ export function ImpactView() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-            <HeartHandshake className="w-6 h-6 text-[#593B8B]" />
+            <HeartHandshake className="w-6 h-6 text-accent" />
             OMNI PI Social Impact &amp; Charity 2.0
           </h1>
           <p className="text-sm text-muted-foreground">
@@ -153,7 +153,7 @@ export function ImpactView() {
                 </div>
                 <Progress value={pct} className="h-2" />
                 <Button
-                  className="w-full min-h-12 bg-[#593B8B] hover:bg-[#492e75] text-white font-semibold"
+                  className="w-full min-h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold"
                   onClick={() => handleCharity2Donate1Pi(tgt.id, tgt.title)}
                 >
                   Donate 1 Pi
@@ -233,7 +233,7 @@ export function ImpactView() {
                   required
                 />
               </div>
-              <Button type="submit" className="w-full min-h-12 bg-[#593B8B] text-white">
+              <Button type="submit" className="w-full min-h-12 bg-primary text-primary-foreground">
                 Donate {amountPi} π Now
               </Button>
             </form>

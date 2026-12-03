@@ -115,7 +115,7 @@ export function SecurityView() {
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <h1 className="text-2xl font-bold tracking-tight">TEOS Shield Security Center</h1>
-              <Badge className="bg-[#593B8B] text-white">Quantum PQC Guard</Badge>
+              <Badge className="bg-primary text-primary-foreground">Quantum PQC Guard</Badge>
             </div>
             <p className="text-sm text-muted-foreground">
               Real-time Anti-Fraud AI telemetry, Biometric Pi 2FA, Device Trust, and 1-tap Emergency Lockdown.
@@ -143,7 +143,7 @@ export function SecurityView() {
 
         {/* Circular Security Score + Protection Toggles */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <Card className="lg:col-span-5 border-[#593B8B]/30">
+          <Card className="lg:col-span-5 border-accent/30">
             <CardHeader>
               <CardTitle className="text-base flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-emerald-600" />
@@ -168,7 +168,7 @@ export function SecurityView() {
                     cy="66"
                     r={radius}
                     fill="none"
-                    stroke={securityScore >= 85 ? "#10B981" : securityScore >= 65 ? "#593B8B" : "#F59E0B"}
+                    stroke={securityScore >= 85 ? "#10B981" : securityScore >= 65 ? "var(--chart-1)" : "#F59E0B"}
                     strokeWidth="12"
                     strokeLinecap="round"
                     strokeDasharray={circumference}
@@ -210,7 +210,7 @@ export function SecurityView() {
           <Card className="lg:col-span-7">
             <CardHeader>
               <CardTitle className="text-base flex items-center gap-2">
-                <Bell className="w-4 h-4 text-[#593B8B]" />
+                <Bell className="w-4 h-4 text-accent" />
                 Authentication &amp; Real-Time Transaction Alerts
               </CardTitle>
               <CardDescription>Configure biometric login, 2FA, and alert thresholds via In-App + Pi Push</CardDescription>
@@ -218,7 +218,7 @@ export function SecurityView() {
             <CardContent className="space-y-4">
               <div className="flex items-center justify-between p-3 rounded-lg border">
                 <div className="flex items-center gap-3">
-                  <Lock className="w-4 h-4 text-[#593B8B]" />
+                  <Lock className="w-4 h-4 text-accent" />
                   <div>
                     <p className="text-sm font-medium">Pi Wallet 2-Factor Authentication (2FA)</p>
                     <p className="text-xs text-muted-foreground">Require Pi Browser signature for sensitive actions</p>
@@ -255,7 +255,7 @@ export function SecurityView() {
                         variant={state.shieldSecurity.alertThresholdPi === threshold ? "default" : "outline"}
                         className={
                           state.shieldSecurity.alertThresholdPi === threshold
-                            ? "bg-[#593B8B] hover:bg-[#492e75] text-white"
+                            ? "bg-primary hover:bg-primary/90 text-primary-foreground"
                             : ""
                         }
                         onClick={() => bankingStore.updateShieldSecurity({ alertThresholdPi: threshold })}
@@ -291,7 +291,7 @@ export function SecurityView() {
           <Card className="lg:col-span-6">
             <CardHeader>
               <CardTitle className="text-base flex items-center gap-2">
-                <Smartphone className="w-4 h-4 text-[#593B8B]" />
+                <Smartphone className="w-4 h-4 text-accent" />
                 Trusted Devices
               </CardTitle>
               <CardDescription>Review active sessions across Pi Browser &amp; Web Console</CardDescription>
@@ -359,11 +359,11 @@ export function SecurityView() {
         </div>
 
         {/* V9 Login History & Anomaly Verification */}
-        <Card className="border-[#593B8B]/20">
+        <Card className="border-accent/20">
           <CardHeader>
             <CardTitle className="text-base flex items-center justify-between">
               <span className="flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-[#593B8B]" />
+                <ShieldCheck className="w-4 h-4 text-accent" />
                 Login History &amp; Session Guard
               </span>
               <Badge className="bg-emerald-600 text-white">Security Score: {Math.max(securityScore, 95)}/100 Excellent</Badge>
