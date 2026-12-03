@@ -263,7 +263,7 @@ export default function PrivacyPage() {
               <p>Privacy Officer: Ayman Fathy</p>
               <p>Email: ayman@teosegypt.com</p>
               <p>Website: bankchain.teosegypt.com</p>
-              <p>WhatsApp: +201006167293</p>
+              <p>WhatsApp: +201011161940</p>
               <p>Address: Cairo, Egypt</p>
             </div>
           </section>

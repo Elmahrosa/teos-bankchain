@@ -43,7 +43,7 @@ export const contactInfo: ContactInfo = {
     responseTime: "Within 4 business hours",
   },
   phone: {
-    number: "+201006167293",
+    number: "+201011161940",
     whatsapp: true,
     hours: "Sunday - Thursday, 9:00 AM - 5:00 PM",
     timezone: "Cairo Time (GMT+2)",
