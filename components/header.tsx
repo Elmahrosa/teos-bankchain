@@ -45,6 +45,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
+import { LanguageSwitcher } from "@/components/language-switcher"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import {
@@ -317,6 +318,9 @@ export function Header({ founderMode = false }: { founderMode?: boolean }) {
                   </Button>
                 </div>
               )}
+              <div className="border-t border-border p-4">
+                <LanguageSwitcher />
+              </div>
             </SheetContent>
           </Sheet>
 
@@ -421,21 +425,7 @@ export function Header({ founderMode = false }: { founderMode?: boolean }) {
             </>
           )}
 
-          {/* Language Switcher EN / ID / AR / FR */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="sm" className="h-9 px-2 text-xs font-semibold uppercase">
-                {prefs?.language || "EN"}
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              {(["en", "id", "ar", "fr"] as const).map((lng) => (
-                <DropdownMenuItem key={lng} onClick={() => bankingStore.updatePreferencesV10({ language: lng })}>
-                  {lng === "en" ? "English (EN)" : lng === "id" ? "Indonesia (ID)" : lng === "ar" ? "Arabic (AR)" : "Français (FR)"}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <LanguageSwitcher compact />
 
           {/* Currency Display Switcher Pi / USD / IDR */}
           <DropdownMenu>

@@ -60,6 +60,7 @@ import { DashboardV5ToV8Modules } from "@/components/dashboard/dashboard-v5-v8-m
 import { TradingViewChart } from "@/components/charts/tradingview-chart"
 import { FinancialDisclaimer } from "@/components/financial-disclaimer"
 import { ExternalWithdrawButton } from "@/components/external-withdraw-dialog"
+import { useI18n } from "@/components/i18n-provider"
 import { useLiveMarket } from "@/hooks/use-live-market"
 import { useToast } from "@/hooks/use-toast"
 
@@ -77,9 +78,12 @@ export function ClientDashboardView() {
     setHydrated(true)
   }, [])
 
+  const { language: appLanguage, setLanguage: setAppLanguage } = useI18n()
   const [balanceVisible, setBalanceVisible] = useState(true)
   const [displayCurrency, setDisplayCurrency] = useState<"EGP" | "USD" | "SAR" | "PI">("EGP")
-  const [language, setLanguage] = useState<"en" | "ar" | "id">("en")
+  const language: "en" | "ar" | "id" =
+    appLanguage === "ar" ? "ar" : appLanguage === "id" ? "id" : "en"
+  const setLanguage = (nextLanguage: "en" | "ar" | "id") => setAppLanguage(nextLanguage)
   const [cardRevealed, setCardRevealed] = useState(false)
   const [pinDialogOpen, setPinDialogOpen] = useState(false)
   const [pinInput, setPinInput] = useState("")

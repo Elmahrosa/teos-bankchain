@@ -8,6 +8,7 @@ import { bankingStore, convertToEGP, useBankingStore } from "@/lib/banking-store
 import { analyzeTreasuryPools } from "@/lib/engines/treasury-ai"
 import { DashboardExportService } from "@/lib/dashboard-export"
 import { useLiveMarket } from "@/hooks/use-live-market"
+import { useI18n } from "@/components/i18n-provider"
 import { FounderV2Command } from "@/components/dashboard/founder-v2-command"
 import { FounderV4V10Controls } from "@/components/dashboard/founder-v4-v10-controls"
 import { FounderTeosPanel } from "@/components/dashboard/founder-teos-panel"
@@ -43,8 +44,11 @@ export function FounderDashboardView() {
   const state = useBankingStore()
   const { telemetry, retryMarket, marketDiagnostics } = useLiveMarket()
 
+  const { language: appLanguage, setLanguage: setAppLanguage } = useI18n()
   const [cookieVerified, setCookieVerified] = useState<boolean | null>(null)
-  const [language, setLanguage] = useState<"en" | "ar" | "id">("en")
+  const language: "en" | "ar" | "id" =
+    appLanguage === "ar" ? "ar" : appLanguage === "id" ? "id" : "en"
+  const setLanguage = (nextLanguage: "en" | "ar" | "id") => setAppLanguage(nextLanguage)
   const [autoMonitor60s, setAutoMonitor60s] = useState(true)
   const [manualPair, setManualPair] = useState("PI/EGP")
   const [manualRateVal, setManualRateVal] = useState("1550")

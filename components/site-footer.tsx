@@ -1,4 +1,5 @@
 import Link from "next/link"
+import { LanguageSwitcher } from "@/components/language-switcher"
 import {
   Building2,
   ShieldCheck,
@@ -112,7 +113,7 @@ function FooterAnchor({ link, className }: { link: FooterLink; className: string
       className={className}
     >
       <Icon className="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />
-      <span>{label}</span>
+      <span data-i18n-ignore>{label}</span>
     </a>
   )
 }
@@ -200,9 +201,12 @@ export function SiteFooter({ compact = false }: { compact?: boolean }) {
             <ShieldCheck className="w-3.5 h-3.5 shrink-0 text-accent" />
             TEOS BankChain - Powered by Pi Network · Pi Auth Only · Zero Emails
           </p>
-          <p>
-            TEOS V11.3.1 Global Financial System. All Pi transactions subject to Pi Network Terms.
-          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <p>
+              TEOS V11.3.1 Global Financial System. All Pi transactions subject to Pi Network Terms.
+            </p>
+            <LanguageSwitcher compact />
+          </div>
         </div>
       </div>
     </footer>

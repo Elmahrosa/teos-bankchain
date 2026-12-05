@@ -30,6 +30,7 @@ import {
 import { Bar, BarChart, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { cn } from "@/lib/utils"
 import { SupportTicketDialog } from "./support-ticket-dialog"
+import { useI18n } from "@/components/i18n-provider"
 import { useAuth } from "@/contexts/auth-context"
 import { bankingStore, useBankingStore } from "@/lib/banking-store"
 import { useLiveMarket } from "@/hooks/use-live-market"
@@ -88,10 +89,12 @@ export function AIChatAssistant() {
   const { toast } = useToast()
   const bankingState = useBankingStore()
   const { market, explorer } = useLiveMarket()
+  const { language: appLanguage, setLanguage: setAppLanguage } = useI18n()
 
   const [isOpen, setIsOpen] = useState(false)
   const [activeTab, setActiveTab] = useState<BrainTab>("chat")
-  const [language, setLanguage] = useState<LangCode>("en")
+  const language: LangCode = appLanguage === "ar" ? "ar" : appLanguage === "id" ? "id" : "en"
+  const setLanguage = (nextLanguage: LangCode) => setAppLanguage(nextLanguage)
   const [voiceSpeakReply, setVoiceSpeakReply] = useState(false)
   const [messages, setMessages] = useState<Message[]>([
     {
@@ -844,7 +847,12 @@ export function AIChatAssistant() {
                         })}
                         dir={message.language === "ar" ? "rtl" : "ltr"}
                       >
-                        <p className="whitespace-pre-wrap leading-relaxed text-xs sm:text-sm">{message.content}</p>
+                        <p
+                          className="whitespace-pre-wrap leading-relaxed text-xs sm:text-sm"
+                          data-i18n-ignore={message.role === "user" ? true : undefined}
+                        >
+                          {message.content}
+                        </p>
 
                         {message.showBalanceChart && liveBudgetData.length > 0 && (
                           <div className="h-28 w-full mt-2 bg-muted/40 rounded-lg p-1.5">
