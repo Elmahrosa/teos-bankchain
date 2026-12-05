@@ -3,6 +3,7 @@ import type { Metadata } from "next"
 import { Cormorant_Garamond, Inter, DM_Mono, Noto_Naskh_Arabic } from "next/font/google"
 import { AuthProvider } from "@/contexts/auth-context"
 import { ThemeProvider } from "@/components/theme-provider"
+import { I18nProvider } from "@/components/i18n-provider"
 import { Toaster } from "@/components/ui/toaster"
 import { AIChatAssistant } from "@/components/ai-chat-assistant"
 import { CommandPalette } from "@/components/command-palette"
@@ -72,18 +73,28 @@ try {
     window.PI_READY = true;
   }
 } catch(e) {}
+try {
+  var saved = localStorage.getItem("teos_bankchain_state_v3");
+  var language = saved ? JSON.parse(saved)?.v3?.preferencesV10?.language : null;
+  if (language === "ar" || language === "id" || language === "fr" || language === "en") {
+    document.documentElement.lang = language;
+    document.documentElement.dir = language === "ar" ? "rtl" : "ltr";
+  }
+} catch(e) {}
             `,
           }}
         />
       </head>
       <body className="font-sans antialiased bg-background text-foreground">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-          <AuthProvider>
-            {children}
-            <CommandPalette />
-            <AIChatAssistant />
-            <Toaster />
-          </AuthProvider>
+          <I18nProvider>
+            <AuthProvider>
+              {children}
+              <CommandPalette />
+              <AIChatAssistant />
+              <Toaster />
+            </AuthProvider>
+          </I18nProvider>
         </ThemeProvider>
       </body>
     </html>

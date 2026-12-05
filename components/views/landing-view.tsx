@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { SiteFooter } from "@/components/site-footer"
+import { LanguageSwitcher } from "@/components/language-switcher"
 import { LiveActivityFeed } from "@/components/live-activity-feed"
 import { PiConverterWidget } from "@/components/pi-converter-widget"
 import { FinancialDisclaimer } from "@/components/financial-disclaimer"
@@ -245,6 +246,7 @@ export function LandingView() {
           </nav>
 
           <div className="flex items-center gap-2">
+            <LanguageSwitcher compact />
             {mounted && (
               <Button
                 variant="ghost"
@@ -312,6 +314,7 @@ export function LandingView() {
                   ))}
                 </nav>
                 <div className="space-y-2 border-t border-border p-4">
+                  <LanguageSwitcher />
                   <Button
                     type="button"
                     variant="outline"

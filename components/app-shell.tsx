@@ -227,7 +227,7 @@ export function AppShell({
       <ConfettiCelebration active={showConfetti} />
 
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-sidebar border-r border-sidebar-border z-40">
+      <aside className="app-sidebar hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-sidebar border-r border-sidebar-border z-40">
         <div className="h-14 px-5 border-b border-sidebar-border flex items-center justify-between gap-2 shrink-0">
           <Link href="/" className="flex items-center gap-2.5">
             <span className="w-8 h-8 rounded-lg border border-accent/30 bg-accent/10 flex items-center justify-center">
