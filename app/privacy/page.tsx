@@ -133,7 +133,7 @@ export default function PrivacyPage() {
             </div>
 
             <p className="mt-4">
-              We <strong>never</strong> sell your personal information to third parties for marketing purposes.
+              We never sell your personal information to third parties for marketing purposes.
             </p>
           </section>
 
