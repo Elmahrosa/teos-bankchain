@@ -1,19 +1,12 @@
 "use client"
 
 import Link from "next/link"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Shield, Zap, Globe, Users, CheckCircle2, ArrowLeft } from "lucide-react"
+import { Shield, Zap, Globe, CheckCircle2, ArrowLeft } from "lucide-react"
 import { SiteFooter } from "@/components/site-footer"
 import { useLiveMarket } from "@/hooks/use-live-market"
-
-const TEAM = [
-  { name: "Dr. Tariq El-Masry", role: "Chief Architecture Lead", focus: "Pi Core Architecture · Cairo & Dubai" },
-  { name: "Elena Vance", role: "Head of Foreign RWA", focus: "Vineyards, Bullion & Clean Energy Funds" },
-  { name: "Marcus Chen", role: "VP Quantum Security", focus: "ML-KEM-768 & GOD LOCK Protection" },
-  { name: "Nadia Mansour", role: "Director of Humanitarian Impact", focus: "Charity Aid & Sovereign Corridors" },
-]
 
 export function AboutView() {
   const { telemetry } = useLiveMarket()
@@ -68,11 +61,7 @@ export function AboutView() {
                   No data yet - Connect Pi Wallet
                 </Link>
               )}
-              <p className="text-xs text-muted-foreground mt-1">
-                {telemetry && telemetry.activeVisitors > 0
-                  ? `Registered Pioneers (${telemetry.activeVisitors} live)`
-                  : "Registered Pioneers"}
-              </p>
+              <p className="text-xs text-muted-foreground mt-1">Registered Pioneers</p>
             </CardContent>
           </Card>
           <Card>
@@ -94,7 +83,6 @@ export function AboutView() {
         <Card className="border-primary/20">
           <CardHeader>
             <CardTitle className="text-2xl">Our Story &amp; Vision</CardTitle>
-            <CardDescription>Owned by KOSASIH · Sovereign Pi Network Financial Rails</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 text-sm leading-relaxed text-muted-foreground">
             <p>
@@ -105,27 +93,6 @@ export function AboutView() {
             </p>
           </CardContent>
         </Card>
-
-        <div className="space-y-4">
-          <h2 className="text-2xl font-bold flex items-center gap-2">
-            <Users className="w-5 h-5 text-accent" />
-            Core Architecture Leads
-          </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {TEAM.map((m) => (
-              <Card key={m.name}>
-                <CardHeader className="pb-2">
-                  <div className="w-10 h-10 rounded-full bg-primary/10 text-accent font-bold flex items-center justify-center mb-2">
-                    {m.name.slice(0, 2)}
-                  </div>
-                  <CardTitle className="text-base">{m.name}</CardTitle>
-                  <CardDescription className="text-xs font-semibold text-accent">{m.role}</CardDescription>
-                </CardHeader>
-                <CardContent className="text-xs text-muted-foreground">{m.focus}</CardContent>
-              </Card>
-            ))}
-          </div>
-        </div>
 
         <div className="grid md:grid-cols-3 gap-5">
           {[

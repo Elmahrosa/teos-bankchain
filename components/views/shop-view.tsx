@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { TeosPageShell } from "@/components/teos-page-shell"
+import { useAuth } from "@/contexts/auth-context"
 import { bankingStore, useBankingStore, type ShopOrder } from "@/lib/banking-store"
 import { useLiveMarket } from "@/hooks/use-live-market"
 import { ConfettiCelebration } from "@/components/confetti-celebration"
@@ -15,6 +16,7 @@ import { useToast } from "@/hooks/use-toast"
 
 export function ShopView() {
   const state = useBankingStore()
+  const { isAuthenticated } = useAuth()
   const { market } = useLiveMarket()
   const { toast } = useToast()
   const [cartOpen, setCartOpen] = useState(false)
@@ -23,6 +25,10 @@ export function ShopView() {
 
   // Use the same live oracle rate as the header ticker. Never fall back to a
   // hardcoded price; show a dash when the oracle is unavailable.
+  // Orders are account data. Never show a persisted order list to a logged-out
+  // visitor, even if an older local snapshot contains seeded records.
+  const visibleOrders = isAuthenticated ? state.v3.shopOrders : []
+
   const rate = market?.piUsd ?? null
   const usdEquivalent = (pi: number) =>
     rate === null
@@ -194,11 +200,16 @@ export function ShopView() {
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
               <Package className="w-4 h-4 text-accent" />
-              Your Recent Pi Orders ({state.v3.shopOrders.length})
+              Your Recent Pi Orders ({visibleOrders.length})
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
-            {state.v3.shopOrders.map((o) => (
+            {visibleOrders.length === 0 && (
+              <p className="text-xs text-muted-foreground">
+                No Pi orders yet. Orders appear here after you buy with Pi.
+              </p>
+            )}
+            {visibleOrders.map((o) => (
               <div key={o.id} className="rounded-lg border p-3 text-xs flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="font-semibold text-sm">{o.id} · {o.items.map((i) => `${i.qty}x ${i.name}`).join(", ")}</p>

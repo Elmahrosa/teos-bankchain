@@ -4125,7 +4125,7 @@ class BankingStoreManager {
       location: asset.location,
       category: asset.category,
       totalTokens: 1000,
-      soldTokens: 120,
+      soldTokens: 0,
       userTokensOwned: 0,
       pricePerTokenPi: 1,
       annualYieldPct: asset.annualYieldPct || 10.5,

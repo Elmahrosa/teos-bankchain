@@ -110,7 +110,6 @@ export function LandingView() {
   const realUsers = telemetry?.realUserCount ?? 0
   const realCountries = telemetry?.realCountryCount ?? 0
   const realTvl = telemetry?.realTvlPi ?? 0
-  const onlineNow = telemetry?.activeVisitors ?? 0
   const isCached = market?.status === "CACHED"
   const isOffline = market?.status === "OFFLINE" || (!marketLoading && piUsd === null)
   const lastUpdatedTime = (market?.pi?.updatedAt || market?.updatedAt)
@@ -449,7 +448,7 @@ export function LandingView() {
                       </Badge>
                     )}
                     <Badge className="rounded-[2px] border-primary/40 bg-primary/10 text-[9px] font-normal text-foreground tabular-nums">
-                      {onlineNow > 0 ? `${onlineNow} Online` : "Live Telemetry"}
+                      Live Telemetry
                     </Badge>
                   </div>
                 </div>

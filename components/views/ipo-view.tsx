@@ -340,7 +340,7 @@ export function IpoView() {
                 <div className="rounded-lg border p-3 bg-muted/20">
                   <p className="text-muted-foreground font-medium">TEOS Treasury Solana Wallet</p>
                   <p className="font-mono text-[11px] break-all mt-1">
-                    {ipoData?.treasury.teosTreasuryWallet || "TEOS_TREASURY_WALLET not configured in .env"}
+                    {ipoData?.treasury.teosTreasuryWallet || "Unavailable"}
                   </p>
                   <div className="flex items-center justify-between mt-1.5">
                     <span>
@@ -367,7 +367,7 @@ export function IpoView() {
                 <div className="rounded-lg border p-3 bg-muted/20">
                   <p className="text-muted-foreground font-medium">Pi Treasury Wallet (Horizon)</p>
                   <p className="font-mono text-[11px] break-all mt-1">
-                    {ipoData?.treasury.piTreasuryWallet || "PI_TREASURY_WALLET not configured in .env"}
+                    {ipoData?.treasury.piTreasuryWallet || "Unavailable"}
                   </p>
                   <p className="mt-1.5">
                     Pi Balance:{" "}
