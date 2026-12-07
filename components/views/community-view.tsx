@@ -44,7 +44,7 @@ export function CommunityView() {
               TEOS Community — Global Pioneer Social Feed
             </h1>
             <Badge className="bg-emerald-600 text-white">
-              {telemetry ? `${telemetry.realUserCount.toLocaleString()} Pioneers · ${telemetry.activeVisitors} Online` : "Pioneer Network"}
+              {telemetry ? `${telemetry.realUserCount.toLocaleString()} Pioneers` : "Pioneer Network"}
             </Badge>
             {isDemoMode && <Badge className="bg-amber-400 text-[#0B1A3A] font-bold">DEMO - NOT REAL MONEY</Badge>}
           </div>

@@ -139,7 +139,7 @@ function LoginFormContent() {
                   className="border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-xs"
                 >
                   <ShieldCheck className="w-3.5 h-3.5 mr-1" />
-                  Pi Core Team Compliant Authentication
+                  Pi Network Authentication
                 </Badge>
                 <CardTitle className="text-2xl sm:text-3xl font-bold tracking-tight">
                   Welcome to TEOS BankChain

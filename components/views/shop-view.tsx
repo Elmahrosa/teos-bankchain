@@ -2,7 +2,9 @@
 
 import { useState } from "react"
 import { TeosPageShell } from "@/components/teos-page-shell"
+import { useAuth } from "@/contexts/auth-context"
 import { bankingStore, useBankingStore, type ShopOrder } from "@/lib/banking-store"
+import { useLiveMarket } from "@/hooks/use-live-market"
 import { ConfettiCelebration } from "@/components/confetti-celebration"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -14,12 +16,27 @@ import { useToast } from "@/hooks/use-toast"
 
 export function ShopView() {
   const state = useBankingStore()
+  const { isAuthenticated } = useAuth()
+  const { market } = useLiveMarket()
   const { toast } = useToast()
   const [cartOpen, setCartOpen] = useState(false)
   const [successOrder, setSuccessOrder] = useState<ShopOrder | null>(null)
   const [showConfetti, setShowConfetti] = useState(false)
 
-  const rate = state.v3.preferencesV10.piUsdRate || 20.5
+  // Use the same live oracle rate as the header ticker. Never fall back to a
+  // hardcoded price; show a dash when the oracle is unavailable.
+  // Orders are account data. Never show a persisted order list to a logged-out
+  // visitor, even if an older local snapshot contains seeded records.
+  const visibleOrders = isAuthenticated ? state.v3.shopOrders : []
+
+  const rate = market?.piUsd ?? null
+  const usdEquivalent = (pi: number) =>
+    rate === null
+      ? "—"
+      : `$${(pi * rate).toLocaleString(undefined, {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })}`
   const cartCount = state.v3.shopCart.reduce((s, c) => s + c.qty, 0)
   const cartItemsDetailed = state.v3.shopCart
     .map((ci) => {
@@ -113,7 +130,9 @@ export function ShopView() {
               <div className="border-t pt-4 space-y-3">
                 <div className="flex items-center justify-between text-sm font-bold">
                   <span>Total Due</span>
-                  <span className="text-accent">{cartTotalPi.toLocaleString()} π (~${(cartTotalPi * rate).toLocaleString()})</span>
+                  <span className="text-accent">
+                    {cartTotalPi.toLocaleString()} π · {usdEquivalent(cartTotalPi)}
+                  </span>
                 </div>
                 <Button className="w-full min-h-12 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold" disabled={cartItemsDetailed.length === 0} onClick={handleCheckoutCart}>
                   Checkout with Pi Wallet
@@ -152,7 +171,9 @@ export function ShopView() {
               <CardContent className="pt-0 mt-auto space-y-3">
                 <div className="flex items-baseline justify-between">
                   <span className="text-xl font-bold text-accent tabular-nums">{p.pricePi.toLocaleString()} π</span>
-                  <span className="text-xs text-muted-foreground">${(p.pricePi * rate).toLocaleString()} USD</span>
+                  <span className="text-xs text-muted-foreground">
+                    {rate === null ? "—" : `${usdEquivalent(p.pricePi)} USD`}
+                  </span>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <Button
@@ -179,11 +200,16 @@ export function ShopView() {
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
               <Package className="w-4 h-4 text-accent" />
-              Your Recent Pi Orders ({state.v3.shopOrders.length})
+              Your Recent Pi Orders ({visibleOrders.length})
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
-            {state.v3.shopOrders.map((o) => (
+            {visibleOrders.length === 0 && (
+              <p className="text-xs text-muted-foreground">
+                No Pi orders yet. Orders appear here after you buy with Pi.
+              </p>
+            )}
+            {visibleOrders.map((o) => (
               <div key={o.id} className="rounded-lg border p-3 text-xs flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="font-semibold text-sm">{o.id} · {o.items.map((i) => `${i.qty}x ${i.name}`).join(", ")}</p>

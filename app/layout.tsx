@@ -73,14 +73,6 @@ try {
     window.PI_READY = true;
   }
 } catch(e) {}
-try {
-  var saved = localStorage.getItem("teos_bankchain_state_v3");
-  var language = saved ? JSON.parse(saved)?.v3?.preferencesV10?.language : null;
-  if (language === "ar" || language === "id" || language === "fr" || language === "en") {
-    document.documentElement.lang = language;
-    document.documentElement.dir = language === "ar" ? "rtl" : "ltr";
-  }
-} catch(e) {}
             `,
           }}
         />

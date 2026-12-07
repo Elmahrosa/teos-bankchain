@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useState } from "react"
 import {
   TEOS_MINT,
-  TEOS_SOLSCAN_URL,
   type TeosHoldersResult,
   type TeosOnChainMetadata,
   type TeosPriceResult,
@@ -11,11 +10,10 @@ import {
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Check, Copy, ExternalLink, RefreshCw, ShieldCheck } from "lucide-react"
+import { Check, Copy, RefreshCw, ShieldCheck } from "lucide-react"
 
 interface ContractApiResponse {
   mint: string
-  solscanUrl: string
   metadata: TeosOnChainMetadata
   holders: TeosHoldersResult
 }
@@ -101,11 +99,8 @@ export function TeosContractBadge({ compact = false }: { compact?: boolean }) {
               {copied ? <Check className="w-3.5 h-3.5 mr-1 text-emerald-600" /> : <Copy className="w-3.5 h-3.5 mr-1" />}
               {copied ? "Copied Mint" : "Copy Contract"}
             </Button>
-            <Button type="button" variant="outline" size="sm" className="min-h-12 text-xs" asChild>
-              <a href={TEOS_SOLSCAN_URL} target="_blank" rel="noopener noreferrer">
-                View on Solscan
-                <ExternalLink className="w-3.5 h-3.5 ml-1" />
-              </a>
+            <Button type="button" variant="outline" size="sm" className="min-h-12 text-xs" disabled>
+              Explorer link disabled
             </Button>
             <Button
               type="button"
@@ -173,14 +168,9 @@ export function TeosContractBadge({ compact = false }: { compact?: boolean }) {
               ) : (
                 <>
                   <p className="text-sm font-semibold mt-0.5">{holders?.message || "Holders: Fetch via Explorer"}</p>
-                  <a
-                    href={TEOS_SOLSCAN_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-[11px] text-accent dark:text-amber-300 underline inline-flex items-center gap-0.5 mt-0.5"
-                  >
-                    Open Solscan <ExternalLink className="w-2.5 h-2.5" />
-                  </a>
+                  <p className="text-[11px] text-muted-foreground mt-0.5">
+                    External explorer links are disabled in this build.
+                  </p>
                 </>
               )}
             </div>

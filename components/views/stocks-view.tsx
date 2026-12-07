@@ -4,6 +4,8 @@ import { useState } from "react"
 import { TeosPageShell } from "@/components/teos-page-shell"
 import { useAuth } from "@/contexts/auth-context"
 import { bankingStore, useBankingStore, type StockAsset } from "@/lib/banking-store"
+import { ALT_ASSETS_ENABLED } from "@/lib/features"
+import { AltAssetsUnavailable } from "@/components/alt-assets-unavailable"
 import { useLiveMarket } from "@/hooks/use-live-market"
 import { TradingViewChart } from "@/components/charts/tradingview-chart"
 import { FinancialDisclaimer } from "@/components/financial-disclaimer"
@@ -86,6 +88,15 @@ export function StocksView() {
         variant: "destructive",
       })
     }
+  }
+
+  if (!ALT_ASSETS_ENABLED) {
+    return (
+      <AltAssetsUnavailable
+        title="Equities Not Available"
+        description="USD-priced equities and brokerage trading are not available in this build. TEOS BankChain currently supports Pi payments only."
+      />
+    )
   }
 
   return (

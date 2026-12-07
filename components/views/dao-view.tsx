@@ -6,7 +6,7 @@ import { TeosContractBadge } from "@/components/teos-contract-badge"
 import { bankingStore, useBankingStore } from "@/lib/banking-store"
 import { useAuth } from "@/contexts/auth-context"
 import { FinancialDisclaimer } from "@/components/financial-disclaimer"
-import { TEOS_MINT, TEOS_SOLSCAN_URL } from "@/lib/teos-contract"
+import { TEOS_MINT } from "@/lib/teos-contract"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Progress } from "@/components/ui/progress"
-import { CheckCircle2, ExternalLink, Plus, RefreshCw, Vote } from "lucide-react"
+import { CheckCircle2, Plus, RefreshCw, Vote } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 
 interface DaoProposalRow {
@@ -344,14 +344,9 @@ export function DaoView() {
                         </p>
                       )}
                       {p.executionTxHash && (
-                        <a
-                          href={TEOS_SOLSCAN_URL}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-xs underline inline-flex items-center gap-1"
-                        >
-                          Execution Tx: {p.executionTxHash} <ExternalLink className="w-3 h-3" />
-                        </a>
+                        <p className="text-xs font-mono">
+                          Execution Tx: {p.executionTxHash}
+                        </p>
                       )}
                       {p.status === "Active" && !userVote && (
                         <div className="flex gap-2">

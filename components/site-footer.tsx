@@ -137,8 +137,7 @@ export function SiteFooter({ compact = false }: { compact?: boolean }) {
                     </span>
                   </p>
                   <p className="max-w-xl text-xs leading-relaxed text-muted-foreground">
-                    TEOS BankChain is a Pi Ecosystem App. Authentication is powered by Pi Network. We do not collect
-                    Email or Google accounts.
+                    Authentication uses Pi Network. We do not collect email or Google accounts.
                   </p>
                 </div>
               </div>

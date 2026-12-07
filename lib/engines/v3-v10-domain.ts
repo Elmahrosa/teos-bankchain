@@ -25,8 +25,8 @@ export const FOREIGN_RWA_ASSETS: ForeignRwaAssetSeed[] = [
     location: "Napa Valley, California, USA",
     category: "Agriculture",
     totalTokens: 1000,
-    soldTokens: 642,
-    userTokensOwned: 5,
+    soldTokens: 0,
+    userTokensOwned: 0,
     pricePerTokenPi: 1,
     annualYieldPct: 11.4,
     imagePromptTag: "vineyard",
@@ -41,8 +41,8 @@ export const FOREIGN_RWA_ASSETS: ForeignRwaAssetSeed[] = [
     location: "Aswan & Cairo Vault, Egypt",
     category: "Commodities",
     totalTokens: 1000,
-    soldTokens: 815,
-    userTokensOwned: 2,
+    soldTokens: 0,
+    userTokensOwned: 0,
     pricePerTokenPi: 1,
     annualYieldPct: 7.8,
     imagePromptTag: "gold-vault",
@@ -57,8 +57,8 @@ export const FOREIGN_RWA_ASSETS: ForeignRwaAssetSeed[] = [
     location: "Tanta, Egypt",
     category: "Renewable Energy",
     totalTokens: 1000,
-    soldTokens: 520,
-    userTokensOwned: 3,
+    soldTokens: 0,
+    userTokensOwned: 0,
     pricePerTokenPi: 1,
     annualYieldPct: 13.2,
     imagePromptTag: "solar-grid",
@@ -73,7 +73,7 @@ export const FOREIGN_RWA_ASSETS: ForeignRwaAssetSeed[] = [
     location: "Dubai Marina, Dubai, UAE",
     category: "Real Estate",
     totalTokens: 1000,
-    soldTokens: 388,
+    soldTokens: 0,
     userTokensOwned: 0,
     pricePerTokenPi: 1,
     annualYieldPct: 9.6,
@@ -442,6 +442,7 @@ export interface V3ToV10State {
   launchpadProjects: LaunchpadProject[]
   preferencesV10: {
     language: "en" | "id" | "ar" | "fr"
+    languageSelectedByUser?: boolean
     displayCurrency: "PI" | "USD" | "IDR"
     soundEnabled: boolean
     xp: number
@@ -477,9 +478,7 @@ export function createV3ToV10InitialState(): V3ToV10State {
       { id: "prod_case", name: "Pi Shield Phone Case", pricePi: 3, rating: 4.8, category: "Accessories", imageUrl: "/images/shop-case.svg", fallbackUrl: "/images/shop-merchant-default.svg", merchant: "@teos_official", stock: 210 },
     ],
     shopCart: [],
-    shopOrders: [
-      { id: "ORD-88412", trackingNumber: "TEOS-TRK-991042", items: [{ productId: "prod_coffee", name: "Coffee Beans 1kg Reserve", qty: 2, pricePi: 5 }], totalPi: 10, status: "Delivered", createdAt: new Date(now - 86400000 * 3).toISOString() },
-    ],
+    shopOrders: [],
     travelBookings: [
       { id: "trv_1", type: "flight", title: "Emirates EK924 (Direct)", routeOrCity: "Cairo (CAI) → Dubai (DXB)", date: "2026-12-15", totalPi: 35, withInsurance: true, bookingRef: "EMR-PI-7721", createdAt: new Date(now - 86400000 * 2).toISOString() },
     ],
@@ -740,6 +739,7 @@ export function createV3ToV10InitialState(): V3ToV10State {
     ],
     preferencesV10: {
       language: "en",
+      languageSelectedByUser: false,
       displayCurrency: "PI",
       soundEnabled: true,
       xp: 420,

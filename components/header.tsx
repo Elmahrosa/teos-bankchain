@@ -57,6 +57,7 @@ import {
 import { useAuth } from "@/contexts/auth-context"
 import { NotificationService, type Notification } from "@/lib/notifications"
 import { bankingStore, useBankingStore } from "@/lib/banking-store"
+import { ALT_ASSETS_ENABLED } from "@/lib/features"
 import { useLiveMarket } from "@/hooks/use-live-market"
 import { useToast } from "@/hooks/use-toast"
 
@@ -95,7 +96,6 @@ export function Header({ founderMode = false }: { founderMode?: boolean }) {
   const piChange = market?.piChange24hPct
   const btcQuote = market?.crypto?.find((c) => c.symbol === "BTC")
   const ethQuote = market?.crypto?.find((c) => c.symbol === "ETH")
-  const aaplQuote = market?.stocks?.find((s) => s.symbol === "AAPL")
   const isPro = state.v3?.proMembership?.isPro
 
   const navItems = [
@@ -118,6 +118,11 @@ export function Header({ founderMode = false }: { founderMode?: boolean }) {
     { label: "AI Trading Bots", href: "/ai-trading", icon: Bot, show: true },
     { label: "TEOS IPO & DAO", href: "/ipo", icon: Landmark, show: true },
     { label: "TEOS Shield", href: "/security", icon: ShieldCheck, show: true },
+  ]
+  const visibleNavItems = ALT_ASSETS_ENABLED
+    ? navItems
+    : navItems.filter((item) => !["/exchange", "/stocks", "/ipo"].includes(item.href))
+  const hiddenNavItems = [
     { label: "Proof of Reserves", href: "/proof-of-reserves", icon: FileCheck2, show: true },
     { label: "Pi Academy", href: "/learn", icon: GraduationCap, show: true },
     { label: "Social Impact", href: "/impact", icon: HeartHandshake, show: true },
@@ -136,9 +141,7 @@ export function Header({ founderMode = false }: { founderMode?: boolean }) {
       [["rwa", "vineyard", "solar"], "/rwa"],
       [["shop", "iphone", "macbook", "merch"], "/shop"],
       [["travel", "flight", "hotel", "dubai"], "/travel"],
-      [["exchange", "swap", "usdt", "btc"], "/exchange"],
       [["stak", "vault", "gold"], "/staking"],
-      [["stock", "aapl", "tsla", "nvda"], "/stocks"],
       [["estate", "property", "paris"], "/real-estate"],
       [["card", "visa"], "/card"],
       [["loan", "pinjam", "borrow"], "/loans"],
@@ -152,7 +155,6 @@ export function Header({ founderMode = false }: { founderMode?: boolean }) {
       [["metaverse", "3d", "lobby"], "/metaverse"],
       [["bot", "ai trad"], "/ai-trading"],
       [["copy", "whale"], "/copy-trading"],
-      [["ipo", "teos coin"], "/ipo"],
       [["central", "cbdc", "government"], "/central-bank"],
       [["dao", "vote", "proposal"], "/dao"],
       [["launch", "pisolar"], "/launchpad"],
@@ -233,9 +235,6 @@ export function Header({ founderMode = false }: { founderMode?: boolean }) {
           <span className="hidden sm:inline">
             ETH: {ethQuote?.usdPrice ? `$${ethQuote.usdPrice.toLocaleString()}` : "Offline"}
           </span>
-          <span className="hidden md:inline">
-            AAPL: {aaplQuote?.usdPrice ? `$${aaplQuote.usdPrice.toFixed(2)}` : "Unavailable"}
-          </span>
         </div>
         <div className="flex items-center gap-2 shrink-0">
           {isDemoMode && (
@@ -283,7 +282,7 @@ export function Header({ founderMode = false }: { founderMode?: boolean }) {
                 </SheetTitle>
               </SheetHeader>
               <nav className="flex-1 space-y-1 overflow-y-auto p-3">
-                {navItems.map((item) => {
+                {visibleNavItems.map((item) => {
                   const active = pathname === item.href
                   return (
                     <Link
@@ -351,7 +350,8 @@ export function Header({ founderMode = false }: { founderMode?: boolean }) {
             </button>
           </form>
 
-          {/* Quick Swap Widget */}
+          {/* Quick Swap Widget (non-Pi assets only) */}
+          {ALT_ASSETS_ENABLED && (
           <Popover>
             <PopoverTrigger asChild>
               <Button variant="outline" size="sm" className="hidden xl:inline-flex h-9 gap-1.5 border-accent/50 font-mono text-[0.6rem] uppercase tracking-[0.1em] text-accent">
@@ -379,6 +379,7 @@ export function Header({ founderMode = false }: { founderMode?: boolean }) {
               </Button>
             </PopoverContent>
           </Popover>
+          )}
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">

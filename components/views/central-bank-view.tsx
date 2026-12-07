@@ -100,9 +100,7 @@ export function CentralBankView() {
                   No data yet - Connect Pi Wallet
                 </Link>
               )}
-              <p className="text-[11px] text-muted-foreground mt-1">
-                {telemetry && telemetry.activeVisitors > 0 ? `${telemetry.activeVisitors} live online now` : "Real platform telemetry"}
-              </p>
+              <p className="text-[11px] text-muted-foreground mt-1">Real platform telemetry</p>
             </CardContent>
           </Card>
           <Card>

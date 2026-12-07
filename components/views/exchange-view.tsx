@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react"
 import { TeosPageShell } from "@/components/teos-page-shell"
 import { useAuth } from "@/contexts/auth-context"
 import { bankingStore, useBankingStore } from "@/lib/banking-store"
+import { ALT_ASSETS_ENABLED } from "@/lib/features"
+import { AltAssetsUnavailable } from "@/components/alt-assets-unavailable"
 import { useLiveMarket } from "@/hooks/use-live-market"
 import { TradingViewChart } from "@/components/charts/tradingview-chart"
 import { FinancialDisclaimer } from "@/components/financial-disclaimer"
@@ -119,7 +121,7 @@ export function ExchangeView() {
     }
     if (swapBlockedInReal) {
       toast({
-        title: "Real DEX Integration Coming Soon",
+        title: "Exchange Unavailable",
         description: "Switch to Demo Mode to test instant swaps, or connect Binance/DEX API keys on server.",
         variant: "destructive",
       })
@@ -151,6 +153,15 @@ export function ExchangeView() {
 
   const piBal = isDemoMode ? state.wallets.find((w) => w.currency === "PI")?.availableBalance ?? 0 : explorer.balancePi ?? 0
 
+  if (!ALT_ASSETS_ENABLED) {
+    return (
+      <AltAssetsUnavailable
+        title="TEOS Exchange Not Available"
+        description="Crypto and fiat swaps are not available in this build. TEOS BankChain currently supports Pi payments only."
+      />
+    )
+  }
+
   return (
     <TeosPageShell>
       <ConfettiCelebration active={showConfetti} onComplete={() => setShowConfetti(false)} />
@@ -164,7 +175,7 @@ export function ExchangeView() {
                 <Badge className="bg-amber-400 text-[#0B1A3A] font-bold">DEMO - NOT REAL MONEY</Badge>
               ) : (
                 <Badge variant="outline" className="border-amber-500/40 text-amber-700 dark:text-amber-300">
-                  {realDexReady ? "Live DEX Connected" : "Coming Soon - Real DEX Integration"}
+                  {realDexReady ? "Live DEX Connected" : "Exchange Unavailable"}
                 </Badge>
               )}
             </div>
@@ -291,7 +302,7 @@ export function ExchangeView() {
                 disabled={state.v3.preferencesV10.exchangePaused || swapBlockedInReal || unitRate === null}
               >
                 {swapBlockedInReal
-                  ? "Coming Soon - Real DEX Integration"
+                  ? "Exchange Unavailable"
                   : isDemoMode
                     ? "Swap Demo (Not Real Money)"
                     : "Swap with Pi Wallet"}
