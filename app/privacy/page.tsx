@@ -34,39 +34,32 @@ export default function PrivacyPage() {
             <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-lg p-4 mb-4 not-prose text-sm">
               <p className="font-semibold text-emerald-700 dark:text-emerald-300">Pi Ecosystem Privacy Guarantee</p>
               <p className="mt-1">
-                We do NOT collect Google data, Email addresses, or passwords. We only store Pi UID, Pi Username, Pi
-                Wallet Address as provided by Pi Network with user consent.
+                We do NOT collect Google data, email addresses, or passwords. Authentication is handled by Pi Network.
               </p>
             </div>
 
             <h3 className="text-xl font-semibold mb-3 mt-4">2.1 Pi Network Identity Information</h3>
             <ul className="list-disc pl-6 space-y-2">
               <li>
-                <strong>Pi Network Data:</strong> Pi UID, Pi Username, Pi Wallet Address, and Pi KYC verification status
+                <strong>Pi Network Data:</strong> Pi UID, Pi username, and Pi wallet address returned by Pi
+                authentication when you log in
               </li>
               <li>
-                <strong>ZK-KYC Proofs:</strong> Privacy-preserving cryptographic commitments without storing raw national ID documents
-              </li>
-              <li>
-                <strong>Financial Data:</strong> Multi-currency ledger balances and transaction records
+                <strong>Authentication Session:</strong> A signed session cookie that keeps you logged in between
+                requests
               </li>
             </ul>
 
-            <h3 className="text-xl font-semibold mb-3 mt-4">2.2 Technical Information</h3>
+            <h3 className="text-xl font-semibold mb-3 mt-4">2.2 App Activity</h3>
             <ul className="list-disc pl-6 space-y-2">
-              <li>IP address, device type, browser information</li>
-              <li>Mobile device identifiers (Android/iOS)</li>
-              <li>Location data (with your permission)</li>
-              <li>App usage patterns and session logs</li>
-              <li>Biometric data (fingerprint/Face ID) if you enable this feature</li>
+              <li>Pi payment and order records you create in the app, including amounts, items, and timestamps</li>
+              <li>RWA holdings, shop cart contents, and other in-app state you choose to save</li>
+              <li>Preferences such as theme and language when you change them in the interface</li>
             </ul>
 
-            <h3 className="text-xl font-semibold mb-3 mt-4">2.3 Transaction Data</h3>
+            <h3 className="text-xl font-semibold mb-3 mt-4">2.3 Support Messages</h3>
             <ul className="list-disc pl-6 space-y-2">
-              <li>Payment amounts, dates, and recipient information</li>
-              <li>ISO-20022 transaction references</li>
-              <li>Currency exchange rates and FX transactions</li>
-              <li>Card purchases and ATM withdrawals</li>
+              <li>Messages and contact details you send to support or submit through an in-app form</li>
             </ul>
           </section>
 
@@ -82,7 +75,7 @@ export default function PrivacyPage() {
                 transactions
               </li>
               <li>
-                <strong>Transaction Processing:</strong> Executing transfers, card payments, and FX conversions
+                <strong>Transaction Processing:</strong> Recording Pi payments and the in-app orders you place
               </li>
               <li>
                 <strong>Security:</strong> Preventing fraud, detecting unauthorized access, protecting against threats
@@ -107,10 +100,9 @@ export default function PrivacyPage() {
             <div className="bg-muted/50 p-4 rounded-lg mb-4">
               <h3 className="font-semibold mb-2">4.1 Service Providers</h3>
               <ul className="list-disc pl-6 space-y-1">
-                <li>Pi Network Authentication &amp; Pi KYC verification rails</li>
-                <li>Payment processors and tokenized card issuers</li>
-                <li>ISO 27001 compliant encrypted cloud infrastructure providers</li>
-                <li>In-app &amp; Pi Push notification services (never external email marketing)</li>
+                <li>Pi Network authentication and Pi payment rails</li>
+                <li>Encrypted cloud infrastructure providers that host the app</li>
+                <li>In-app and Pi push notification services (never external email marketing)</li>
               </ul>
             </div>
 
