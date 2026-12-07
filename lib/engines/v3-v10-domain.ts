@@ -442,6 +442,7 @@ export interface V3ToV10State {
   launchpadProjects: LaunchpadProject[]
   preferencesV10: {
     language: "en" | "id" | "ar" | "fr"
+    languageSelectedByUser?: boolean
     displayCurrency: "PI" | "USD" | "IDR"
     soundEnabled: boolean
     xp: number
@@ -738,6 +739,7 @@ export function createV3ToV10InitialState(): V3ToV10State {
     ],
     preferencesV10: {
       language: "en",
+      languageSelectedByUser: false,
       displayCurrency: "PI",
       soundEnabled: true,
       xp: 420,

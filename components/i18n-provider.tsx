@@ -225,20 +225,21 @@ function useDomTranslator(language: AppLanguage) {
 export function I18nProvider({ children }: { children: React.ReactNode }) {
   const state = useBankingStore()
   const storedLanguage = state.v3?.preferencesV10?.language
+  const languageSelectedByUser = state.v3?.preferencesV10?.languageSelectedByUser === true
 
-  // Start with English for the server render and the first client render, then
-  // adopt the persisted language after hydration. Reading localStorage during
-  // the first render would make the language switcher text differ from the
-  // server HTML and trigger a hydration mismatch.
+  // Default to English. A stored language is only adopted when the user picked
+  // it in the UI; device locale and legacy stored values are ignored.
   const [language, setLanguageState] = useState<AppLanguage>("en")
 
   useEffect(() => {
-    if (isAppLanguage(storedLanguage)) setLanguageState(storedLanguage)
-  }, [storedLanguage])
+    if (languageSelectedByUser && isAppLanguage(storedLanguage)) {
+      setLanguageState(storedLanguage)
+    }
+  }, [languageSelectedByUser, storedLanguage])
 
   const setLanguage = useCallback((nextLanguage: AppLanguage) => {
     setLanguageState(nextLanguage)
-    bankingStore.updatePreferencesV10({ language: nextLanguage })
+    bankingStore.updatePreferencesV10({ language: nextLanguage, languageSelectedByUser: true })
   }, [])
 
   useDomTranslator(language)
