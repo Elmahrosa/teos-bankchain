@@ -6,10 +6,10 @@ import { useRouter } from "next/navigation"
 import { useTheme } from "next-themes"
 import { useAuth } from "@/contexts/auth-context"
 import { useBankingStore } from "@/lib/banking-store"
+import { ALT_ASSETS_ENABLED } from "@/lib/features"
 import { useLiveMarket } from "@/hooks/use-live-market"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { Input } from "@/components/ui/input"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { SiteFooter } from "@/components/site-footer"
 import { LanguageSwitcher } from "@/components/language-switcher"
@@ -28,7 +28,6 @@ import {
   ArrowRight,
   Wallet,
   Play,
-  Search,
   Sun,
   Moon,
   TrendingUp,
@@ -40,17 +39,6 @@ import {
   RefreshCw,
   Menu,
 } from "lucide-react"
-
-const QUICK_ROUTES = [
-  { label: "RWA", href: "/rwa" },
-  { label: "Exchange", href: "/exchange" },
-  { label: "Shop", href: "/shop" },
-  { label: "Travel", href: "/travel" },
-  { label: "Staking", href: "/staking" },
-  { label: "Stocks", href: "/stocks" },
-  { label: "Real Estate", href: "/real-estate" },
-  { label: "TEOS IPO", href: "/ipo" },
-]
 
 const NAV_LINKS = [
   { label: "RWA Market", href: "/rwa" },
@@ -69,9 +57,9 @@ export function LandingView() {
   const { market, marketLoading, telemetry, retryMarket } = useLiveMarket()
   const { resolvedTheme, setTheme } = useTheme()
   const [mounted, setMounted] = useState(false)
-  const [searchQuery, setSearchQuery] = useState("")
   const [showPwaBanner, setShowPwaBanner] = useState(true)
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [showAllModules, setShowAllModules] = useState(false)
 
   useEffect(() => {
     setMounted(true)
@@ -82,22 +70,28 @@ export function LandingView() {
     router.push("/client-dashboard")
   }
 
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault()
-    const q = searchQuery.trim().toLowerCase()
-    if (!q) return
-    if (q.includes("rwa") || q.includes("gold") || q.includes("vineyard")) router.push("/rwa")
-    else if (q.includes("shop") || q.includes("iphone") || q.includes("market")) router.push("/shop")
-    else if (q.includes("travel") || q.includes("flight") || q.includes("hotel")) router.push("/travel")
-    else if (q.includes("exchange") || q.includes("swap") || q.includes("usdt")) router.push("/exchange")
-    else if (q.includes("stak") || q.includes("vault")) router.push("/staking")
-    else if (q.includes("stock") || q.includes("aapl") || q.includes("tsla")) router.push("/stocks")
-    else if (q.includes("estate") || q.includes("property")) router.push("/real-estate")
-    else if (q.includes("ipo") || q.includes("coin")) router.push("/ipo")
-    else if (q.includes("dao") || q.includes("vote")) router.push("/dao")
-    else if (q.includes("card") || q.includes("visa")) router.push("/card")
-    else router.push("/client-dashboard")
-  }
+  const visibleNavLinks = ALT_ASSETS_ENABLED
+    ? NAV_LINKS
+    : NAV_LINKS.filter((item) => !["/exchange", "/stocks", "/ipo"].includes(item.href))
+
+  const modules = [
+    { href: "/rwa", icon: Sprout, title: "RWA Market", sub: "Back real-world assets with Pi and view funding progress from live data." },
+    { href: "/shop", icon: ShoppingBag, title: "TEOS Shop", sub: "Electronics, merch and merchant products paid directly with Pi." },
+    { href: "/travel", icon: Plane, title: "TEOS Travel", sub: "Book flights, hotels and Pi travel insurance." },
+    { href: "/card", icon: CreditCard, title: "TEOS VISA Card", sub: "Virtual debit card controls with instant freeze and limits." },
+    { href: "/ai-trading", icon: Bot, title: "AI Bots & Metaverse", sub: "Paper-trading Pi bots, copy trading and a 3D virtual branch." },
+    { href: "/learn", icon: GraduationCap, title: "Pi Academy", sub: "Interactive tracks, quizzes and Pi rewards." },
+    { href: "/impact", icon: HeartHandshake, title: "OMNI PI Impact", sub: "Transparent humanitarian aid records." },
+    { href: "/security", icon: Lock, title: "TEOS Shield 2.0", sub: "Security score, trusted devices and emergency lock." },
+    { href: "/developers", icon: Code2, title: "Pi Developer Portal", sub: "OpenAPI 3.1 docs and Central Bank API references." },
+    ...(ALT_ASSETS_ENABLED
+      ? [
+          { href: "/exchange", icon: Coins, title: "TEOS Exchange", sub: "Swap Pi <-> USDT, BTC, ETH, USD, EUR with 0.1% transparent fee" },
+          { href: "/stocks", icon: TrendingUp, title: "Global Stocks & Gold", sub: "AAPL, TSLA, NVDA, Physical Gold Vault & Foreign Real Estate" },
+          { href: "/ipo", icon: Landmark, title: "TEOS IPO & DAO", sub: "Own TEOS Coins, vote in governance & join Pi Launchpad projects" },
+        ]
+      : []),
+  ]
 
   const piUsd = market?.pi?.price ?? market?.piUsd ?? null
   const piChange = market?.pi?.change24hPct ?? market?.piChange24hPct ?? null
@@ -106,7 +100,6 @@ export function LandingView() {
   const paxgSource = market?.paxg?.source || market?.goldSource || "Offline"
   const marketMode = market?.mode || (piUsd !== null ? "Server" : "Offline")
   const btcQuote = market?.crypto?.find((c) => c.symbol === "BTC")
-  const aaplQuote = market?.stocks?.find((s) => s.symbol === "AAPL")
   const realUsers = telemetry?.realUserCount ?? 0
   const realCountries = telemetry?.realCountryCount ?? 0
   const realTvl = telemetry?.realTvlPi ?? 0
@@ -155,14 +148,6 @@ export function LandingView() {
               Gold:{" "}
               {paxgGramUsd !== null
                 ? `$${paxgGramUsd.toFixed(2)}/g`
-                : marketLoading
-                  ? "Loading..."
-                  : "Unavailable"}
-            </span>
-            <span>
-              AAPL:{" "}
-              {aaplQuote?.usdPrice
-                ? `$${aaplQuote.usdPrice.toFixed(2)}`
                 : marketLoading
                   ? "Loading..."
                   : "Unavailable"}
@@ -233,7 +218,7 @@ export function LandingView() {
           </Link>
 
           <nav className="hidden min-[1200px]:flex items-center gap-8">
-            {NAV_LINKS.map((item) => (
+            {visibleNavLinks.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
@@ -300,7 +285,7 @@ export function LandingView() {
                   <p className="eyebrow pt-1">Global financial system</p>
                 </SheetHeader>
                 <nav className="flex-1 overflow-y-auto px-3 py-4">
-                  {NAV_LINKS.map((item) => (
+                  {visibleNavLinks.map((item) => (
                     <Link
                       key={item.href}
                       href={item.href}
@@ -368,8 +353,8 @@ export function LandingView() {
               </h1>
 
               <p className="max-w-[62ch] text-base leading-relaxed text-muted-foreground sm:text-lg">
-                Trade Real-World Assets (Napa Valley, Upper Egypt Gold, Nile Solar, Dubai Marina), Swap Crypto,
-                Trade Stocks, Stake with Smart Contracts, and vote in the TEOS DAO — secured by Pi Network SDK.
+                Log in with Pi, buy real-world assets or products with Pi, and get a receipt for every transaction.
+                Funding progress, prices and balances come from live platform data.
               </p>
 
               <div className="flex flex-col items-stretch gap-3 pt-2 sm:flex-row sm:items-center">
@@ -378,54 +363,41 @@ export function LandingView() {
                   size="lg"
                   className="h-12 min-h-12 bg-accent px-7 font-mono text-[0.7rem] uppercase tracking-[0.12em] text-accent-foreground hover:bg-accent/90"
                 >
-                  <Link href="/login">
+                  <Link href={isAuthenticated ? "/client-dashboard" : "/login"}>
                     <Wallet className="w-4 h-4" />
-                    Launch App with Pi
+                    {isAuthenticated ? "Open Dashboard" : "Login with Pi"}
                     <ArrowRight className="w-4 h-4" />
                   </Link>
                 </Button>
                 <Button
-                  type="button"
+                  asChild
                   size="lg"
                   variant="outline"
-                  onClick={handleTryDemo}
                   className="h-12 min-h-12 border-accent/60 px-7 font-mono text-[0.7rem] uppercase tracking-[0.12em] text-accent hover:bg-accent hover:text-accent-foreground"
                 >
-                  <Play className="w-4 h-4 fill-current" />
-                  Try Demo as @demo_user
+                  <Link href="/shop">
+                    <ShoppingBag className="w-4 h-4" />
+                    Shop with Pi
+                    <ArrowRight className="w-4 h-4" />
+                  </Link>
                 </Button>
               </div>
 
-              <form onSubmit={handleSearch} className="max-w-xl space-y-3 pt-2">
-                <div className="flex gap-2">
-                  <div className="relative flex-1">
-                    <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                    <Input
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="Search RWA, Shop, Exchange, Travel, Staking, Stocks, IPO..."
-                      className="min-h-12 border-border bg-card pl-9 text-foreground placeholder:text-muted-foreground"
-                    />
-                  </div>
-                  <Button
-                    type="submit"
-                    className="min-h-12 bg-primary px-5 font-mono text-[0.7rem] uppercase tracking-[0.12em] text-primary-foreground hover:bg-primary/90"
-                  >
-                    Go
-                  </Button>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {QUICK_ROUTES.map((item) => (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      className="rounded-[2px] border border-border px-2.5 py-1 font-mono text-[0.6rem] uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:border-accent hover:text-accent"
-                    >
-                      {item.label}
-                    </Link>
-                  ))}
-                </div>
-              </form>
+              <ol className="grid max-w-xl grid-cols-3 gap-px overflow-hidden border border-border bg-border">
+                {[
+                  { step: "01", title: "Login with Pi", sub: "Pi Network authentication" },
+                  { step: "02", title: "Pay in Pi", sub: "Shop or RWA Market" },
+                  { step: "03", title: "Get a receipt", sub: "Recorded in your account" },
+                ].map((item) => (
+                  <li key={item.step} className="space-y-1 bg-background p-3">
+                    <p className="font-mono text-[0.55rem] uppercase tracking-[0.12em] text-accent">{item.step}</p>
+                    <p className="text-xs font-medium text-foreground">{item.title}</p>
+                    <p className="font-mono text-[0.55rem] uppercase tracking-[0.12em] text-muted-foreground">
+                      {item.sub}
+                    </p>
+                  </li>
+                ))}
+              </ol>
             </div>
 
             {/* Live market and telemetry */}
@@ -715,26 +687,19 @@ export function LandingView() {
                   40+ banking, investing, shopping, AI banker, and Web3 modules powered by Pi Network
                 </p>
               </div>
-              <Button asChild variant="outline" className="min-h-10 border-accent/50 font-mono text-[0.65rem] uppercase tracking-[0.12em] text-accent hover:bg-accent hover:text-accent-foreground">
-                <Link href="/leaderboard">View Pioneer Leaderboard</Link>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setShowAllModules((prev) => !prev)}
+                aria-expanded={showAllModules}
+                className="min-h-10 border-accent/50 font-mono text-[0.65rem] uppercase tracking-[0.12em] text-accent hover:bg-accent hover:text-accent-foreground"
+              >
+                {showAllModules ? "Show fewer modules" : "All modules"}
               </Button>
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {[
-                { href: "/rwa", icon: Sprout, title: "RWA Market", sub: "Napa Valley USA, Upper Egypt Gold, Nile Solar & Dubai Marina tokens" },
-                { href: "/exchange", icon: Coins, title: "TEOS Exchange", sub: "Swap Pi <-> USDT, BTC, ETH, USD, EUR with 0.1% transparent fee" },
-                { href: "/shop", icon: ShoppingBag, title: "TEOS Shop", sub: "Electronics, merch & merchant products paid directly with Pi" },
-                { href: "/travel", icon: Plane, title: "TEOS Travel", sub: "Book Cairo -> Dubai flights, hotels & 2 Pi travel insurance" },
-                { href: "/stocks", icon: TrendingUp, title: "Global Stocks & Gold", sub: "AAPL, TSLA, NVDA, Physical Gold Vault & Foreign Real Estate" },
-                { href: "/card", icon: CreditCard, title: "TEOS VISA Card", sub: "Dark Blue + Gold virtual debit card with instant freeze & limits" },
-                { href: "/ai-trading", icon: Bot, title: "AI Bots & Metaverse", sub: "Auto-earning Pi bots, Copy Trading & 3D Virtual Bank Branch" },
-                { href: "/ipo", icon: Landmark, title: "TEOS IPO & DAO", sub: "Own TEOS Coins, vote in governance & join Pi Launchpad projects" },
-                { href: "/learn", icon: GraduationCap, title: "Pi Academy", sub: "4 interactive tracks, quizzes, +2 Pi rewards & NFT certificates" },
-                { href: "/impact", icon: HeartHandshake, title: "OMNI PI Impact", sub: "Transparent humanitarian aid across Gaza, Egypt & Africa" },
-                { href: "/security", icon: Lock, title: "TEOS Shield 2.0", sub: "Quantum security score, trusted devices & 24h emergency lock" },
-                { href: "/developers", icon: Code2, title: "Pi Developer Portal", sub: "10,000 free API calls/month + OpenAPI 3.1 + Central Bank APIs" },
-              ].map((card, index) => (
+              {(showAllModules ? modules : modules.slice(0, 6)).map((card, index) => (
                 <Link key={card.href} href={card.href} className="group block h-full">
                   <article className="hairline-card flex h-full flex-col gap-4 p-5">
                     <div className="flex items-center justify-between gap-3">
