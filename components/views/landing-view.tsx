@@ -349,7 +349,7 @@ export function LandingView() {
             <div className="space-y-8 lg:col-span-7">
               <p className="eyebrow flex items-center gap-2">
                 <ShieldCheck className="h-3.5 w-3.5 text-accent" />
-                Pi Core Team Compliant · Pi Auth Only
+                Pi Authentication · Pi Payments Only
               </p>
 
               <h1 className="max-w-4xl font-serif text-[clamp(2.5rem,7vw,5rem)] font-medium leading-[0.98] tracking-[-0.03em] text-foreground">

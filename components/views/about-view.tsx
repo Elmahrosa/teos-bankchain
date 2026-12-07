@@ -98,7 +98,7 @@ export function AboutView() {
           {[
             { icon: Shield, title: "Quantum & GOD LOCK Security", points: ["ML-KEM-768 PQC", "ZK-KYC privacy", "Founder Kill Switch"] },
             { icon: Zap, title: "Real-Time Market Feeds", points: ["CoinGecko & Binance", "Yahoo Finance Equities", "Stellar/Pi Explorer"] },
-            { icon: Globe, title: "Pi Core Team Compliant", points: ["Pi Auth Only", "Zero Emails / Google", "100% Withdrawable"] },
+            { icon: Globe, title: "Pi-Native by Design", points: ["Pi Auth Only", "No email or Google accounts", "Pi wallet settlement"] },
           ].map((sec) => (
             <Card key={sec.title}>
               <CardHeader className="pb-2">

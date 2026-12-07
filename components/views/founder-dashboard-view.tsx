@@ -450,16 +450,16 @@ export function FounderDashboardView() {
           </Card>
         )}
 
-        {/* Pi Core Team Compliance Status & Agent Role Assignment */}
+        {/* Pi Network Integration Status & Agent Role Assignment */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <Card className="lg:col-span-7 border-emerald-500/40 bg-emerald-500/5">
             <CardHeader className="pb-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <CardTitle className="text-base flex items-center gap-2 text-emerald-700 dark:text-emerald-300">
                   <CheckCircle2 className="w-4 h-4" />
-                  Pi Core Team Compliance Status: 100% COMPLIANT
+                  Pi Network Integration Status
                 </CardTitle>
-                <Badge className="bg-emerald-600 text-white text-xs">Verified Ecosystem App</Badge>
+                <Badge className="bg-emerald-600 text-white text-xs">Configured</Badge>
               </div>
               <CardDescription className="text-xs">
                 Real-time verification against Pi Ecosystem Authentication &amp; Privacy Guidelines
