@@ -9,6 +9,8 @@ import { FinancialDisclaimer } from "@/components/financial-disclaimer"
 import { ConfettiCelebration } from "@/components/confetti-celebration"
 import { useAuth } from "@/contexts/auth-context"
 import { bankingStore, useBankingStore } from "@/lib/banking-store"
+import { ALT_ASSETS_ENABLED } from "@/lib/features"
+import { AltAssetsUnavailable } from "@/components/alt-assets-unavailable"
 import { isPiBrowser, piPay } from "@/src/pi"
 import {
   TEOS_MINT,
@@ -261,6 +263,15 @@ export function IpoView() {
       setBuying(false)
       setStepStatus(null)
     }
+  }
+
+  if (!ALT_ASSETS_ENABLED) {
+    return (
+      <AltAssetsUnavailable
+        title="TEOS Token Sale Not Available"
+        description="The TEOS token sale is not available in this build. TEOS BankChain currently supports Pi payments only."
+      />
+    )
   }
 
   return (

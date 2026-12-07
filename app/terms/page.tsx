@@ -54,7 +54,7 @@ export default function TermsPage() {
             <h2 className="text-2xl font-semibold mb-4">3. Services Provided</h2>
             <ul className="list-disc pl-6 space-y-2">
               <li><strong>Pi Wallet Integration:</strong> Non-custodial &amp; custodial Pi Network Mainnet bridge</li>
-              <li><strong>Multi-Currency Ledger:</strong> Unified double-entry EGP, SAR, USD, and Pi balances</li>
+              <li><strong>Pi Ledger:</strong> Pi-denominated balances and transaction records only</li>
               <li><strong>Cross-Border &lt;3s Settlement:</strong> Sub-3 second EGP → Pi → SAR remittance corridor</li>
               <li><strong>Tokenized Cards:</strong> Freezeable virtual debit cards &amp; ML-KEM-768 one-time shopping cards</li>
             </ul>
