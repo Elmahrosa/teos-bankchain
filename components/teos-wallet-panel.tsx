@@ -5,8 +5,6 @@ import { useAuth } from "@/contexts/auth-context"
 import { useBankingStore } from "@/lib/banking-store"
 import {
   TEOS_MINT,
-  TEOS_SOLSCAN_URL,
-  getSolscanAccountUrl,
   isValidSolanaAddress,
 } from "@/lib/teos-contract"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -21,7 +19,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { ArrowUpRight, Check, Coins, Copy, ExternalLink, PlusCircle, RefreshCw, Wallet } from "lucide-react"
+import { ArrowUpRight, Check, Coins, Copy, PlusCircle, RefreshCw, Wallet } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 
 interface TeosWithdrawalRow {
@@ -174,10 +172,7 @@ export function TeosWalletPanel() {
                 $TEOS Token Wallet (Solana Mainnet SPL)
               </CardTitle>
               <CardDescription className="text-xs">
-                Contract:{" "}
-                <a href={TEOS_SOLSCAN_URL} target="_blank" rel="noopener noreferrer" className="font-mono underline">
-                  {TEOS_MINT}
-                </a>
+                Contract: <span className="font-mono">{TEOS_MINT}</span>
               </CardDescription>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -205,7 +200,7 @@ export function TeosWalletPanel() {
 
           <div className="flex flex-wrap gap-2 items-end">
             <div className="flex-1 min-w-[220px]">
-              <Label className="text-xs">Your Solana Wallet Address (Phantom / Solflare / Trust Wallet)</Label>
+              <Label className="text-xs">Your Solana Wallet Address</Label>
               <Input
                 className="min-h-12 font-mono text-xs mt-1"
                 placeholder="Paste Solana Base58 address to query live on-chain $TEOS balance"
@@ -236,14 +231,9 @@ export function TeosWalletPanel() {
                 {isDemoMode ? "0 (Demo)" : onChainBalance !== null ? `${onChainBalance.toLocaleString()} TEOS` : solanaWallet ? "Unavailable" : "0 TEOS"}
               </p>
               {solanaWallet && isValidSolanaAddress(solanaWallet) && (
-                <a
-                  href={getSolscanAccountUrl(solanaWallet)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-[11px] underline inline-flex items-center gap-0.5 mt-1"
-                >
-                  View Wallet on Solscan <ExternalLink className="w-3 h-3" />
-                </a>
+                <p className="text-[11px] text-muted-foreground mt-1 font-mono">
+                  {solanaWallet.slice(0, 6)}…{solanaWallet.slice(-4)}
+                </p>
               )}
             </div>
             <div className="rounded-lg border p-3 bg-background">
@@ -280,14 +270,9 @@ export function TeosWalletPanel() {
                       Fee: {w.feeSol} SOL · {new Date(w.createdAt).toLocaleString()}
                     </p>
                   </div>
-                  <a
-                    href={w.explorerUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 font-mono text-accent dark:text-amber-300 underline"
-                  >
-                    Solscan Tx <ExternalLink className="w-3 h-3" />
-                  </a>
+                  <span className="inline-flex items-center gap-1 font-mono text-muted-foreground">
+                    Solana Tx
+                  </span>
                 </div>
               ))}
             </div>
@@ -301,7 +286,7 @@ export function TeosWalletPanel() {
           <DialogHeader>
             <DialogTitle>Withdraw $TEOS to External Solana Wallet</DialogTitle>
             <DialogDescription>
-              Sends real SPL $TEOS from TEOS Treasury to Phantom, Solflare, or any Solana Mainnet wallet.
+              Sends real SPL $TEOS from TEOS Treasury to any Solana Mainnet wallet.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleWithdraw} className="space-y-3">
@@ -344,7 +329,7 @@ export function TeosWalletPanel() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Wallet className="w-5 h-5 text-accent" />
-              Add Official $TEOS to Phantom or Solflare
+              Add Official $TEOS to Your Solana Wallet
             </DialogTitle>
             <DialogDescription>
               Import the verified Solana Mainnet SPL mint address into your wallet. Never accept any different contract address.
@@ -374,16 +359,14 @@ export function TeosWalletPanel() {
               </Button>
             </div>
             <ol className="list-decimal list-inside space-y-1.5 text-muted-foreground leading-relaxed">
-              <li>Open <strong>Phantom</strong> or <strong>Solflare</strong> on Solana Mainnet.</li>
+              <li>Open your Solana wallet on Solana Mainnet.</li>
               <li>Go to <strong>Manage Token List</strong> (or Add Custom Token).</li>
               <li>Paste mint address <code className="font-mono text-foreground">{TEOS_MINT}</code>.</li>
               <li>Confirm <strong>TEOS</strong> token metadata &amp; decimals loaded from Solana on-chain, then enable visibility.</li>
             </ol>
-            <Button type="button" variant="outline" className="w-full min-h-12" asChild>
-              <a href={TEOS_SOLSCAN_URL} target="_blank" rel="noopener noreferrer">
-                Verify Contract on Solscan <ExternalLink className="w-4 h-4 ml-1.5" />
-              </a>
-            </Button>
+            <p className="text-xs text-muted-foreground">
+              Verify the mint address against the token metadata in your wallet before adding it.
+            </p>
           </div>
         </DialogContent>
       </Dialog>

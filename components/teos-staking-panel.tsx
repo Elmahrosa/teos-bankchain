@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react"
 import { useAuth } from "@/contexts/auth-context"
 import { useLiveMarket } from "@/hooks/use-live-market"
-import { TEOS_MINT, TEOS_SOLSCAN_URL, isValidSolanaAddress } from "@/lib/teos-contract"
+import { TEOS_MINT, isValidSolanaAddress } from "@/lib/teos-contract"
 import { bankingStore, useBankingStore } from "@/lib/banking-store"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -18,7 +18,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { Brain, Clock, Coins, ExternalLink, Lock, RefreshCw, Sparkles, Unlock } from "lucide-react"
+import { Brain, Clock, Coins, Lock, RefreshCw, Sparkles, Unlock } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 
 interface PoolInfo {
@@ -458,18 +458,9 @@ export function TeosStakingPanel({ onSuccess }: { onSuccess?: () => void }) {
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t">
                       <span>Accrued: <strong>{s.accruedRewardTeos.toFixed(6)} TEOS</strong></span>
-                      <a
-                        href={
-                          s.sourceType === "solana_spl"
-                            ? `https://solscan.io/tx/${encodeURIComponent(s.depositTxHash)}`
-                            : TEOS_SOLSCAN_URL
-                        }
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-accent dark:text-amber-300 underline"
-                      >
-                        Explorer <ExternalLink className="w-3 h-3" />
-                      </a>
+                      <span className="inline-flex items-center gap-1 text-muted-foreground font-mono">
+                        Explorer
+                      </span>
                     </div>
                     {s.status === "active" && (
                       <div className="grid grid-cols-2 gap-2 pt-1">

@@ -2,13 +2,13 @@
 
 import { useCallback, useEffect, useState } from "react"
 import { DashboardExportService } from "@/lib/dashboard-export"
-import { TEOS_MINT, TEOS_SOLSCAN_URL, getSolscanAccountUrl } from "@/lib/teos-contract"
+import { TEOS_MINT } from "@/lib/teos-contract"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Coins, ExternalLink, FileDown, PauseCircle, PlayCircle, RefreshCw, ShieldAlert } from "lucide-react"
+import { Coins, FileDown, PauseCircle, PlayCircle, RefreshCw, ShieldAlert } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 
 interface FounderTeosData {
@@ -157,10 +157,7 @@ export function FounderTeosPanel() {
               $TEOS Official Smartcontract God Mode
             </CardTitle>
             <CardDescription className="text-xs">
-              Mint: {TEOS_MINT} ·{" "}
-              <a href={TEOS_SOLSCAN_URL} target="_blank" rel="noopener noreferrer" className="underline">
-                Solscan
-              </a>
+              Mint: {TEOS_MINT}
             </CardDescription>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -209,14 +206,9 @@ export function FounderTeosPanel() {
                 : "Unavailable"}
             </p>
             {data?.treasury.teosTreasuryWallet && (
-              <a
-                href={getSolscanAccountUrl(data.treasury.teosTreasuryWallet)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-[11px] underline inline-flex items-center gap-0.5"
-              >
-                Solscan <ExternalLink className="w-2.5 h-2.5" />
-              </a>
+              <p className="text-[11px] text-muted-foreground">
+                Treasury wallet: {data.treasury.teosTreasuryWallet.slice(0, 8)}…{data.treasury.teosTreasuryWallet.slice(-6)}
+              </p>
             )}
           </div>
           <div className="rounded-lg border p-3 bg-background">

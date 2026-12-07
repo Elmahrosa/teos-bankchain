@@ -14,8 +14,6 @@ import { AltAssetsUnavailable } from "@/components/alt-assets-unavailable"
 import { isPiBrowser, piPay } from "@/src/pi"
 import {
   TEOS_MINT,
-  TEOS_SOLSCAN_URL,
-  getSolscanAccountUrl,
   isValidSolanaAddress,
 } from "@/lib/teos-contract"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -177,7 +175,7 @@ export function IpoView() {
     if (!isValidSolanaAddress(solanaWallet)) {
       toast({
         title: "Invalid Solana Address",
-        description: "Enter a valid Solana Mainnet Base58 wallet address (Phantom, Solflare, etc.) to receive $TEOS SPL tokens.",
+        description: "Enter a valid Solana Mainnet Base58 wallet address to receive $TEOS SPL tokens.",
         variant: "destructive",
       })
       return
@@ -250,7 +248,7 @@ export function IpoView() {
       setShowConfetti(true)
       toast({
         title: "$TEOS Delivered to Solana Wallet!",
-        description: `${teosReceived.toLocaleString()} TEOS sent (Solscan Tx confirmed).`,
+        description: `${teosReceived.toLocaleString()} TEOS sent (Solana Tx confirmed).`,
       })
       await loadIpo()
     } catch (err: unknown) {
@@ -352,14 +350,10 @@ export function IpoView() {
                       </strong>
                     </span>
                     {ipoData?.treasury.teosTreasuryWallet && (
-                      <a
-                        href={getSolscanAccountUrl(ipoData.treasury.teosTreasuryWallet)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="underline inline-flex items-center gap-0.5"
-                      >
-                        Solscan <ExternalLink className="w-3 h-3" />
-                      </a>
+                      <span className="text-[11px] text-muted-foreground">
+                        Treasury wallet: {ipoData.treasury.teosTreasuryWallet.slice(0, 8)}…
+                        {ipoData.treasury.teosTreasuryWallet.slice(-6)}
+                      </span>
                     )}
                   </div>
                 </div>
@@ -386,7 +380,7 @@ export function IpoView() {
                 { icon: TrendingUp, title: "Share of Bank Profit", desc: "Quarterly dividend pool in Pi" },
                 { icon: Vote, title: "Vote on Features", desc: "Real $TEOS DAO Voting Power" },
                 { icon: Percent, title: "Lower Fees 50%", desc: "Instant fee rebates across TEOS" },
-                { icon: Award, title: "Solana SPL Ownership", desc: "Self-custody in Phantom / Solflare" },
+                { icon: Award, title: "Solana SPL Ownership", desc: "Self-custody in your Solana wallet" },
               ].map((b) => {
                 const Icon = b.icon
                 return (
@@ -430,7 +424,7 @@ export function IpoView() {
                   <div>
                     <Label className="text-xs">Your Solana Wallet Address (Required for $TEOS SPL Delivery)</Label>
                     <Input
-                      placeholder="Enter Solana Base58 wallet address (e.g., Phantom / Solflare)"
+                      placeholder="Enter Solana Base58 wallet address"
                       value={solanaWallet}
                       onChange={(e) => setSolanaWallet(e.target.value)}
                       className="min-h-12 font-mono text-xs mt-1"
@@ -474,14 +468,9 @@ export function IpoView() {
                         : lastOrder.error || `Delivery failed, refund processing, Tx: ${lastOrder.piTxId}`}
                     </p>
                     {lastOrder.explorerUrl && (
-                      <a
-                        href={lastOrder.explorerUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 underline font-mono"
-                      >
-                        Solscan Tx: {lastOrder.solanaTxHash} <ExternalLink className="w-3 h-3" />
-                      </a>
+                      <p className="inline-flex items-center gap-1 font-mono">
+                        Solana Tx: {lastOrder.solanaTxHash}
+                      </p>
                     )}
                   </div>
                 )}
@@ -506,7 +495,7 @@ export function IpoView() {
             <CardHeader>
               <CardTitle className="text-base">Verified IPO Purchase History</CardTitle>
               <CardDescription className="text-xs">
-                Real Pi Explorer + Solscan SPL Tx Links (0 fake records)
+                Pi Explorer and Solana transaction references
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3 text-xs">
@@ -558,14 +547,9 @@ export function IpoView() {
                           Pi Tx <ExternalLink className="w-3 h-3" />
                         </a>
                         {p.explorerUrl && (
-                          <a
-                            href={p.explorerUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 underline text-accent dark:text-amber-300"
-                          >
-                            Solscan SPL Tx <ExternalLink className="w-3 h-3" />
-                          </a>
+                          <span className="inline-flex items-center gap-1 font-mono">
+                            Solana SPL Tx
+                          </span>
                         )}
                       </div>
                       {p.error && <p className="text-destructive">{p.error}</p>}
@@ -590,7 +574,7 @@ export function IpoView() {
           </p>
         </div>
 
-        <FinancialDisclaimer extraText={`Official $TEOS SPL Mint: ${TEOS_MINT} (${TEOS_SOLSCAN_URL})`} />
+        <FinancialDisclaimer extraText={`Official $TEOS SPL Mint: ${TEOS_MINT}`} />
       </div>
     </TeosPageShell>
   )
