@@ -9,6 +9,13 @@ export function isPiBrowserEnvironment() {
   return /PiBrowser|Pi Network/i.test(navigator.userAgent) || !!window.Pi.environment;
 }
 
+export function waitForPiReady(timeoutMs = 8000) {
+  if (typeof window === "undefined") return Promise.resolve(false);
+  if (window.PI_READY) return Promise.resolve(true);
+  const p = window.piReady || Promise.resolve(false);
+  return Promise.race([p, new Promise(function (r) { setTimeout(function () { r(false); }, timeoutMs); })]);
+}
+
 export async function onIncompletePaymentFound(payment) {
   try {
     await fetch("/api/pi/complete-payment", {

@@ -63,19 +63,27 @@ export default function RootLayout({
     >
       <head>
         <script src="https://sdk.minepi.com/pi-sdk.js" async />
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `
+        <script dangerouslySetInnerHTML={{__html: `
 window.PI_READY = false;
-try {
-  if (window.Pi) {
-    Pi.init({ version: "2.0", sandbox: ${process.env.NEXT_PUBLIC_PI_SANDBOX === "true" ? "true" : "false"} });
-    window.PI_READY = true;
+window.piReady = new Promise(function (resolve) {
+  var sandbox = ${process.env.NEXT_PUBLIC_PI_SANDBOX === "true" ? "true" : "false"}, done = false, started = false;
+  function finish(ok) { if (done) return; done = true; window.PI_READY = ok; resolve(ok); }
+  function boot() {
+    if (started) return;
+    if (!window.Pi || typeof window.Pi.init !== 'function') return;
+    started = true;
+    try {
+      var p = window.Pi.init({ version: '2.0', sandbox: sandbox });
+      if (p && typeof p.then === 'function') p.then(function(){finish(true)}).catch(function(){finish(false)});
+      else finish(true);
+    } catch (e) { finish(false); }
   }
-} catch(e) {}
-            `,
-          }}
-        />
+  if (window.Pi) return boot();
+  var s = document.querySelector('script[src*="pi-sdk.js"]');
+  if (s) s.addEventListener('load', boot);
+  var n = 0, iv = setInterval(function(){ if (window.Pi) { clearInterval(iv); boot(); } else if (++n > 100) { clearInterval(iv); finish(false); } }, 100);
+});
+`}} />
       </head>
       <body className="font-sans antialiased bg-background text-foreground">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
