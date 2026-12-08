@@ -4,7 +4,7 @@ import { Suspense, useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { useAuth } from "@/contexts/auth-context"
-import { piLogin, waitForPiReady } from "@/src/pi"
+import { isPiBrowser, isPiBrowserEnvironment, piLogin, waitForPiReady } from "@/src/pi"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -31,7 +31,7 @@ function LoginFormContent() {
   const [isLoading, setIsLoading] = useState(false)
 
   useEffect(() => {
-    waitForPiReady().then((ready) => setInPiBrowser(ready))
+    waitForPiReady().then(() => setInPiBrowser(Boolean(isPiBrowser() && isPiBrowserEnvironment())))
   }, [])
 
   useEffect(() => {
@@ -72,7 +72,7 @@ function LoginFormContent() {
       const auth = await Promise.race([
         piLogin(),
         new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error("Pi authentication timed out. Please try again.")), 15000),
+          setTimeout(() => reject(new Error("Pi Browser is required for live Pi Wallet authentication. Open this link inside Pi Browser or tap Try Demo Mode below.")), 15000),
         ),
       ])
       const res = await loginWithPi({
